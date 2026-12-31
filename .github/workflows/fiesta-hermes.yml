@@ -4,13 +4,43 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/project-thread-gmsuw6']
-    paths: ['apple/FiestaNativa/Hermes/**', 'apple/FiestaNativa/App/Motor.swift', 'apple/FiestaNativa/Exportar/une.py', '.github/workflows/fiesta-hermes.yml']
+    paths: ['apple/FiestaNativa/Hermes/**', 'apple/FiestaNativa/App/Motor.swift', 'apple/FiestaNativa/Exportar/une.py', 'apple/FiestaNativa/Exportar/hornea.sh', '.github/workflows/fiesta-hermes.yml']
 permissions: { contents: read }
 concurrency: { group: fiesta-hermes, cancel-in-progress: true }
 jobs:
+  # Terrenos, pasto y posturas ya calculados: se graban en el simulador y quedan guardados con la versión de los guiones para la entrega a TestFlight.
+  hornear:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Preparar los recursos del juego
+        id: rec
+        run: |
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          set -o pipefail
+          bash apple/FiestaNativa/Exportar/todo.sh 2>&1 | grep -v "Couldn't load texture" | tail -12
+          echo "v=$(sed "s/.*'\(.*\)'.*/\1/" apple/FiestaNativa/Datos/juego/horno-version.js)" >> "$GITHUB_OUTPUT"; cat apple/FiestaNativa/Datos/juego/horno-version.js
+      - uses: actions/cache/restore@v4
+        id: ya
+        with: { path: apple/FiestaNativa/Datos/juego/horno, key: "horno-${{ steps.rec.outputs.v }}", lookup-only: true }
+      - name: Grabar
+        if: steps.ya.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail; cd apple/FiestaNativa
+          xcodebuild -project FiestaNativa.xcodeproj -scheme FiestaNativa -configuration Release CODE_SIGNING_ALLOWED=NO -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/j" ARCHS=arm64 build 2>&1 | grep -E 'error:|BUILD' | sort -u
+          K=$(xcrun simctl list devices available | grep 'Apple TV 4K' | grep -v 1080p | grep -oE '[0-9A-F-]{36}' | head -1); xcrun simctl boot "$K"; xcrun simctl bootstatus "$K" -b > /dev/null
+          xcrun simctl install "$K" "$RUNNER_TEMP/j/Build/Products/Release-appletvsimulator/FiestaNativa.app"
+          ESPERA=120 bash Exportar/hornea.sh; ls Datos/juego/horno | sed 's/-[a-z0-9]*\.bin$//' | tr '\n' ' '; test "$(ls Datos/juego/horno | wc -l)" -ge 60
+      - uses: actions/cache/save@v4
+        if: steps.ya.outputs.cache-hit != 'true'
+        with: { path: apple/FiestaNativa/Datos/juego/horno, key: "horno-${{ steps.rec.outputs.v }}" }
   comparar:
     runs-on: macos-26
-    strategy: { fail-fast: false, matrix: { motor: [h], parte: [1] } }
+    strategy: { fail-fast: false, matrix: { motor: [h], parte: [0, 1] } }
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app
@@ -43,7 +73,7 @@ jobs:
           else compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/j" ARCHS=arm64; fi
           if [ ${{ matrix.motor }}${{ matrix.parte }} = h0 ]; then compila -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath "$RUNNER_TEMP/a" "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvos/libhjs.a"; fi
       - name: Jugar
-        env: { M: "${{ matrix.motor }}", PARTE: "${{ matrix.parte }}", LISTA: "duelo mochi" }
+        env: { M: "${{ matrix.motor }}", PARTE: "${{ matrix.parte }}", LISTA: "" }
         run: |
           K=$(xcrun simctl list devices available | grep 'Apple TV 4K' | grep -v 1080p | grep -oE '[0-9A-F-]{36}' | head -1); echo "$K"; xcrun simctl boot "$K"; xcrun simctl bootstatus "$K" -b > /dev/null; mkdir -p salida
           xcrun simctl install "$K" "$RUNNER_TEMP/$M/Build/Products/Release-appletvsimulator/FiestaNativa.app"

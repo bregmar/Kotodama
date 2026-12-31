@@ -168,12 +168,12 @@ const spin = async (i, ctx = {}) => {
     current = { root, accept };
     showPad();
     // ---- entrada ----
-    SND.intro(); await sleep(30); root.classList.add('in'); await sleep(650);
-    SND.burst(); root.classList.add('burst'); await sleep(260);
-    SND.slam(); root.classList.add('title'); await sleep(420);
+    SND.intro(); await sleep(30); root.classList.add('in'); await sleep(380);
+    SND.burst(); root.classList.add('burst'); await sleep(180);
+    SND.slam(); root.classList.add('title'); await sleep(300);
     root.classList.add('drop'); await sleep(640); root.classList.replace('drop', 'dropped'); taiko(0, .2);
     if (S.st && localStorage.kFzTapado !== '0') S.st.tapado = root; // el tablero queda detrás: menos cuadros para él, todos para la rueda
-    for (let k = 0; k < NB; k += 2) { SND.bulb(k / 2); await sleep(26); } root.classList.add('lit');
+    for (let k = 0; k < NB; k += 2) { SND.bulb(k / 2); await sleep(14); } root.classList.add('lit');
     raf = requestAnimationFrame(loop);
     for (let round = 0; round < 4; round++) {
       // ---- arranque ----

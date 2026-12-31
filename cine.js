@@ -112,7 +112,7 @@
     }
     document.body.appendChild(w); try { SND.whoosh(0); if (k === 'duelo') SND.shing(.25); else if (e) SND.taiko(.32, .3); } catch (er) {}
     setTimeout(() => { let out; try { out = fn && fn(); } catch (er) { console.error(er); } w.classList.add('out'); try { SND.back(0); } catch (er) {} setTimeout(() => w.remove(), 700);
-      Promise.resolve(out).then(res, (er) => { console.error('cine', er && er.stack || er); res(undefined); }); }, 540); });
+      Promise.resolve(out).then(res, (er) => { console.error('cine', er && er.stack || er); res(undefined); }); }, 400); });
 
   // ---------- cara a cara estilo anime (duelos y batallas) ----------
   // opts: { l:{img,name,sub,color,flip}, r:{...}, kanji:'決闘', title:'DUELO', sub:'', ms:2300 }
@@ -163,7 +163,7 @@
       if (o.rivales) despedir = K().games?.FZ_RES?.desafio?.(v, o.rivales.map(p => [p]), true);
     } catch (_) { /* El retrato 2D sigue disponible sin WebGL. */ }
     try { SND.whoosh(0, .4, .22); SND.whoosh(.12, .4, .18); SND.rise(.05, .5); SND.shing(.3); SND.clash(.62); SND.taiko(.62, .55); SND.taiko(1.05, .3); } catch (er) {}
-    const t0 = performance.now(), ms = o.ms || 2750; let done = false;
+    const t0 = performance.now(), ms = o.ms || 2100; let done = false;
     const go = () => { if (done) return; done = true; despedir?.(); let out; try { out = fn && fn(); } catch (er) { console.error(er); } v.classList.add('out'); try { SND.back(0); } catch (er) {}
       setTimeout(() => v.remove(), 700); if (fn) Promise.resolve(out).then(res, (er) => { console.error('cine', er && er.stack || er); res(undefined); }); else setTimeout(res, 480); };
     v.addEventListener('pointerdown', () => { if (performance.now() - t0 > 900) go(); }); setTimeout(go, ms); });
