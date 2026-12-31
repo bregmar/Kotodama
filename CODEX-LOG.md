@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1095](https://github.com/bregmar/Kotodama/pull/1095) · Apple TV · Identificar interrupciones del simulador sin informe
+
+En el repaso 53041001511 ambos procesos terminaron sin informe al jugar, en Farolitos y en Shinkansen. El estado 0 de simctl no acredita el final. En el simulador de Hermes guardo la señal y dos posiciones de código para buscar sus símbolos en el mismo Mac. El ensayo de tableros también consulta los códigos de tvOS. El ejecutable de TestFlight queda fuera de esta instrumentación.
+
+Comprobé el diagnóstico con un registro sintético y la sintaxis de recorrido.sh. Las capturas son del ensayo, sin atribuir esa señal al incidente. Se mantienen los requisitos de finalización del catálogo completo y de los 10 recorridos. Pendiente completar los dos lotes antes del envío de #1086.
+
 ## 2026-12-31 · [PR #1094](https://github.com/bregmar/Kotodama/pull/1094) · Apple TV · Copiar las listas de dibujo sin vistas temporales
 
 Los lotes 0 de 53032730124 y 53037191097 se interrumpieron durante Farolitos Gemelos. El segundo terminó el proceso de simulación con estado 0 y sin informe de cierre. Mantengo el juego en el mismo puesto y las condiciones de aprobación completas. El ensayo indica cada diez segundos dónde sigue, y si el proceso se detiene intenta identificar la señal de tvOS sin publicar el registro del sistema.

@@ -97,9 +97,10 @@ jobs:
       - name: Compilar las dos
         run: |
           set -o pipefail; H="$PWD/hermes-listo"; cd apple/FiestaNativa
+          cat PruebaFluidez/traza.inc >> Hermes/HJS.mm
           compila() { xcodebuild -project FiestaNativa.xcodeproj -scheme FiestaNativa -configuration Release CODE_SIGNING_ALLOWED=NO "$@" build 2>&1 | tee "$RUNNER_TEMP/x.txt" | grep -E 'error:|undefined|Undefined|"_|BUILD' | sort -u | tail -60; }
           C=(SWIFT_ACTIVE_COMPILATION_CONDITIONS=HERMES 'OTHER_SWIFT_FLAGS=-Xcc -DKTV_HERMES=1' 'GCC_PREPROCESSOR_DEFINITIONS=KTV_HERMES=1' "HEADER_SEARCH_PATHS=$H/include" CLANG_CXX_LANGUAGE_STANDARD=gnu++20)
-          if [ ${{ matrix.motor }} = h ]; then compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/h" ARCHS=arm64 "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvsimulator/libhjs.a"
+          if [ ${{ matrix.motor }} = h ]; then compila -sdk appletvsimulator DEBUG_INFORMATION_FORMAT=dwarf-with-dsym -derivedDataPath "$RUNNER_TEMP/h" ARCHS=arm64 "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvsimulator/libhjs.a"
           else compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/j" ARCHS=arm64; fi
           if [ ${{ matrix.motor }}${{ matrix.parte }} = h0 ]; then compila -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath "$RUNNER_TEMP/a" "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvos/libhjs.a"; fi
       - name: Recorrer cinco tableros a velocidad normal
@@ -143,7 +144,7 @@ jobs:
               echo "REPASO terminó el simulador, estado=$codigo"
             fi
             sleep 5
-            python3 apple/FiestaNativa/PruebaFluidez/diagnostico.py "$inicio" REPASO "$K"
+            python3 apple/FiestaNativa/PruebaFluidez/diagnostico.py "$inicio" REPASO "$K" salida/repaso.txt
           fi
           kill "$P" 2>/dev/null || true
           echo "===== repaso $M $PARTE"; grep KTV salida/repaso.txt | cut -d' ' -f4- | cut -c1-500 | grep -E 'REPASO|JS |error|recoge' | head -400; tail -3 salida/repaso.txt | cut -c1-300
