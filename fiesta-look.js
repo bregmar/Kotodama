@@ -793,7 +793,9 @@ const post = (r, movil = false) => { const TH = T(); if (!TH.WebGLRenderTarget |
     r.toneMapping = tm;
     try { pass(P.comp, null, cam); } finally { U.uBloom.value = brillo; }
   };
-  P.render = (s, cam) => { P.size(); const tm = r.toneMapping; r.setRenderTarget(P.main); G.FZ_ESTRENO?.(r, s, cam); r.render(s, cam);
+  P.render = (s, cam) => { P.size(); const tm = r.toneMapping; r.setRenderTarget(P.main);
+    if (G.FZ_ESTRENO?.(r, s, cam)) { r.setRenderTarget(null); return; }
+    r.render(s, cam);
     if (P.ligero) { ligero(s, cam, tm); return; }
     P.bright.uniforms.tC.value = P.main.texture; pass(P.bright, P.a, cam);
     const filtro = s.userData.look ? P.halo : P.blur;
@@ -1545,6 +1547,7 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
     }
   };
   const sombra = contactos(st);
+  let sombraDe = null, salto = false;
   const A = st.lk = { failed: false, distintivos: true,
     // Descartar los destinos HDR, profundidad y desenfoque durante la pausa
     // del podio. Conservar las escalas aprendidas por escena.
@@ -1562,7 +1565,14 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
       // En móviles soltar sus destinos antes de pintar las dos mitades.
       if (P && ((st.movil && st.render2) || st.ahorro || st.rescate || A.failed || (perfil?.directo && !LIGERO) || st.noLk || !L.on)) soltarPost();
     },
-    render: (r, s, cam) => { if (st.ahorro || st.rescate || !A.active() || A.failed || (perfil?.directo && !LIGERO)) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = profundidad; if (!P) { P = post(r, st.movil); if (P && perfil) P.escala=perfil.escala; } if (!P) { A.failed = true; return false; } P.ligero = !!perfil?.directo; P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
+    render: (r, s, cam) => { if (st.ahorro || st.rescate || !A.active() || A.failed || (perfil?.directo && !LIGERO)) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = profundidad; if (!P) { P = post(r, st.movil); if (P && perfil) P.escala=perfil.escala; } if (!P) { A.failed = true; return false; } P.ligero = !!perfil?.directo;
+      // Si el aparato ya va justo, las sombras se vuelven a calcular un cuadro sí y otro no.
+      const mapa = r.shadowMap, alternar = st.movil && P.escala < 1 && sombraDe === s && mapa.autoUpdate && !mapa.needsUpdate && (salto = !salto);
+      sombraDe = s;
+      if (!alternar) { P.render(s, cam); return true; }
+      mapa.autoUpdate = false;
+      try { P.render(s, cam); } finally { mapa.autoUpdate = true; }
+      return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
     track: (o) => { L.dress(o); if (!A.objs) A.objs=[]; if (!A.objs.includes(o)) A.objs.push(o); },
     dispose: () => { soltarPost(); escena=perfil=null; A.objs=null; if (L.dofK===profundidad) L.dofK=null; try { sombra.dispose(); } catch (e) { } } };
   return A; };

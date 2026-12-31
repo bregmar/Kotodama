@@ -15,11 +15,21 @@ const ovl = (html, cls = '') => { const o = document.createElement('div'); o.cla
 
 // Primer cuadro de una escena: pedir todos sus sombreadores de una vez para que la tarjeta gráfica los prepare
 // a la vez. Sin esto cada material espera a que termine el anterior y la entrada se queda parada más tiempo.
+// Mientras los prepara (como mucho 0,7 s) devuelve true: ese cuadro no se dibuja y el juego sigue atendiendo
+// botones, sonido y reloj, en vez de quedarse esperando a la tarjeta con todo detenido.
 const estrenadas = new WeakMap();
 G.FZ_ESTRENO = (r, s, cam) => {
-  if (estrenadas.get(s) === r) return; estrenadas.set(s, r);
-  try { if (localStorage.kFzEstreno === '0') return; } catch (e) {}
-  try { r.compile(s, cam); } catch (e) { console.warn('estreno', e); }
+  let e = estrenadas.get(s);
+  if (e?.r === r) { if (e.fin && performance.now() < e.fin) return true; e.fin = 0; return false; }
+  estrenadas.set(s, e = { r, fin: 0 });
+  try {
+    if (localStorage.kFzEstreno === '0') return false;
+    if (!r.compileAsync || !r.extensions?.get?.('KHR_parallel_shader_compile')) { r.compile(s, cam); return false; }
+    e.fin = performance.now() + 700;
+    const listo = () => { e.fin = 0; };
+    r.compileAsync(s, cam).then(listo, listo);
+    return true;
+  } catch (x) { e.fin = 0; console.warn('estreno', x); return false; }
 };
 // ---------- sonido ----------
 const ac = () => K.sfx && K.sfx.on && K.ac && K.ac();
@@ -1720,7 +1730,11 @@ const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old
     return raiz!==old;
   });
   const mine = resOf(old, new Set()); recogerSubidas(old, mine);
-  let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
+  let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return;
+    // Los reflejos de metal y laca son cuatro o cinco imágenes pequeñas que comparten todos los minijuegos:
+    // convertirlas otra vez en cada entrada detenía el primer cuadro. Se sueltan al cerrar la partida.
+    if (x.isTexture && x.mapping === 303) { (st.reflejos ||= new Set()).add(x); return; }
+    try { x.dispose(); n++; } catch (_) { } });
   old.traverse(o => { try { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
   G._fzFreed = (G._fzFreed || 0) + n; } catch (e) { console.warn('freeScene', e); } };
 let loopErrN = 0; const loopErr = (e) => { if (loopErrN++ < 5) { console.error('fiesta loop', e); window.kLogErr && window.kLogErr(e, 'fiesta-loop'); } };
@@ -1789,7 +1803,8 @@ class Stage {
     const TH = T(); this.host = host; this.dead = false; this.tw = []; this.fx = []; this.upd = [];
     // El pase final ya suaviza contornos. Evitar además cuatro muestras
     // de color y profundidad en cada píxel del lienzo del dispositivo.
-    this.r = new TH.WebGLRenderer({ antialias: !this.movil && !rescate }); this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.r.shadowMap.enabled = true; this.r.shadowMap.type = TH.PCFShadowMap ?? 1;
+    this.r = new TH.WebGLRenderer({ antialias: !this.movil && !rescate }); if (this.r.debug) this.r.debug.checkShaderErrors = false; // leer el informe de cada sombreador detenía el primer cuadro
+    this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.r.shadowMap.enabled = true; this.r.shadowMap.type = TH.PCFShadowMap ?? 1;
     if (TH.ACESFilmicToneMapping) { this.r.toneMapping = TH.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05; }
     host.appendChild(this.r.domElement); this.r.domElement.className = 'fz-cv';
     { const el = this.r.domElement, pts = new Map(); let pd = 0; el.style.touchAction = 'none';
@@ -2114,6 +2129,20 @@ class Stage {
       return true;
     } });
   }
+  // Una pantalla opaca cubre el tablero (previa del minijuego, cara a cara,
+  // equipos o ruleta): el lienzo conserva su última imagen y el aparato
+  // atiende antes los botones. Se dibuja mientras la pantalla entra y sale.
+  cubierto(now) {
+    const c = this.tapas ||= ['fz-mpov', 'kc-vs', 'fq-ov'].map(n => document.getElementsByClassName(n));
+    const capa = this.tapado || c[0][0] || c[1][0] || c[2][0];
+    if (!capa) { this.tapa = null; return false; }
+    if (this.render2 || this.free || this._upd0 || this.filmando || this.postal || !this.keep.has(this.s) || !capa.isConnected ||
+        capa.classList.contains('out') || capa.querySelector('.fz-mp-out') || localStorage.kFzTapado === '0') { this.tapa = null; return false; }
+    const cv = this.r.domElement, m = cv.width * 1e5 + cv.height;
+    if (this.tapa !== capa) { this.tapa = capa; this.tapaT = now; this.tapaM = m; return false; }
+    if (this.tapaM !== m) { this.tapaM = m; return false; } // al girar el aparato el lienzo se vacía
+    return now - this.tapaT > 400;
+  }
   loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); if(this.movil&&!this.ahorro)this.cadencia(now); const dt = Math.max(0, Math.min(.05, (now - (this.last || now)) / 1000)) * (this.pace || 1) * (this.jugoM ? G.FZ_JUGO.ritmo() : 1); this.last = now; const t = (now - this.t0) / 1000;
     // Las animaciones creadas dentro de un gesto se estrenan en el siguiente
     // cuadro. Reemplazar la cola con filter perdía tanto el gesto como su promesa.
@@ -2162,6 +2191,7 @@ class Stage {
     }
     this.s.userData.horaFiesta = t;
     if (this.free) { this.free(); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); this._cp = null; } else this.camStep(dt); /* this.free: mapa libre con el control (fiesta-mando.js) */ if (this.post && !this.render2 && !this.free) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
+    if (this.cubierto(now)) { try { mixStep(now); } catch (e) { loopErr(e); } return; }
     this.despejarCiudad?.();
     this.proyectarCruce?.();
     if (this.s.userData.sun) sunFollow(this.s.userData.sun, this.camAt);
@@ -2171,7 +2201,8 @@ class Stage {
     // mezclador siguen activos para que los retratos usen la misma postura.
     if (!this.render2 && this.retoFiesta?.isConnected) { this.toma?.cuadro(now); return; }
     if (this.neo?.cuadro(now)) { this.filmando?.(now); this.postal?.(now); return; }
-    try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) { G.FZ_ESTRENO(this.r, this.s, this.cam); this.r.render(this.s, this.cam); }
+    try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) { if (G.FZ_ESTRENO(this.r, this.s, this.cam)) return; this.r.render(this.s, this.cam); }
+      if (estrenadas.get(this.s)?.fin) return; // aún no hay imagen nueva que guardar
       this.toma?.cuadro(now); this.filmando?.(now); this.postal?.(now); }
     catch (e) { loopErr(e); if (this.lk && !this.noLk) this.noLk = true; else if (this.render2) { this.render2 = null; this.r.shadowMap.autoUpdate = true; this.r.setScissorTest(false); } } } // una vista dividida que falla no deja el tablero recortado ni sin sombras
   // Cámara del tablero (Mario 2026-12-20: «movimientos de cámara fluidos»): sigue con resorte suave que no depende de los cuadros por segundo,
@@ -2260,6 +2291,7 @@ class Stage {
     // Desvincular ambos contextos mientras sus callbacks de Three siguen activos.
     const recursos = new Set([this.glow, ...this.gestosDado?.values() || []]);
     if (this.destellos) recursos.add(this.destellos);
+    for (const t of this.reflejos || []) recursos.add(t);
     if (this.descartes) depurarTablero(this,this.keep.values().next().value,recursos);
     this.gestosDado?.clear();
     // Incluir las caras aunque se cierre entre tiradas. El Set cubre también
