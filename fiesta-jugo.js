@@ -4,6 +4,7 @@
 // - Golpes a mano: J.golpe(pos, fuerza, color), J.piso(pos, fuerza, color), J.aplasta(obj, fuerza).
 // Rendimiento: todas las partículas de la pantalla son UNA malla de N cuadros con memoria fija. En reposo no se dibuja,
 // y ningún cuadro crea objetos. Usa MeshBasicMaterial (mapa + color por punto), sin sombreadores nuevos ni luces.
+// Sonido: cada golpe suena según su material y su fuerza (muestras calculadas una sola vez, sin archivos).
 // localStorage.kFzJugo = '0' lo apaga.
 (function () {
 'use strict';
@@ -63,15 +64,40 @@ const dibujar = (st, dt) => { const m = malla(st);
 const TINTE = { yukigassen: 0xffffff, yukidaruma: 0xffffff, bola: 0xe6f7ff, nubes: 0xffffff, toriicielo: 0xffffff, taue: 0xb98f63, temizu: 0xe6fbff, onsen: 0xe6fbff, sumo: 0xf0dcb4, zen: 0xf2e6cc, taru: 0xe9d6ae };
 // Juegos de ritmo o de reflejos medidos en milisegundos: nunca se les toca el reloj.
 const FIRMES = new Set(['taiko', 'pulso', 'kane', 'campana', 'zen', 'daruma', 'matcha', 'shinkansen', 'hata']);
-const J = G.FZ_JUGO = { st: null, actores: [], bolas: [], tinte: 0xf6ead2, cuenta: { saltos: 0, caidas: 0, golpes: 0, botes: 0 },
+// ---------- sonidos de dibujo animado ----------
+// [duración, muestra(t, u, ruido, fase)]. La frecuencia baja o sube con hz(u) y fase() la acumula sin saltos.
+const ex = Math.exp, sen = x => Math.sin(6.28318 * x);
+const VOCES = {
+  pum: [.2, u => 60 + 190 * ex(-u * 7), (t, u, r, f) => .85 * Math.tanh(1.5 * sen(f)) * ex(-u * 4) + .55 * r * ex(-t * 95) + .3 * sen(t * 620) * ex(-t * 70)],
+  plaf: [.36, u => 40 + 120 * ex(-u * 8), (t, u, r, f) => .8 * Math.tanh(1.6 * sen(f)) * ex(-u * 4.5) + .5 * r * (ex(-t * 48) + (t > .055 ? .6 * ex(-(t - .055) * 34) : 0))],
+  cae: [.17, u => 66 + 80 * ex(-u * 6), (t, u, r, f) => .7 * sen(f) * ex(-u * 5) + .26 * r * ex(-t * 26)],
+  salto: [.2, u => 250 + 430 * u * u + 40 * Math.sin(u * 19) * u, (t, u, r, f) => (.6 * sen(f) + .16 * sen(2 * f)) * Math.sin(Math.PI * Math.sqrt(u))],
+  bote: [.24, u => 235 + 190 * ex(-u * 9) + 46 * Math.sin(t2 * u) * ex(-u * 3), (t, u, r, f) => (.65 * sen(f) + .2 * sen(2.01 * f)) * ex(-u * 5) + .2 * r * ex(-t * 160)],
+  madera: [.17, u => 430, (t, u, r, f) => .55 * sen(f) * ex(-t * 34) + .3 * sen(2.63 * f) * ex(-t * 52) + .16 * sen(4.4 * f) * ex(-t * 80) + .4 * sen(t * 128) * ex(-t * 26) + .3 * r * ex(-t * 210)],
+  nieve: [.2, u => 78 + 60 * ex(-u * 6), (t, u, r, f) => .55 * sen(f) * ex(-u * 5) + .62 * r * (.45 + .55 * Math.abs(Math.sin(t * 250))) * ex(-u * 4)],
+  metal: [.26, u => 1320, (t, u, r, f) => .3 * sen(f) * ex(-t * 20) + .2 * sen(1.593 * f) * ex(-t * 27) + .12 * sen(2.41 * f) * ex(-t * 38) + .5 * sen(t * 150) * ex(-t * 38) + .2 * r * ex(-t * 260)],
+  chispa: [.34, u => 1760, (t, u, r, f) => .3 * sen(f) * ex(-t * 13) + (t > .05 ? .26 * sen(1.4983 * f) * ex(-(t - .05) * 12) : 0)],
+  mareo: [.5, u => 860 - 560 * u + 38 * Math.sin(u * 38), (t, u, r, f) => (.5 * sen(f) + .1 * sen(2 * f)) * Math.min(1, u * 14) * (1 - u) ]
+}, t2 = 44;
+let banco = {}, bancoAc = null; const SR = 22050;
+const graba = (a, n) => { if (bancoAc !== a) { banco = {}; bancoAc = a; } if (banco[n]) return banco[n]; const [d, hz, f] = VOCES[n], b = a.createBuffer(1, Math.ceil(SR * d), SR), y = b.getChannelData(0); let z = 4711, r = 0, fase = 0;
+  for (let i = 0; i < y.length; i++) { const t = i / SR, u = t / d; z = Math.imul(z, 16807) >>> 0; r += (z / 2147483648 - 1 - r) * .6; fase += hz(u) / SR; y[i] = f(t, u, r, fase) * Math.min(1, t / .0015) * Math.min(1, (1 - u) * 12); } return banco[n] = b; };
+// De qué está hecho lo que choca en cada juego. Lo demás suena a golpe blando.
+const MATERIA = { taru: 'madera', kanabo: 'plaf', kendo: 'madera', otoshi: 'madera', tronco: 'madera', kendama: 'madera', koma: 'metal', pachinko: 'metal', bola: 'bote', kemari: 'bote', yukidaruma: 'nieve', yukigassen: 'nieve' };
+const NOMBRES = Object.keys(VOCES), ULT = {}; let rafaga = 0, tRafaga = 0, tJuego = -1e9;
+const son = (n, vol, fz = .5, tono = 1, pausa = 70) => { if (!J.st || FIRMES.has(J.clave)) return; const F = G.FZK, now = performance.now(); if (now - (ULT[n] ?? -1e9) < pausa) return;
+  if (now - tRafaga > 130) { tRafaga = now; rafaga = 0; } if (rafaga >= 4) return; // nunca más de cuatro voces a la vez en un mismo choque
+  try { if (!K.sfx.on || document.hidden) return; const a = F.ac(); if (!a || a.state !== 'running') return; const m = graba(a, n); ULT[n] = now; rafaga++; J.cuenta.sonidos++;
+    const s = a.createBufferSource(), g = a.createGain(); s.buffer = m; s.playbackRate.value = tono * (1.14 - .22 * lim(fz, 0, 1.3)) * rnd(.95, 1.05); g.gain.value = vol; s.connect(g).connect(F.fxOut(a)); s.start(); } catch (_) { } };
+const J = G.FZ_JUGO = { st: null, actores: [], bolas: [], tinte: 0xf6ead2, cuenta: { saltos: 0, caidas: 0, golpes: 0, botes: 0, sonidos: 0 }, son,
   // nubecitas que salen a ras del piso y un aro que se abre
-  piso(p, f = .5, col = J.tinte, r = .5) { if (!J.st) return; f = lim(f, .15, 1.4); const n = J.poco ? 3 : Math.round(4 + 5 * f), a0 = rnd(0, 6.28);
+  piso(p, f = .5, col = J.tinte, r = .5, mudo) { if (!J.st) return; if (!mudo) son(MATERIA[J.clave] === 'nieve' ? 'nieve' : f > .95 ? 'plaf' : 'cae', .12 + .2 * f, f); f = lim(f, .15, 1.4); const n = J.poco ? 3 : Math.round(4 + 5 * f), a0 = rnd(0, 6.28);
     for (let k = 0; k < n; k++) { const a = a0 + k * 6.283 / n, c = Math.cos(a), s = Math.sin(a), v = (1.6 + 2.6 * f) * rnd(.75, 1.2); pon(POLVO, p.x + c * r * .5, p.y + .08, p.z + s * r * .5, c * v, rnd(.5, 1.1) * (.6 + f), s * v, 0, .16 + .12 * f, (.42 + .42 * f) * rnd(.8, 1.2), .86, rnd(.38, .58), col, 0, rnd(-2, 2)); }
     pon(ARO, p.x, p.y + .05, p.z, 0, 0, 0, 0, r * .8, r * 2 + 1.9 * f, .75, .34 + .12 * f, 0xffffff, 1); },
   // destello seco del choque, aro y chispas
-  golpe(p, f = .7, col = 0xffd85a) { if (!J.st) return; f = lim(f, .2, 1.5);
+  golpe(p, f = .7, col = 0xffd85a, mudo) { if (!J.st) return; f = lim(f, .2, 1.5);
     const n = performance.now(); if (n - U0.t < 130 && Math.abs(p.x - U0.x) + Math.abs(p.y - U0.y) + Math.abs(p.z - U0.z) < 1.8) return; // un choque, un destello
-    U0.t = n; U0.x = p.x; U0.y = p.y; U0.z = p.z; J.cuenta.golpes++;
+    U0.t = n; U0.x = p.x; U0.y = p.y; U0.z = p.z; J.cuenta.golpes++; if (!mudo) { son(MATERIA[J.clave] || 'pum', .12 + .17 * f, f); if (f > .85) son('chispa', .05 + .03 * f, f, 1, 160); }
     pon(ESTRELLA, p.x, p.y, p.z, 0, 0, 0, 0, .45 * f, 1.3 * f + .25, .92, .17 + .05 * f, 0xffffff, 0, 3); pon(ARO, p.x, p.y, p.z, 0, 0, 0, 0, .3, 1.7 * f + .4, .85, .26, col);
     for (let k = J.poco ? 3 : Math.round(4 + 4 * f); k--;) { const a = rnd(0, 6.28), v = rnd(2.2, 4.6) * (.6 + .6 * f); pon(LUZ, p.x, p.y, p.z, Math.cos(a) * v, rnd(1, 4) * (.5 + f * .5), Math.sin(a) * v, 9, .34 * (.7 + f * .4), .04, 1, rnd(.28, .5), k & 1 ? col : 0xffffff); } },
   chispa(x, y, z, s, col, vida = .3) { if (J.st) pon(LUZ, x, y, z, 0, 0, 0, 0, s, s * .25, .7, vida, col); },
@@ -89,21 +115,23 @@ const deforma = o => { if (o.userData.jugoD) return o.userData.jugoD; const d = 
     for (let c = 0; c < 9; c += 4) { const p = (e[c] * d.x + e[c + 1] * d.y + e[c + 2] * d.z) * q; e[c] = e[c] * l + d.x * p; e[c + 1] = e[c + 1] * l + d.y * p; e[c + 2] = e[c + 2] * l + d.z * p; } };
   return d; };
 
+// Si el juego acaba de tocar su propia nota para ese salto o caída, la nuestra solo la acompaña.
+const eco = v => performance.now() - tJuego < 90 ? v * .45 : v;
 const pasoActor = (a, dt, st) => { const g = a.g, U = g.userData; if (!g.parent || !g.visible) { a.listo = 0; return; }
   g.getWorldPosition(W); const h = (U.h || 1.3) * Math.abs(g.scale.y || 1), vx = (W.x - a.x) / dt, vy = (W.y - a.y) / dt, vz = (W.z - a.z) / dt, ya = a.y; a.x = W.x; a.y = W.y; a.z = W.z;
   if (!a.listo) { a.listo = 1; a.quieto = a.aire = 0; a.vx = a.vz = 0; return; }
   if (Math.abs(vy) > 45 || Math.abs(vx) + Math.abs(vz) > 60) { a.aire = a.quieto = 0; a.vx = a.vz = 0; return; }
   a.der -= dt; a.tocado -= dt;
   if (!a.aire) {
-    if (vy > 1.4) { a.aire = 1e-4; a.alto = W.y; a.cae = 0; if (a.quieto > .05) { a.v += 2.6; J.cuenta.saltos++; W.y = ya; J.piso(W, .2, J.tinte, h * .3); } }
+    if (vy > 1.4) { a.aire = 1e-4; a.alto = W.y; a.cae = 0; if (a.quieto > .05) { a.v += 2.6; J.cuenta.saltos++; W.y = ya; J.piso(W, .2, J.tinte, h * .3, 1); son('salto', eco(.15), .4, lim(1.5 / h, .82, 1.25), 90); } }
     else if (vy < -2) { a.aire = 1e-4; a.alto = ya; a.cae = -vy; }
     else { a.quieto = Math.abs(vy) < .4 ? Math.min(1, a.quieto + dt) : 0;
       // cambio brusco de rumbo corriendo: derrape
       const s0 = Math.hypot(a.vx, a.vz), s1 = Math.hypot(vx, vz); if (a.der < 0 && J.clave !== 'bola' && s0 > 2.4 && !U.ride && (vx * a.vx + vz * a.vz) < .15 * s0 * s1 && a.quieto > .1) { a.der = .35; for (let k = 0; k < 3; k++) pon(POLVO, W.x, W.y + .1, W.z, a.vx * .4 + rnd(-.5, .5), rnd(.4, 1), a.vz * .4 + rnd(-.5, .5), 0, .12, rnd(.3, .46), .5, .36, J.tinte); } }
   } else { a.aire += dt; if (W.y > a.alto) a.alto = W.y; if (vy < 0) a.cae = Math.max(a.cae, -vy);
     if (a.cae > 1.2 && vy > -.3 * a.cae) { const baja = a.alto - W.y;
-      if (baja > .16 * h) { const f = lim(a.cae / 8, .22, 1.2); a.v -= 3 + 6.5 * f; J.cuenta.caidas++; J.piso(W, f, J.tinte, h * .36);
-        G.FZK?.tone?.(120, 0, .09, 'sine', .035 + .05 * f, 62); if (f > .85) { J.golpe(W, f * .8, 0xfff0b8); G.FZ_CAMFX?.kick?.(.7 * f, 240); } }
+      if (baja > .16 * h) { const f = lim(a.cae / 8, .22, 1.2); a.v -= 3 + 6.5 * f; J.cuenta.caidas++; J.piso(W, f, J.tinte, h * .36, 1); son(MATERIA[J.clave] === 'nieve' ? 'nieve' : f > .85 ? 'plaf' : 'cae', eco(.1 + .17 * f), f);
+        if (f > .85) { J.golpe(W, f * .8, 0xfff0b8, 1); G.FZ_CAMFX?.kick?.(.7 * f, 240); } }
       a.aire = a.cae = 0; a.quieto = 0; }
     else if (a.aire > 5) a.aire = 0; }
   const sua = 1 - Math.exp(-dt * 12); a.vx += (vx - a.vx) * sua; a.vz += (vz - a.vz) * sua;
@@ -120,7 +148,8 @@ const pasoBola = (b, dt) => { const o = b.o; if (!o.parent) return false; const 
     if (s1 > 90) { b.listo = 0; return true; }
     if (ds > 2.6 && s0 > 1.2 && b.pausa < 0 && (vx * (vx - dx) + vy * (vy - dy) + vz * (vz - dz)) < .55 * s0 * s1 + .01) { // rebote o golpe: se aplasta contra la superficie
       const f = lim(ds / 14, .15, 1.2) * b.duro; b.ax = dx / ds; b.ay = dy / ds; b.az = dz / ds; b.v = -(5 + 9 * f); b.k = Math.min(b.k, 0); b.est = 0; b.pausa = .09; J.cuenta.botes++;
-      if (b.polvo) { W.set(p.x - b.ax * b.r, p.y - b.ay * b.r, p.z - b.az * b.r); if (o.parent !== J.st.s) o.parent.localToWorld(W); if (b.ay > .7) J.piso(W, f * .55, J.tinte, b.r); else J.golpe(W, f * .6, b.estela || 0xffffff); }
+      if (b.polvo) { W.set(p.x - b.ax * b.r, p.y - b.ay * b.r, p.z - b.az * b.r); if (o.parent !== J.st.s) o.parent.localToWorld(W); if (b.ay > .7) J.piso(W, f * .55, J.tinte, b.r, 1); else J.golpe(W, f * .6, b.estela || 0xffffff, 1); }
+      son(MATERIA[J.clave] || 'bote', .07 + .13 * f, f, lim(.62 + .11 / b.r, .8, 1.5));
     } else if (b.pausa < 0 && s1 > 1 && b.k > -.02) { b.ax = vx / s1; b.ay = vy / s1; b.az = vz / s1; b.est = lim((s1 - 3) * .018, 0, .17); }
     if (b.estela && s1 > b.corre) { b.paso += dt; if (b.paso > (J.poco ? .06 : .032)) { b.paso = 0; W.copy(p); if (o.parent !== J.st.s) o.parent.localToWorld(W); pon(LUZ, W.x, W.y, W.z, 0, 0, 0, 0, b.r * 1.9, b.r * .3, .5, .26, b.estela); } } }
   let q = dt; const meta = b.pausa < 0 ? b.est : 0; while (q > 1e-5) { const t = Math.min(q, .012); b.v += ((meta - b.k) * 520 - b.v * 19) * t; b.k = lim(b.k + b.v * t, -.36, .22); q -= t; }
@@ -129,14 +158,16 @@ const pasoBola = (b, dt) => { const o = b.o; if (!o.parent) return false; const 
 // Lo llama minOn (fiesta.js) al entrar y al salir de cada minijuego.
 J.entra = (st, M) => { J.sale(); if (off() || !T()) return; if (!C) { C = new (T().Color)(); W = new (T().Vector3)(); }
   let k = ''; for (const L of [G.FZ_MINI, G.FZ_DUEL, G.FZ_SOLO, G.FZ_TEAM]) for (const n in L || {}) if (L[n] === M) k = n;
-  J.st = st; J.clave = k; J.listo = J.frio = 0; J.tinte = TINTE[k] ?? 0xf6ead2; J.poco = !!(st.ahorro || st.rescate); malla(st);
+  J.st = st; J.clave = k; J.listo = J.frio = J.graba = 0; J.tinte = TINTE[k] ?? 0xf6ead2; J.poco = !!(st.ahorro || st.rescate); malla(st);
   st.upd.push((t, dt) => { if (J.st !== st || !(dt > 0) || st.keep.has(st.s)) return;
+    if (J.graba < NOMBRES.length) try { const a = G.FZK.ac(); if (a) graba(a, NOMBRES[J.graba]); J.graba++; } catch (_) { J.graba = 99; } // una muestra por cuadro, durante la entrada
     for (const a of J.actores) pasoActor(a, dt, st);
     for (let i = J.bolas.length; i--;) if (!pasoBola(J.bolas[i], dt)) { J.bolas[i] = J.bolas[J.bolas.length - 1]; J.bolas.length--; }
     dibujar(st, dt); }); };
 J.sale = () => { for (const a of J.actores) if (a.suelta) a.pv.scale.copy(a.s0); J.actores.length = J.bolas.length = 0; if (J.st) { const m = J.st.jugoM; if (m) { m.removeFromParent(); m.visible = false; } } D.fill(0); vivas = sigue = J.hasta = 0; J.st = null; };
 
 // Todos los minijuegos piden sus personajes por aquí: se registran solos y sus caídas y golpes se notan.
-const F = G.FZK; if (F?.makeMon) { const hace = F.makeMon; F.makeMon = async function (...x) { const st = J.st, g = await hace.apply(this, x); if (g && st && J.st === st) { J.actor(g); toque(g); } return g; }; }
-const toque = g => { const U = g.userData, act = U.act; if (!act || U.jugoA) return; U.jugoA = 1; U.act = (n, s) => { if (J.st && (n === 'hurt' || n === 'fall' || n === 'dizzy')) for (const a of J.actores) if (a.g === g && a.tocado <= 0 && g.visible) { a.tocado = .5; a.v -= 4; g.getWorldPosition(W); W.y += (U.h || 1.3) * .62; J.golpe(W, n === 'hurt' ? .55 : .75, 0xffc94a); } return act(n, s); }; };
+const F = G.FZK; if (F?.tone) { const suena = F.tone; F.tone = (...x) => { tJuego = performance.now(); return suena(...x); }; }
+if (F?.makeMon) { const hace = F.makeMon; F.makeMon = async function (...x) { const st = J.st, g = await hace.apply(this, x); if (g && st && J.st === st) { J.actor(g); toque(g); } return g; }; }
+const toque = g => { const U = g.userData, act = U.act; if (!act || U.jugoA) return; U.jugoA = 1; U.act = (n, s) => { if (J.st && (n === 'hurt' || n === 'fall' || n === 'dizzy')) for (const a of J.actores) if (a.g === g && a.tocado <= 0 && g.visible) { a.tocado = .5; a.v -= 4; g.getWorldPosition(W); W.y += (U.h || 1.3) * .62; J.golpe(W, n === 'hurt' ? .55 : .75, 0xffc94a); if (n !== 'hurt') son('mareo', .075, .4, 1, 700); } return act(n, s); }; };
 })();
