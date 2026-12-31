@@ -527,7 +527,7 @@ const finale = async (S0, st, sc, P, order, tg) => {
     st.camAt.copy(tgt); st.camP.copy(p1); st.camT.copy(p1);
     sello?.remove(); sello=null;
     if (skip || !window.KCINE?.card) await ficha();
-    else await window.KCINE.card({ e:'premio', kanji:'餅', title:titulo, sub:'Maestro del mochi · ' + puntos, color:'#ffb800', ms:2300 });
+    else await window.KCINE.card({ e:'premio', kanji:'餅', title:titulo, sub:'Maestro del mochi · ' + puntos, color:'#ffb800', ms:2000, wait:false }); // sin «Seguir»: el duelo ya terminó y el tablero espera
   } finally {
     sello?.remove();
     removeEventListener('pointerdown', sk);
