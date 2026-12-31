@@ -42,7 +42,7 @@ for(const pj of cuerpos){
   geo.boundingBox=new T.Box3(new T.Vector3(-3,-3,-3),new T.Vector3(3,3,3));
   for(const [,m] of lista){
     const g=new T.Group(),c=new T.Group();
-    sk.name=pj==='kitsune'?'Hips':'Spine02';c.add(sk);g.add(c);
+    sk.name=pj==='kitsune'||pj==='fenix'?'Hips':'Spine02';c.add(sk);g.add(c);
     if(dragon)g.userData.flyer=1;
     else Object.assign(c,{isSkinnedMesh:true,geometry:geo,bindMatrix:new T.Matrix4(),
        skeleton:{bones:[sk],boneInverses:[new T.Matrix4()]}});

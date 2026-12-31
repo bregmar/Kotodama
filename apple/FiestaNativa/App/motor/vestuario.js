@@ -39,14 +39,14 @@ function tema(m){
 // radios delantero y lateral independientes, ancho relativo del bajo.
 // La cola, las alas y los objetos de las manos se excluyen del patrón.
 const tallas={
-  neko:[0,24,2,19.5,15.7,1], kitsune:[-.7,24,11,12.6,11.5,.97],
+  neko:[0,24,2,19.5,15.7,1], kitsune:[-3.8,26,7.7,14.3,13.5,1.06],
   kappa:[0,23,-2,17.4,15,1], kodama:[0,23,1,16.8,14.4,1],
   komaa:[2,24,3,17.4,14.6,1], komaun:[5,22,1,19.4,17.6,.98],
   inoshishi:[0,25,-3,22.2,18.6,1.04], zumian:[0,27,1,30,31,.97],
   samurai:[0,29,4,15.4,13.6,1.12], geisha:[0,31,7,13.6,12.2,1.02],
   buda:[0,28,1,17.7,16.2,1.13], monje:[0,31,2,16.9,16.3,1.1],
   ryu:[0,22,10,17.1,16,1], raijin:[0,25,2,15,12.8,1.02],
-  grulla:[0,28,6,16.5,16,1],fenix:[0,23,-5,15.6,16.5,.97],
+  grulla:[0,28,6,16.5,16,1],fenix:[-6.45,24.6,-1.7,12.8,11.6,1.05],
   tengu:[0,23,0,20.6,18.7,1.07],tanuki:[1,27,4,30,30,1]
 };
 const plazas=[0xe83451,0x3164d6,0xe88d12,0x10a676];
@@ -212,8 +212,8 @@ function vestir(g,k,m,i){
             (!cuerpo||a.geometry.attributes.position.count>cuerpo.geometry.attributes.position.count))cuerpo=a;
       });
       if(!cuerpo)return false;
-      // La cintura del zorro acompaña la pelvis al inclinar el tronco.
-      const sk=cuerpo.skeleton,hueso=k==='kitsune'?'Hips':'Spine02';
+      // Las prendas cortas acompañan la cadera al empujar o caer.
+      const sk=cuerpo.skeleton,hueso=k==='kitsune'||k==='fenix'?'Hips':'Spine02';
       const j=sk.bones.findIndex(b=>b.name===hueso);
       if(j<0)return false;
       const geo=cuerpo.geometry;
@@ -223,7 +223,8 @@ function vestir(g,k,m,i){
       const h=box.max.y-box.min.y;
       if(!(h>0))return false;
       const c=box.getCenter(new T.Vector3()),pin=tejido(T,t,corte,i);
-      const tr=pin.matrix.makeScale(h,h,h);
+      // Bajo recogido entre las alas del Fénix y sobre las patas de Kitsune.
+      const tr=pin.matrix.makeScale(h,h*(k==='fenix'?.79:k==='kitsune'?.88:1),h);
       tr.setPosition(c.x+corte[0]*h/100,box.min.y+corte[1]*h/100,c.z+corte[2]*h/100);
       tr.premultiply(cuerpo.bindMatrix).premultiply(sk.boneInverses[j]);
       pin.matrixAutoUpdate=false;sk.bones[j].add(pin);

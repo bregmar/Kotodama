@@ -44,7 +44,7 @@ const muestra = (z, k) => {
     if (!viva()) return;
     const marco = document.createElement('div'), tira = document.createElement('img');
     marco.className = 'el-viaje'; tira.alt = '';
-    tira.src = 'img/fiesta/viajes-tv/' + k + '.webp';
+    tira.src = 'img/fiesta/viajes-tv/' + k + (k==='fenix'||k==='kitsune'?'-v2':'') + '.webp';
     marco.appendChild(tira); z.foto.parentNode.appendChild(marco);
     z.tira = marco; z.foto.hidden = true;
     const t = performance.now();

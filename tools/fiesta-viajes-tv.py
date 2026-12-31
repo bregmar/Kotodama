@@ -4,7 +4,15 @@ Solo exporta el lienzo WebGL. No usa fondos ni máscaras de color.
 """
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import http.server,threading,base64,sys
+import http.server,threading,base64,sys,subprocess,tempfile,shutil
+# Las miniaturas deben salir con los mismos apoyos que los modelos nativos.
+def poses_tv():
+ with tempfile.TemporaryDirectory() as carpeta:
+  guiones = ('fiesta.js', 'fiesta-rig.js', 'fiesta-anim.js')
+  for nombre in guiones: shutil.copyfile(nombre, Path(carpeta)/nombre)
+  subprocess.run([sys.executable, 'apple/FiestaNativa/Exportar/apoyos.py', carpeta], check=True)
+  return {nombre:(Path(carpeta)/nombre).read_text() for nombre in guiones}
+poses=poses_tv()
 class H(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 class HTTP(http.server.ThreadingHTTPServer):request_queue_size=256
@@ -19,6 +27,8 @@ with sync_playwright() as pw:
  def route(r):
   u=r.request.url
   if not u.startswith(root):return r.fulfill(status=204)
+  archivo=u[len(root):].split('?')[0]
+  if archivo in poses:return r.fulfill(body=poses[archivo],content_type='application/javascript')
   return r.continue_()
  p.route('**/*',route)
  p.goto(root+'fiesta-japon.html',wait_until='domcontentloaded')
@@ -88,7 +98,7 @@ with sync_playwright() as pw:
   o=p.evaluate("k=>tira(k)",k)
   print(k,o['caja'],len(o['data']),flush=True)
   assert min(o['caja'][:2])>0 and max(o['caja'][2:])<239,k
-  (folder/(k+'.webp')).write_bytes(base64.b64decode(o['data'].split(',')[1]))
+  (folder/(k+('-v2' if k in ('kitsune','fenix') else '')+'.webp')).write_bytes(base64.b64decode(o['data'].split(',')[1]))
  assert not errors,errors
  b.close()
 server.shutdown()
