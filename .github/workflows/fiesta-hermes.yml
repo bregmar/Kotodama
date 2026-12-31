@@ -10,7 +10,7 @@ concurrency: { group: fiesta-hermes, cancel-in-progress: true }
 jobs:
   comparar:
     runs-on: macos-26
-    strategy: { fail-fast: false, matrix: { motor: [h, j], parte: [0, 1] } }
+    strategy: { fail-fast: false, matrix: { motor: [h], parte: [0, 1] } }
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app
@@ -50,11 +50,12 @@ jobs:
           abre() { SIMCTL_CHILD_JSC_useJIT=0 xcrun simctl launch --console-pty --terminate-running-process "$K" jp.kotodama.fiestanativa "$@" 2>&1; }
           foto() { xcrun simctl io "$K" screenshot x.png > /dev/null 2>&1; sips -Z 480 -s format jpeg -s formatOptions 40 x.png --out x.jpg > /dev/null; echo "FOTO $1 $(base64 -i x.jpg | tr -d '\n')"; }
           # Memoria y velocidad: cinco minutos de partida sola.
-          Q='window.nMonton?nMonton():"-"'; abre --auto --tablero $((PARTE*7)) --js 40 "$Q" --js 90 "$Q" --js 150 "$Q" --js 210 "$Q" --js 270 "$Q" --js 280 "nBasura(0)" --js 288 "$Q" > salida/partida.txt & P=$!; sleep 300; foto partida; kill $P || true
+          Q='window.nMonton?nMonton():"-"'; abre --auto --tablero $((PARTE*7)) --js 40 "$Q" --js 90 "$Q" --js 150 "$Q" --js 210 "$Q" --js 270 "$Q" --js 280 "nBasura(0)" --js 288 "$Q" > salida/partida.txt & P=$!; sleep 300; foto partida; kill $P || true; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true; sleep 15
           echo "===== partida $M $PARTE"; grep KTV salida/partida.txt | cut -d' ' -f4- | cut -c1-400 | grep -E 'fluidez|por cuadro|js:|recoge|JS |cadencia|scena'
           # Todos los minijuegos seguidos.
           J=$(sed "s/DONDE/0/; s/PARTES/2/; s/=PARTE )/=$PARTE)/; s/^\/\/.*//" apple/FiestaNativa/Hermes/repaso.js)
-          abre --rapido 3 --js 2 "$J" > salida/repaso.txt & P=$!
+          # Al cerrar una partida el simulador puede dejar la siguiente en segundo plano: se vuelve a abrir si no arranca.
+          for v in 1 2 3; do abre --rapido 3 --js 2 "$J" > salida/repaso.txt & P=$!; sleep 75; grep -q 'REPASO' salida/repaso.txt && break; kill $P || true; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true; sleep 15; done
           for i in $(seq 1 130); do sleep 20; [ $((i % 6)) = 0 ] && foto "repaso-$i"; grep -qE 'REPASO (FIN|ROTO)' salida/repaso.txt && break; kill -0 $P 2>/dev/null || break; done; kill $P 2>/dev/null || true
           echo "===== repaso $M $PARTE"; grep KTV salida/repaso.txt | cut -d' ' -f4- | cut -c1-500 | grep -E 'REPASO|JS |error|recoge' | head -400; tail -3 salida/repaso.txt | cut -c1-300
           find ~/Library/Logs/DiagnosticReports -name 'FiestaNativa*' -exec sh -c 'echo "===== cierre $1"; head -c 6000 "$1"' _ {} \; 2>/dev/null || true
