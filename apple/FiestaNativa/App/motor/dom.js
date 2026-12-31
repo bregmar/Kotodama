@@ -14,6 +14,8 @@
   window.kCapaFiesta=()=>{
     const panel=primera('fz-mpov')||primera('kc-vs')||primera('fq-ov');
     if(panel)return panel;
+    const destino=primera('ru-ov');
+    if(destino&&!destino.classList.contains('ensayo'))return destino;
     const tira=primera('fz-mtov');
     return tira&&!tira.classList.contains('ensayo')?tira:null;
   };

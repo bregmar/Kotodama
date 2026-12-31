@@ -1,0 +1,84 @@
+// Sólo en el simulador, inyectado con --js. Cada tablero arranca en un proceso
+// nuevo. La CPU pulsa por nosotros sin acelerar el tiempo del juego.
+(async () => {
+  const bi = TABLERO, G = K.games, pausa = ms => new Promise(r => setTimeout(r, ms));
+  const cuadro = () => new Promise(r => requestAnimationFrame(r));
+  const exige = (ok, mensaje) => { if (!ok) throw Error(mensaje); };
+  let error = '', fase = 'carga';
+  const original = console.error;
+  console.error = (...a) => { if (!error) error = String(a[0]); original(...a); };
+  try {
+    const mapa = G.FZ_BOARDS[bi].id;
+    exige(G.FZ_BOARDS.length === 10, 'revisar el reparto de mapas');
+    nDi('RUTA INICIO ' + bi + ' ' + mapa);
+    document.querySelector('.kt')?.remove();
+    const pl = ['samurai','raijin','ryu','kitsune'].map(pj => ({
+      name: G.PJ?.[pj] || pj, c: {pj, nick: pj}, kind: 'cpu', lvl: 1
+    }));
+    // La ruta de foto sólo impide el tutorial y el bucle automático de turnos.
+    // Recuperar la interfaz y la cámara antes de medir.
+    const foto = G._fzShot;
+    try {
+      G._fzShot = {};
+      await G._fzOpen(pl, 25, bi);
+    } finally {
+      G._fzShot = foto;
+      if (window.CARGANDO) window.cargaFin();
+    }
+    const S = G._fz(), A = G._fzA();
+    exige(S && S.bi === bi && S.st && !S.st.dead && S.pl.length === 4, 'sin tablero');
+    document.querySelectorAll('.fz-top,.fz-hud,.fz-rc').forEach(e => { e.style.display = ''; });
+    S.st.orbOn = true;
+    S.fastCpu = false;
+    S.ord = [0,1,2,3];
+    A.placeAll();
+    A.hud();
+    await pausa(1800);
+    const medir = async (nombre, nd, accion) => {
+      fase = nombre + ' ' + nd;
+      await cuadro();
+      const dt = [], inicio = nReloj();
+      let previo = inicio, id;
+      const registrar = () => {
+        const ahora = nReloj();
+        dt.push(ahora - previo);
+        previo = ahora;
+        id = requestAnimationFrame(registrar);
+      };
+      id = requestAnimationFrame(registrar);
+      let r;
+      try {
+        r = await accion();
+        await cuadro();
+      } finally { cancelAnimationFrame(id); }
+      const ms = previo - inicio;
+      exige(!error && S === G._fz() && !S.st.dead && dt.length >= 10 && dt.every(x => x > 0 && Number.isFinite(x)), error || 'muestra incompleta');
+      // Ritmo.swift informa también de la cadencia adaptativa y del coste de
+      // Metal. El intervalo de RAF por sí solo no prueba presentación en TV.
+      nTabla(ms / 1000);
+      dt.sort((a,b) => a-b);
+      const p = q => dt[Math.ceil(q * dt.length)-1].toFixed(1);
+      nDi('RUTA FASE '+bi+' '+mapa+' '+fase+' cuadros='+dt.length+' ms='+Math.round(ms)+
+          ' p50='+p(.5)+' p95='+p(.95)+' peor='+p(1)+' mas50='+dt.filter(x=>x>50).length+
+          ' mas250='+dt.filter(x=>x>250).length);
+      return r;
+    };
+    for (const nd of [1,2,3]) {
+      const i = nd-1, p = S.pl[i];
+      S.cur = S.who = i;
+      A.hud();
+      A.focus(i);
+      await pausa(900);
+      const {n,num} = await medir('dados', nd, () => G._fzRoll(i,nd));
+      exige(num && Number.isInteger(n) && n > 0, 'tirada inválida');
+      const inicio = p.sx.steps;
+      await medir('avance', nd, () => G._fzWalk(i,n,num));
+      const pasos = p.sx.steps - inicio;
+      exige(pasos === n && !p.out && S.nodes[p.pos], 'recorrido incompleto '+pasos+'/'+n);
+      nDi('RUTA PASOS '+bi+' '+nd+' '+pasos);
+    }
+    nDi('RUTA FIN '+bi+' '+mapa);
+  } catch (e) {
+    nDi('RUTA ROTA '+bi+' '+fase+' '+e+' '+String(e?.stack).slice(0,350));
+  } finally { console.error = original; }
+})();

@@ -39,3 +39,23 @@ const pjYield = () => {
   }
   return new Promise(r=>setTimeout(r,0));
 };'''))
+
+# El sorteo y la duración se conservan. Fuera del centro la escala y la
+# opacidad se saturan. No mandar dos cambios a la capa si se ven idénticos.
+v(F,
+  ("const CW = cards[1].offsetLeft - cards[0].offsetLeft || 150;",
+   """const CW = cards[1].offsetLeft - cards[0].offsetLeft || 150;
+  const escalasTV = [], alfasTV = [];"""),
+  ("""    cards.forEach((el, j) => { const d = Math.abs(j * CW + CW / 2 - (x + W / 2)) / CW; el.style.transform = `scale(${Math.max(.72, 1.22 - d * .32)})`; el.style.opacity = Math.max(.35, 1 - d * .3); });""",
+   """    for (let j = 0; j < cards.length; j++) {
+      const d = Math.abs(j * CW + CW / 2 - (x + W / 2)) / CW;
+      const escala = Math.max(.72, 1.22 - d * .32), alfa = Math.max(.35, 1 - d * .3);
+      if (escalasTV[j] !== escala) {
+        cards[j].style.transform = `scale(${escala})`;
+        escalasTV[j] = escala;
+      }
+      if (alfasTV[j] !== alfa) {
+        cards[j].style.opacity = alfa;
+        alfasTV[j] = alfa;
+      }
+    }"""))
