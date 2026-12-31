@@ -386,3 +386,11 @@
 .kt-postal canvas{display:block;width:14vw;height:14vw;margin:0 auto}
 .kt-postal b,.kt-postal strong{display:block;white-space:nowrap;font:900 1.44vw/1.25 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis}
 .kt-postal strong{color:#9b1f36}
+.kt-postal.kt-carrera{top:26%;width:22vw;padding:1vw;border-radius:1.6vw}
+.kt-postal.kt-carrera canvas{width:18vw;height:18vw}
+.kt-postal.kt-carrera canvas.kt-lacre{position:absolute;width:9vw;height:9vw;top:3vw;left:7.5vw}
+.kt-postal.kt-carrera b,.kt-postal.kt-carrera strong{font-size:1.68vw}
+.kt-meta{display:flex;align-items:center;width:100%;justify-content:center;gap:44px;background:#23143fed;border:4px solid #f8c460;border-radius:32px}
+.kt-meta canvas{width:246px;height:246px}
+.kt-meta strong{font-size:38px;color:#ffe19e}
+.kt-meta p{font-size:30px;color:#fff;margin-top:14px}
