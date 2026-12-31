@@ -17,16 +17,16 @@ global.document={hidden:false,createElement(tipo){
   copia.clear();
   return atlas={getContext(){return {drawImage(de,x,y){
     if(fallar)throw Error('copia no disponible');
-    assert.equal(de,fuente);assert(x+R.W<=atlas.width&&y+R.H<=atlas.height);
-    assert(atlas.width*atlas.height<=16*R.W*R.H);
+    assert.equal(de,fuente);assert(x+2*R.W<=atlas.width&&y+2*R.H<=atlas.height);
+    assert(atlas.width*atlas.height<=64*R.W*R.H);
     t+=coste;copia.set(x+':'+y,cuadros++);
   }}}};
 }};
 const g=R.pincel({
   drawImage(origen,x,y,w,h,dx,dy,ancho,alto){
     assert.equal(origen,atlas);
-    const ax=Math.floor(x/R.W)*R.W,ay=Math.floor(y/R.H)*R.H;
-    assert(x>=0&&y>=0&&x+w<=ax+R.W&&y+h<=ay+R.H);
+    const ax=Math.floor(x/R.W/2)*R.W*2,ay=Math.floor(y/R.H/2)*R.H*2;
+    assert(x>=0&&y>=0&&x+w<=ax+2*R.W&&y+h<=ay+2*R.H);
     assert.equal(ancho,R.W);assert.equal(alto,R.H);
     const actual=copia.get(ax+':'+ay);
     assert(actual>=0);
@@ -42,7 +42,7 @@ for(const f of R.lista)for(let n=f.min;n<=f.max;n++){
   const a=R.simular(f.id,jugadores,463),b=R.simular(f.id,jugadores,463);
   const r=R.repeticion(a,fuente),indices=a.p.map(q=>n-q.i-1);
   const sim=q=>[q.puntos,q.x,q.y,q.cd,q.ultimoCambio,q.escudo,q.vel];
-  for(let k=0;k<=f.segs*60&&!a.fin;k++){
+  for(let k=0;k<=f.segs*60+600&&!a.fin;k++){
     a.avanzar(dt,[]);b.avanzar(dt,[]);
     if(k%2===0||a.fin)r.cuadro();
     if(k%120===0)assert.deepEqual(a.p.map(sim),b.p.map(sim),f.id);

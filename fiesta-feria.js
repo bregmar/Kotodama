@@ -4,13 +4,12 @@
 const G=K.games, vivo=s=>!s.st.dead && G._fz()===s;
 const activo=()=>{try{return localStorage.kFzFeria!=='0';}catch(_){return true;}};
 const tintas=['#ff727b','#58d7ff','#ffd85b','#7be6a2'];
-const ferias=['guardian','deseo','puesto'];
+// Sin preguntas al azar (pedido de Mario, 2026-12-30): el deseo de Tanabata y el bazar ya no aparecen.
+const ferias=['guardian'];
 function agenda(n,semilla) {
   if(n<3)return {};
   const huecos=n>=8?[Math.round(.25*n),Math.round(.54*n),Math.round(.8*n)]:n>=5?[2,n-1]:[2];
-  const lista=ferias.slice();
-  if(semilla%2)lista.reverse();
-  return Object.fromEntries(huecos.map((r,i)=>[r,lista[(i+Math.floor(semilla/2))%3]]));
+  return {[huecos[semilla%huecos.length]]:ferias[0]};
 }
 function mercado(s) {
   return s.pl.map((p,i)=>i).sort((a,b)=>s.pl[a].lan-s.pl[b].lan || s.pl[a].f-s.pl[b].f ||
@@ -455,16 +454,9 @@ async function desfile(A,f){
   // globales. Con conexiones reales se excluyen los tramos inaccesibles.
   const accesibles=s.nodes[actual]?.nx||s.prv?.[actual]?azul.concat(rojo):aptas;
   if(!accesibles.length)return;
-  const cerca=lista=>{
-    const j=lista[0],n=distancia.get(j),precio=rutas?.[j]?.coste;
-    return (n===1?'A 1 paso':'A '+n+' pasos')+(precio?' · Peaje '+precio:' · Gratis');
-  };
   let preferidas=[];
   if(azul.length&&rojo.length){
-    const k=await elegir(A,guia,comitiva(),'Guía a los cien espíritus',
-      'Dos rondas con aros de oro. Pasos y coste hasta el primero desde aquí.',
-      [ficha('Ruta dorada',cerca(azul)+' · Azul vale 2'),ficha('Ruta segura',cerca(rojo)+' · Rojo protege')],s.pl[guia].f>=10?1:0);
-    if(!vivo(s))return;
+    const k=s.pl[guia].f>=10?1:0; // la comitiva elige sola, sin preguntar
     preferidas=(k?rojo:azul).slice(0,4);
     f.guia=guia;f.senda=k;
   }
@@ -503,7 +495,7 @@ async function ronda(A) {
   const f=s.mec.feria ||= {agenda:agenda(s.rounds,Math.floor(Math.random()*6))};
   if(G.FZ_NOCHE)noches(s.rounds,f.agenda);
   const k=f.agenda[s.round];
-  if(!k||f.hecho===s.round)return;
+  if(!k||k==='deseo'||k==='puesto'||f.hecho===s.round)return;
   const quien=s.who,rapido=s.fastCpu;
   s.fastCpu=false;
   const show=ferias.includes(k)&&G.FZ_NOCHE?.abrir(s,k);

@@ -875,7 +875,9 @@ function paisaje(S, musica = {}) {
     publico?.cerrar();
     publico = null; queda = 0; juego = tanteo = null;
   }
-  const audible = () => puedeSonar() && !S.test && st.s === S.board && !G.FZ_CURM;
+  // Dentro del salón mandan su propia música y sus efectos (fiesta-arcade-sonido.js).
+  const audible = () => puedeSonar() && !S.test && st.s === S.board && !G.FZ_CURM &&
+    !st.retoFiesta?.classList?.contains('fxa');
   function silencio() {
     banda.cerrar();
     if (m) m.cerrar();

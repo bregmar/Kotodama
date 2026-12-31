@@ -1166,6 +1166,7 @@ const pjMon = async (k, h) => {
     if (k === 'zumian' && (clip.name === 'push' || clip.name === 'push2'))
       pjCloseMotion(clip, clip.name === 'push' ? .34 : .52, TH);
   }
+  G.FZ_ANIM?.cuidaSalto?.(gl.animations, k);
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   // El monje conserva la reverencia completa de columna y cabeza.
   if (k === 'monje') rest.salto = acts.jump;
@@ -1213,11 +1214,11 @@ const pjMon = async (k, h) => {
     pv.rotation.y = yaw0 + yaw;
   };
   const victorias = new Set([acts.triunfoL, acts.triunfoR, acts.orgullo].filter(Boolean));
+  const plenos = new Set(victorias); // brazos con todo su recorrido
+  for (const n of ['listo', 'golpe']) if (acts[n]) { plenos.add(acts[n]); acts[n].setLoop(2200, 1); acts[n].clampWhenFinished = true; }
   // Mangas y muñecas con vértices compartidos con el torso. Al subir el
   // puño preservamos la flexión de piernas, pero moderamos el brazo.
-  rest.amplitud = ({ mono: .71, yukata: .77, abuelo: .72, shafu: .75, buda: .78,
-    monje: .72, fenix: .71, geisha: .62, neko: .83, kodama: .77, raijin: .80, kappa: .68,
-    grulla: .82, samurai: .82, zumian: .80 })[k] || 1;
+  rest.amplitud = ({ buda: .92, fenix: .86, grulla: .8 })[k] || 1; // cada arco ya viene medido a su cuerpo (alcance, fiesta-anim.js)
   const ranges = new Map();
   for (const n in acts) ranges.set(acts[n], armRange(k, n));
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
@@ -1402,7 +1403,7 @@ const pjMon = async (k, h) => {
     let range = 0, victoria = 0;
     for (const clip of active) {
       range += ranges.get(clip) * clip.getEffectiveWeight();
-      if (victorias.has(clip)) victoria += clip.getEffectiveWeight();
+      if (plenos.has(clip)) victoria += clip.getEffectiveWeight();
     }
     relax(rest, range, Math.min(1, victoria));
     const dy = g.rotation.y - (orientacion ?? g.rotation.y);
@@ -1456,7 +1457,7 @@ const pjMon = async (k, h) => {
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     g.userData.ondularTela?.(dt,spd);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; marcha?.undo(); porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; marcha?.undo(); porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), plenos.has(a) ? 1 : 0); return 1; };
   g.userData.has = (n) => !!acts[n];
   // La vitrina puede expresar una reacción sin pedir una pista de brazos.
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
@@ -1489,6 +1490,22 @@ const pjMon = async (k, h) => {
     go(n, gesto ? entrada : n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0);
     if (gesto) cur.timeScale = Math.min(1.65, Math.max(.88, 1.6 * Math.max(1, Math.round(dur / 1.6)) / dur));
     until = performance.now() + 1000 * dur;
+  };
+  // Puñetazo al dado: quien salta marca el instante exacto del gesto (segundos
+  // del clip). Sin argumento lo suelta para que termine y vuelva al reposo.
+  g.userData.golpe = (t) => {
+    const a = acts.golpe; if (!a || g.userData.flyer) return false;
+    if (t == null) { if (cur === a) { a.timeScale = 1; until = performance.now() + 1000 * Math.max(0, a.getClip().duration - a.time); } return true; }
+    if (cur !== a) go('golpe', .1);
+    a.timeScale = 0; a.time = t; until = performance.now() + 2500; return true;
+  };
+  // Guardia antes del minijuego: solo quien está quieto y sin nada propio que hacer.
+  g.userData.listo = (secs) => {
+    const u = g.userData, a = acts.listo;
+    if (!a || cur !== acts.idle || u.post || u.ride || u.flyer || performance.now() < until || g.scale.x < .01) return false;
+    go('listo', .2, Math.max(0, a.getClip().duration - secs));
+    if (CA) CA.set('focus', secs + .3);
+    until = performance.now() + 1000 * secs; return true;
   };
   g.userData.puedeRecibir = () => !!atencion && !!HB && cur===acts.idle && idleT>.12 && !g.userData.gaze;
   g.userData.expresionMini = (n, secs) => CA?.set(n, secs);
@@ -1719,6 +1736,21 @@ const materialDestellos = (TH, mapa) => new TH.ShaderMaterial({
     }`
 });
 
+const geoRafaga = (TH, cupo) => {
+  const geo = new TH.BufferGeometry(), uv = new Float32Array(cupo * 8), indices = [];
+  for (let k = 0; k < cupo; k++) {
+    const i = 4 * k;
+    indices.push(i, i+1, i+2, i, i+2, i+3);
+    uv.set([0,0, 1,0, 1,1, 0,1], 8 * k);
+  }
+  geo.setIndex(indices);
+  geo.setAttribute('position', new TH.Float32BufferAttribute(new Float32Array(cupo * 12), 3));
+  geo.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('ancho', new TH.Float32BufferAttribute(new Float32Array(cupo * 4), 1));
+  geo.setAttribute('tono', new TH.Float32BufferAttribute(new Float32Array(cupo * 16), 4));
+  geo.userData.cupo = cupo;
+  return geo;
+};
 class Stage {
   constructor(host, rescate = false) {
     this.movil = movilFiesta();
@@ -1973,8 +2005,13 @@ class Stage {
       this.burstSimple(at, color, n, o);
       return;
     }
-    const geo = new TH.BufferGeometry(), col = new TH.Color();
-    const pos = [], tono = [], ancho = [], uv = [], indices = [];
+    // Las ráfagas reutilizan su malla de puntos. Antes cada una armaba
+    // cinco arreglos y otra geometría justo en el cuadro del golpe.
+    const cupo = n <= 16 ? 16 : n <= 32 ? 32 : n <= 64 ? 64 : n;
+    const libres = this.rafagas || (this.rafagas = []);
+    const lugar = libres.findIndex(g => g.userData.cupo === cupo);
+    const geo = lugar >= 0 ? libres.splice(lugar, 1)[0] : geoRafaga(TH, cupo), col = new TH.Color();
+    const atr = geo.attributes, pos = atr.position.array, tono = atr.tono.array, ancho = atr.ancho.array;
     const rapidez = o.spd || 5, gravedad = o.g ?? 9;
     let duracion = 0;
     for (let k = 0; k < n; k++) {
@@ -1982,18 +2019,13 @@ class Stage {
       const x = rnd(-1, 1) * rapidez, y = rnd(.3, 1.4) * (o.up || 1) * rapidez, z = rnd(-1, 1) * rapidez;
       const size = (o.size || .4) * rnd(.6, 1.3), vida = (o.life || 700) * rnd(.7, 1.2);
       duracion = Math.max(duracion, vida);
-      const i = 4 * k;
-      indices.push(i, i+1, i+2, i, i+2, i+3);
-      uv.push(0,0, 1,0, 1,1, 0,1);
-      for (let j = 0; j < 4; j++) {
-        pos.push(x, y, z); ancho.push(size); tono.push(col.r, col.g, col.b, vida);
+      for (let j = 4 * k; j < 4 * k + 4; j++) {
+        pos[3*j] = x; pos[3*j+1] = y; pos[3*j+2] = z; ancho[j] = size;
+        tono[4*j] = col.r; tono[4*j+1] = col.g; tono[4*j+2] = col.b; tono[4*j+3] = vida;
       }
     }
-    geo.setIndex(indices);
-    geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
-    geo.setAttribute('ancho', new TH.Float32BufferAttribute(ancho, 1));
-    geo.setAttribute('tono', new TH.Float32BufferAttribute(tono, 4));
+    geo.setDrawRange(0, 6 * n);
+    atr.position.needsUpdate = atr.ancho.needsUpdate = atr.tono.needsUpdate = true;
     // Un material para toda la partida. Solo cambian tres valores por ráfaga.
     const mat = this.destellos || (this.destellos = materialDestellos(TH, this.glow));
     const m = new TH.Mesh(geo, mat), vuelo = new TH.Vector3(), t0 = performance.now();
@@ -2007,7 +2039,9 @@ class Stage {
     this.fx.push({ obj: m, upd: (now, dt) => {
       vuelo.z = now - t0;
       if (vuelo.z >= duracion) {
-        escena.userData.kUp?.delete(geo);
+        // Las de tamaño raro no se guardan. El resto espera a la siguiente.
+        if (cupo <= 64 && libres.length < 12) { m.userData.reusa = 1; libres.push(geo); }
+        else escena.userData.kUp?.delete(geo);
         return false;
       }
       // Mismo paso que antes, incluida la cámara lenta del final de un juego.
@@ -2052,7 +2086,7 @@ class Stage {
       return true;
     } });
   }
-  loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); if(this.movil&&!this.ahorro)this.cadencia(now); const dt = Math.max(0, Math.min(.05, (now - (this.last || now)) / 1000)) * (this.pace || 1); this.last = now; const t = (now - this.t0) / 1000;
+  loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); if(this.movil&&!this.ahorro)this.cadencia(now); const dt = Math.max(0, Math.min(.05, (now - (this.last || now)) / 1000)) * (this.pace || 1) * (this.jugoM ? G.FZ_JUGO.ritmo() : 1); this.last = now; const t = (now - this.t0) / 1000;
     // Las animaciones creadas dentro de un gesto se estrenan en el siguiente
     // cuadro. Reemplazar la cola con filter perdía tanto el gesto como su promesa.
     const hasta = this.tw.length;
@@ -2065,6 +2099,12 @@ class Stage {
     }
     for (let i = hasta; i < this.tw.length; i++) this.tw[pendientes++] = this.tw[i];
     this.tw.length = pendientes;
+    // Un panel opaco cubre el tablero (la ruleta): conservar las promesas de
+    // arriba y dejar respirar el fondo uno de cada cinco cuadros.
+    if (this.tapado && !this.free) {
+      if (!this.tapado.isConnected) this.tapado = null;
+      else if ((this.turnoTapado = (this.turnoTapado | 0) + 1) % 5) return;
+    }
     // Las chispas que nacen en la actualización de otro efecto empiezan
     // en el cuadro siguiente. filter perdía esas altas y dejaba objetos sin retirar.
     const limite = this.fx.length;
@@ -2077,7 +2117,7 @@ class Stage {
       if (obj.parent) obj.parent.remove(obj);
       if (obj.isInstancedMesh) obj.dispose();
       // Three comparte la geometría entre todos los sprites.
-      if (!obj.isSprite && obj.geometry) obj.geometry.dispose();
+      if (!obj.isSprite && obj.geometry && !obj.userData.reusa) obj.geometry.dispose();
       if (obj.material && obj.material !== this.destellos) obj.material.dispose();
     }
     for (let i = limite; i < this.fx.length; i++) this.fx[activos++] = this.fx[i];
@@ -2243,7 +2283,7 @@ const feedB = () => !!(S && G.FZ_BOARDS[S.bi] && G.FZ_BOARDS[S.bi].feed && G.FZ_
 const canSeal = (i) => feedB() ? !!S.pl[i].senbei : S.pl[i].f >= sello(i);
 const mecA = () => ({ S, banner, hopTo, teleport, walk, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY, host, shrineStop, cloudOn, cloudOff, cpuLv, esc, itemFx, float, stepFx, jingle });
 const naA = () => ({ S, banner, ask, human, addF, hud, act, sleep, ovl, esc, tone, hopTo, placeAll, tileY, focus, sfx, crunch: () => { fxNoise(0, .09, .35, 1800); tone(1400, 0, .05, 'square', .03); } });
-const KC = { senbei: 0xc98a4a, vs: 0xe0325a, flip: 0x7c4dff, prz: 0xffb31a, blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a, bev: 0xffb21a };
+const KC = { solo: 0x3a2a86, senbei: 0xc98a4a, vs: 0xe0325a, flip: 0x7c4dff, prz: 0xffb31a, blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a, bev: 0xffb21a };
 const KI = { senbei: '鹿', vs: 'VS', flip: '🔄', prz: '🏆', blue: '＋', red: '－', evt: '❓', start: '🏁', shop: '🏪', item: '🎁', jct: '＋', rev: '🌀', fox: '🦊', shrine: '⛩️', bev: '⭐' };
 const buildBoard = (st, S) => {
   const TH = T(), s = st.s, B = G.FZ_BOARDS[S.bi], L = G.FZ_LAYOUT[S.bi](); S.nodes = L.N; S.shrineAt = L.shrine; S.startAt = L.start; specialTiles();
@@ -2262,7 +2302,7 @@ const buildBoard = (st, S) => {
   const stoneM = new TH.MeshStandardMaterial({ color: 0x9c978c, roughness: .9 });
   S.tiles = S.nodes.map((n, i) => { const g = new TH.Group(); g.position.set(n.x, n.y || 0, n.z); if ((n.y || 0) > .3 && !n.gnd) { const pil = new TH.Mesh(new TH.CylinderGeometry(.9, 1.1, n.y, 10), stoneM); pil.position.set(n.x, n.y / 2 - .1, n.z); pil.castShadow = pil.receiveShadow = true; s.add(pil); } const big = n.k === 'shrine' ? 1.5 : 1;
     const base = new TH.Mesh(new TH.CylinderGeometry(1.05 * big, 1.15 * big, .35, 32), new TH.MeshStandardMaterial({ color: n.sea ? 0x8f949a : 0xffffff, roughness: .5 })); base.position.y = .05; base.castShadow = base.receiveShadow = true; g.add(base);
-    const top = new TH.Mesh(new TH.CylinderGeometry(.9 * big, .9 * big, .08, 32), new TH.MeshStandardMaterial({ color: KC[n.k], roughness: .35, emissive: KC[n.k], emissiveIntensity: n.k === 'shrine' ? .6 : .15 })); top.position.y = .26; top.receiveShadow = true; g.add(top);
+    const top = new TH.Mesh(new TH.CylinderGeometry(.9 * big, .9 * big, .08, 32), new TH.MeshStandardMaterial({ color: n.exclusiva ? KC.solo : KC[n.k], roughness: .35, emissive: n.exclusiva ? KC.solo : KC[n.k], emissiveIntensity: n.k === 'shrine' ? .6 : .15 })); top.position.y = .26; top.receiveShadow = true; g.add(top);
     const ic = emojiSprite(n.ico || KI[n.k], .9); const icm = new TH.Mesh(new TH.PlaneGeometry(.9 * big, .9 * big), new TH.MeshBasicMaterial({ map: ic.material.map, transparent: true, depthWrite: false })); icm.rotation.x = -Math.PI / 2; icm.position.y = .31; g.add(icm);
     if (!n.hub && (n.k === 'jct' || n.nx.length > 1)) n.nx.forEach((b) => { const m = S.nodes[b]; const ar = new TH.Mesh(new TH.ConeGeometry(.22, .5, 3), new TH.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .3 })); const a = Math.atan2(m.x - n.x, m.z - n.z); ar.rotation.set(Math.PI / 2, 0, 0); const hold = new TH.Group(); hold.add(ar); hold.rotation.y = a; hold.position.set(Math.sin(a) * 1.15, .35, Math.cos(a) * 1.15); g.add(hold); });
     if (n.cost) { if (G.FZ_PEAJE) { const pv = S.nodes.find(m => m.nx.includes(i)) || n, nx0 = S.nodes[n.nx[0]] || n, gt = G.FZ_PEAJE(n.cost); gt.rotation.y = Math.atan2(nx0.x - pv.x, nx0.z - pv.z); gt.position.y = .05; g.add(gt); } else { const tag = emojiSprite('🚧', .9); tag.position.set(0, 1.2, 0); g.add(tag); } }
@@ -2276,12 +2316,14 @@ const buildBoard = (st, S) => {
   }
   S.pts = S.nodes.map(n => new TH.Vector3(n.x, n.y || 0, n.z));
 };
+// El reparto de cada tablero está en fiesta-trazado.js. Este es el de las partidas guardadas antes:
 // 2 casillas VS en cada mapa, 2 de premio, y 2 de reversa en algunos mapas (repartidas por el camino)
-const specialTiles = () => { const N = S.nodes, sh = S.shrineAt, st0 = S.startAt; const loop = []; let a = st0, guard = 0; do { loop.push(a); a = N[a].nx[0]; } while (a !== st0 && a != null && guard++ < 400);
+const specialTiles = () => { if (!G.FZ_TRAZADO?.aplicar(S)) repartoAnterior();
+  const N = S.nodes; S.prv = N.map(() => []); N.forEach((n, k) => n.nx.forEach(b => S.prv[b].push(k))); };
+const repartoAnterior = () => { const N = S.nodes, sh = S.shrineAt, st0 = S.startAt; const loop = []; let a = st0, guard = 0; do { loop.push(a); a = N[a].nx[0]; } while (a !== st0 && a != null && guard++ < 400);
   const cand = loop.filter(k => N[k].k === 'blue' && distTo(k, sh) > 1 && distTo(sh, k) > 1 && k !== st0 && distTo(st0, k) > 1);
   const want = ['vs', 'prz', 'vs', 'prz'].concat([1, 3, 4, 5].includes(S.bi) ? ['flip', 'flip'] : []); const step = cand.length / want.length;
-  want.forEach((k, j) => { const c = cand[Math.floor(j * step + step / 2)]; if (c != null) N[c].k = k; });
-  S.prv = N.map(() => []); N.forEach((n, k) => n.nx.forEach(b => S.prv[b].push(k))); };
+  want.forEach((k, j) => { const c = cand[Math.floor(j * step + step / 2)]; if (c != null) N[c].k = k; }); };
 const nexts = (at) => {
   const luz = S.nodes[at].hub && G.FZ_SEMAFORO?.fase(S);
   return luz ? [luz.verde] : S.rev ? S.prv[at] : S.nodes[at].nx;
@@ -2344,7 +2386,7 @@ const hud = () => {
     const feria=G.FZ_FERIA?.insignia(S,p)||'';
     const tinta=p.tintaEscudo?'Protección ante una roja':p.tintaPaso?'Pincel · +'+p.tintaPaso+' al dado normal':'';
     const giro=p.giroUna||S.giroActual===i;
-    const key = giro+'/'+feria+'/'+tinta+'/'+p.items.join(',') + '/' + !!p.abrigoRuta + '/' + !!p.impulsoRuta + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
+    const key = giro+'/'+feria+'/'+tinta+'/'+p.items.join(',') + '/' + !!p.abrigoRuta + '/' + !!p.impulsoRuta + '/' + (p.maneki || 0) + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
     if (bag.dataset.items !== key) {
       bag.dataset.items = key;
       bag.innerHTML = (giro?'<s class="fz-don" title="Reversa de un turno">'+G.FZ_ICO('giroUno')+'</s>':'')+[0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
@@ -3359,7 +3401,24 @@ const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese
   const u=S.pl[i].obj.userData;
   const neon=S.st.neo;
   try { return await rollDice0(i, nd0); } finally { if(neon)delete neon.dado;delete u.compasDado; hid.forEach(o => { o.visible = true; }); } };
+// Mario 2026-12-31: cada dado empieza en una postura al azar. Antes todos
+// arrancaban en la misma cara y giraban igual, y a la compu, que espera un
+// tiempo parecido en cada golpe, le salían muchos dobles. Con un giro inicial
+// uniforme y dos vueltas (mundo y cuerpo), en cualquier instante las seis
+// caras son igual de probables y un dado no depende del otro.
+let GIRO_DADO = null;
+const orientarDado = die => {
+  const u = Math.random(), a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI * 2;
+  const r = Math.sqrt(1 - u), s = Math.sqrt(u);
+  die.quaternion.set(r * Math.sin(a), r * Math.cos(a), s * Math.sin(b), s * Math.cos(b));
+};
+const girarDado = (die, x, y) => {
+  const q = GIRO_DADO ||= new (T().Quaternion)();
+  die.quaternion.premultiply(q.set(Math.sin(x / 2), 0, 0, Math.cos(x / 2)));
+  die.quaternion.multiply(q.set(0, Math.sin(y / 2), 0, Math.cos(y / 2))).normalize();
+};
 const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia): acabado de consola. Mira el dado girar, se agacha, salta, lo golpea (destello, aro de luz, estrellas), el número brilla, el dado revienta y el personaje reacciona
+  G.FZ_GOLPE?.preparar(S.st);
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
   // El motivo es efímero. Nunca se guarda con la ficha ni se hereda al repetir.
   const origenDado = S.st.origenDado;
@@ -3380,7 +3439,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (st._la) st._la.copy(st.camAt);
   };
   o0.userData.gaze = 1; o0.userData.lean = .1;
-  for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth, st) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
+  for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth, st) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; orientarDado(die); S.st.s.add(die); dice.push(die);
     const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dth ? dth.glow : dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
   const bx = o0.position.x, by = o0.position.y, bz = o0.position.z; // el dado se queda fijo en el aire: no sigue al personaje cuando brinca (Mario: parecía que el dado también saltaba)
   // Brenda 2026-12-18: «dado lento»: gira despacio (antes 9-11 rad/s) para poder atinarle al número
@@ -3432,9 +3491,9 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
         hl.scale.setScalar(actual ? (nd === 1 ? 2.96 : 2.72) + .06 * pulso : nd === 1 ? 2.64 : 2.14);
       } else hl.scale.setScalar(3.2);
     }
-    if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
+    if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ girarDado(die, dt * (slow ? 1.7 + d * .3 : 9 + d * .6), dt * (slow ? 2.3 - d * .3 : 11 - d * .6)); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
-    let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { if (window.kPause?.paused) return; face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
+    let face = 1 + ri(6), fs = null, ft = null; if (slow) { fs = emojiSprite(String(face), 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { if (window.kPause?.paused) return; face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     if(st.neo)st.neo.dado=()=>dice.map((die,j)=>vals[j]??(slow?face:frontFace(die)));
     const stopDrum = slow ? () => {} : J.drum();
     esperaJugador=true;flexion=0;
@@ -3456,20 +3515,24 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     const acompanar = propio();
     const banco = o.rotation.z;
     const gesto = reducido ? 0 : o.userData.flyer ? .58 : 1;
-    await st.tween(130, k => {
+    const puno = !reducido && o.userData.golpe?.(0), GL = G.FZ_ANIM?.GOLPE, GP = G.FZ_GOLPE;
+    await st.tween(puno ? 150 : 130, k => {
       flexion=k;
+      if (puno) o.userData.golpe(GL.salto * k);
       o.userData.gaze = 1 - .42 * k;
       o.rotation.x = tilt + .11 * gesto * k;
     }, miniEase);
     esperaJugador=false;delete o.userData.compasDado;
-    J.voice(i, 'hup'); act(o, o.userData.flyer ? 'push' : 'jump', .9);
+    J.voice(i, 'hup'); if (!puno) act(o, o.userData.flyer ? 'push' : 'jump', .9);
     await S.st.tween(190, k => {
+      if (puno) o.userData.golpe(GL.salto + (GL.toca - GL.salto) * k);
       const u = k * k * (3 - 2 * k), arco = 4 * k * (1 - k);
       o.userData.gaze = .58 - .18 * u;
       o.rotation.x = tilt + gesto * (.11 * (1 - u) - .055 * arco);
       o.rotation.z = banco - gesto * .057 * dx * arco;
       o.position.x = x0 + dx * u;
-      o.position.y = y0 + rise * k * (2 - k);
+      // Con el puño, llegar arriba todavía con velocidad: así pega y no sólo toca.
+      o.position.y = y0 + (puno ? (rise + .16) * k * (1.45 - .45 * k) : rise * k * (2 - k));
       if (acompanar) seguir(dx, u);
     }, t => t);
     o.userData.hitK = 1; spin = false;
@@ -3483,19 +3546,25 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     }
     // Mario: el dado NO salta: se queda en su lugar, se aplasta con el golpe y regresa a su forma como gelatina
     const front = frontFace(die); // Mario: al pegarle se detiene y vale el número que quedó al frente
-    die.userData.sq = 1; spin = false; await S.st.tween(80, (k) => die.scale.set(1 + .42 * k, 1 - .48 * k, 1 + .42 * k)); S.st.tween(560, (k) => { const e = Math.cos(k * Math.PI * 3.5) * Math.pow(1 - k, 1.6); die.scale.set(1 + .42 * e, 1 - .48 * e, 1 + .42 * e); }, (k) => k).then(() => { die.scale.setScalar(1); die.userData.sq = 0; }); await sleep(60); spin = true;
+    die.userData.sq = 1; spin = false;
+    // El puño y el dado se quedan pegados un instante, el dado se aplasta contra el golpe y sale hacia arriba con un estirón.
+    if (GP) { await S.st.tween(80, (k) => { GP.deforma(die, GP.contacto(k)); if (puno) o.userData.golpe(GL.toca); }, k => k);
+      S.st.tween(620, (k) => GP.deforma(die, GP.resorte(k)), (k) => k).then(() => { GP.deforma(die, 0); die.userData.sq = 0; }); }
+    else { die.userData.sq = 0; }
+    await sleep(60); spin = true;
     const n = slow ? face : front; if (slow) { S.st.s.remove(fs); try { fs.material.map && fs.material.map.dispose(); fs.material.dispose(); } catch (_) { } const fi = S.st.upd.indexOf(fsF); if (fi >= 0) S.st.upd.splice(fi, 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); die.userData.n = n; J.reveal(n); // el dado se queda mostrando el número que salió
     // Redistribuye 50 ms de la pausa del impacto al aterrizaje sin alargar la tirada.
     await S.st.tween(310, k => {
       const u = 1 - k * k * (3 - 2 * k);
+      if (puno) o.userData.golpe(GL.toca + (GL.suelo - GL.toca) * k);
       o.position.x = x0 + dx * u;
-      o.position.y = y0 + rise * alturaRegreso(k);
+      o.position.y = y0 + (puno ? rise + .16 : rise) * alturaRegreso(k);
       o.rotation.z = banco + gesto * .038 * dx * 4 * k * (1 - k);
       o.rotation.x = tilt + gesto * .074 * Math.sin(Math.PI * k) ** 2;
       o.userData.gaze = 1 - .6 * u;
       if (acompanar) seguir(dx, u);
     }, t => t);
-    o.rotation.x = tilt; o.rotation.z = banco;
+    o.rotation.x = tilt; o.rotation.z = banco; if (puno) o.userData.golpe();
     o.position.set(x0, y0, o.position.z); sfx.land();
     if (!reducido && !o.userData.flyer) J.dust(o.position.clone(), 6);
     o.userData.hitK = .35;
@@ -3594,7 +3663,7 @@ const shopStop = async (i) => {
       .sort((a,b) => IT[b].cost - IT[a].cost);
     if (can.length && Math.random() < [.3, .7, .95][L]) {
       const k = L ? can[0] : can[ri(can.length)];
-      confirmar(k); notarPremio(i,'objeto'); p.f -= IT[k].cost; p.sx.spent += IT[k].cost; p.items.push(k);
+      confirmar(k); notarPremio(i,'objeto'); p.f -= IT[k].cost; p.sx.spent += IT[k].cost; if (!G.FZ_TRAZADO?.recibir(p, k)) p.items.push(k);
       sfx.coin(2);
       await banner(`${esc(p.name)} compró <b>${G.FZ_ICO(k, 'sm')} ${IT[k].n}</b>`, 1200);
       hud();
@@ -3606,7 +3675,7 @@ const shopStop = async (i) => {
   if(G.FZ_REVES)for(let j=ks.length-1;j>=0;j--)if(!G.FZ_REVES.enVenta(S,i,ks[j]))ks.splice(j,1);
   // Mario 2026-12-18: tienda como puesto de festival con noren y farolitos, sin emojis; se entra con cinemática (fiesta-tienda.js)
   const TN = G.FZ_TIENDA, LN = (ch) => TN ? TN.lantern(0, ch) : '';
-  const shop = () => ovl(`<div class="fz-shop"><div class="tn-top"><div class="tn-rod"></div><div class="tn-hang l">${LN('福')}</div><div class="tn-mini"><b>た</b></div><div class="tn-mini"><b>ぬ</b></div><div class="tn-mini"><div class="tn-crest"><b>狸</b></div></div><div class="tn-mini"><b>き</b></div><div class="tn-mini"><b>屋</b></div><div class="tn-hang r">${LN('店')}</div></div><div class="fz-cabin"><div class="tn-head"><img class="fz-keeper" src="${pjCut('tanuki')}" alt=""><div class="fz-say"><span class="tn-name">TANUKI</span>¡Bienvenido, ${esc(p.name)}! ${oferta?'Mugi ya descontó una ficha a cada artículo. La esfera no entra.':'Puedes llevarte <b>un artículo</b> en esta visita. Toca uno y te cuento qué hace.'}</div></div>
+  const shop = () => ovl(`<div class="fz-shop"><div class="tn-top"><div class="tn-rod"></div><div class="tn-hang l">${LN('福')}</div><div class="tn-mini"><b>た</b></div><div class="tn-mini"><b>ぬ</b></div><div class="tn-mini"><div class="tn-crest"><b>狸</b></div></div><div class="tn-mini"><b>き</b></div><div class="tn-mini"><b>屋</b></div><div class="tn-hang r">${LN('店')}</div></div><div class="fz-cabin"><div class="tn-head"><img class="fz-keeper" src="${pjCut('tanuki')}" alt=""><div class="fz-say"><span class="tn-name">TANUKI</span>¡Bienvenido, ${esc(p.name)}! ${oferta?'Mugi ya descontó una ficha a cada artículo. La esfera no entra.':G.FZ_TRAZADO?.enPuesto(S,i)?'Este es mi puesto del sendero. El portal y el gato <b>solo los vendo aquí</b>.':'Puedes llevarte <b>un artículo</b> en esta visita. Toca uno y te cuento qué hace.'}</div></div>
     <div class="fz-shelf">${HJ && G.FZ_HOJU.canBuy(S, p) ? G.FZ_HOJU.shelfBtn(S, p) : ''}${ks.map(k => `<button class="fz-it ${IT[k].cost > p.f ? 'no' : ''}" data-it="${k}"><span class="fz-ico">${G.FZ_ICO(k)}</span><b>${esc(IT[k].n)}</b><em><i class="fz-coin"></i>${IT[k].cost}</em></button>`).join('')}</div>
     <div class="fz-wallet"><span><i class="fz-coin"></i> <b>${p.f}</b></span><span>${BAG} <b>${p.items.length}/3</b></span></div><button class="btn ghost wide" id="out">Salir de la tienda</button></div></div>`, 'fz-shopov tn-shop');
   if (TN && TN.on()) await TN.intro(S, i); else await wipe(null, '店');
@@ -3616,7 +3685,7 @@ const shopStop = async (i) => {
     $$('.fz-it', o).forEach(b => b.classList.toggle('sel', b.dataset.it === r)); tone(990, 0, .06, 'sine', .05);
     const yes = await new Promise(res => { $('#yes', o).onclick = () => res(true); $('#no', o).onclick = () => res(false); $('#out', o).onclick = () => res(null); }); o.remove(); if (yes === null) return;
     if (yes && r === 'hoju') { addF(i, -it.cost, 'objeto'); p.sx.lost -= it.cost; p.sx.spent += it.cost; hud(); if (TN) TN.thanks(); await HJ.buy(S, i); return; }
-    if (yes) { confirmar(r); if (/^(azar|cambio|sello)$/.test(r) && p.pid && K.state.profiles[p.pid]) { const F = K.fichas(K.state.profiles[p.pid]); F.portal = [...new Set((F.portal || []).concat(S.bi))]; K.save(p.pid); } addF(i, -it.cost, 'objeto'); p.sx.lost -= it.cost; p.sx.spent += it.cost; p.items.push(r); hud(); if (TN) { TN.thanks(); const t = document.createElement('div'); t.className = 'tn-thx'; t.textContent = '¡Gracias!'; document.body.appendChild(t); setTimeout(() => t.remove(), 1300); } await itemFx(i, r); return; } } // Mario 2026-12-18: un artículo por visita (si pasas por dos tiendas en el mismo turno, uno en cada una)
+    if (yes) { confirmar(r); if (/^(azar|cambio|sello)$/.test(r) && p.pid && K.state.profiles[p.pid]) { const F = K.fichas(K.state.profiles[p.pid]); F.portal = [...new Set((F.portal || []).concat(S.bi))]; K.save(p.pid); } addF(i, -it.cost, 'objeto'); p.sx.lost -= it.cost; p.sx.spent += it.cost; if (!G.FZ_TRAZADO?.recibir(p, r)) p.items.push(r); hud(); if (TN) { TN.thanks(); const t = document.createElement('div'); t.className = 'tn-thx'; t.textContent = '¡Gracias!'; document.body.appendChild(t); setTimeout(() => t.remove(), 1300); } await itemFx(i, r); return; } } // Mario 2026-12-18: un artículo por visita (si pasas por dos tiendas en el mismo turno, uno en cada una)
   await banner(`${BAG} Tu bolsa está llena`, 900);
 };
 // santuario: el monje sella tu libro (cinemática)
@@ -3901,6 +3970,7 @@ const choose = async (i, at, rem = 1) => {
     const { k } = S.nodes[at];
     if (k === 'fox' && S.marks?.[at]) return S.marks[at].i===i?'Tu sello':'Casilla sellada';
     if (k === 'bev') return G.FZ_VIAJES?.pista(S,i) || 'Especial';
+    if (S.nodes[at].exclusiva) return 'Puesto del sendero';
     if (S.mec?.gold?.includes(at)) return 'Casilla dorada';
     if (k === 'mec') return G.FZ_MECA?.name?.(S,at) || 'Especial';
     const fuji = S.mec?.fuji;
@@ -3983,7 +4053,7 @@ const choose = async (i, at, rem = 1) => {
     const r=o.senda;
     if(!r||o.blocked)return '';
     return '<span class="fz-senda'+(r.don?' con-don':'')+'"><b>'+r.nombre+'</b><span>'+
-      (r.don==='doble'?'Ganas un dado doble':r.texto||r.detalle)+'</span></span>';
+      (r.solo||(r.don==='doble'?'Ganas un dado doble':r.texto||r.detalle))+'</span></span>';
   };
   const cards = opts.map(o => `<span class="fz-route" style="--route:${o.col}">
     <span class="fz-letter">${o.letter}</span>
@@ -4238,7 +4308,7 @@ const walk = async (i, n, num) => {
       if(S?.pl[i]!==p)return;
     }
     if (G.FZ_HOJU && G.FZ_HOJU.at(S, p.pos, p)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); try { await G.FZ_HOJU.awaken(i); } catch (e) { console.warn('hakuryu', e); } if (S?.pl[i]!==p) return; if (rd && k > 1) await cloudOn(i); } // el dragón despierta (fiesta-hoju.js)
-    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i,true); if (rd && k > 1 && S?.pl[i]===p) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S?.pl[i]===p) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S?.pl[i]===p) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); }
+    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i,true); if (rd && k > 1 && S?.pl[i]===p) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S?.pl[i]===p) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S?.pl[i]===p) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>${S.nodes[p.pos].exclusiva ? 'Pasas por el Puesto del sendero' : 'Pasas por la Tienda de Tanuki'}</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); }
     if(S?.pl[i]!==p)return;
   }
   J && J.forkOff(); if (S && p.obj && p.obj.userData.ride) { await cloudOff(i); J && J.dust(p.obj.position.clone(), 12); }
@@ -4345,6 +4415,7 @@ const PACE = .8; let FACE = null, MUSK = null; // MUSK: tema de música del mini
 // escenario entero. Soltar también las de juegos que no llegaron a su final.
 const soltarMini = st => {
   FACE = MUSK = null;
+  G.FZ_JUGO?.sale();
   G.FZ_CURPL = G.FZ_CURM = null;
   delete G._fzOjos;
   delete G._hataDbg;
@@ -4383,6 +4454,7 @@ const minOn = (on, M, practica=false) => {
     st.toma = !practica && G.FZ_TOMA ? G.FZ_TOMA(st,M,G.FZ_CURPL) : null;
     G.FZ_CURM = M;
     G.FZ_GRADERIA?.(st,M,G.FZ_CURPL||S.pl);
+    try { G.FZ_JUGO?.entra(st, M); } catch (e) { loopErr(e); } // polvo, rebotes y golpes (fiesta-jugo.js)
     loadEnd();
     st.pace = PACE;
     // La cámara de puntería de premios de un jugador se respeta.
@@ -4841,7 +4913,7 @@ const jugarTurno = async (i) => {
   if (!multitud && G.FZ_MECA && !S.forceTile) { await G.FZ_MECA.land(i, mecA()); if (S !== turno) return; }
   const t = multitud ? 'jct' : S.forceTile || S.nodes[p.pos].k;
   if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
-  await sleep(250); if(S?.pl[i]!==p)return; if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
+  await sleep(250); if(S?.pl[i]!==p)return; if (G.FZ_JUICE) { G.FZ_JUICE.label(t === 'shop' && S.nodes[p.pos].exclusiva ? 'solo' : t); await sleep(590); } // nombre de la casilla con brillo
   if (S?.pl[i] !== p) return;
   const trazo=G.FZ_CUENTOS?.pintar(S,i,t);
   if(trazo){
@@ -5117,7 +5189,7 @@ const host = async (lines, at) => {
   box.remove(); if (RG && TR) { RG.talk(false); RG.look(null); RG.act('bow', 1.1); await sleep(650); TR.sfx('out'); TR.puff(st, pos.clone(), 1.1); await sleep(120); tk.scale.setScalar(.01); TR.leaf(st, pos.clone().add(new TH.Vector3(0, 1.3, 0)), pos.clone().add(new TH.Vector3(-.8, 5, 0)), 600); await sleep(200); }
   else { await st.tween(260, (k) => tk.scale.setScalar(1 - k * .99)); st.burst(pos.clone().setY(1.2), ['#ffffff', '#c8f09a'], 24, { spd: 3, size: .5 }); } st.s.remove(tk); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(anim));
 };
-const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.pts[k].clone() : null, find = (kind) => { const k = N.findIndex(n => n.k === kind); return k >= 0 ? k : null; };
+const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.pts[k].clone() : null, find = (kind) => { const k = N.findIndex(n => n.k === kind && !n.exclusiva); return k >= 0 ? k : null; };
   const ctr = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length), L = [];
   L.push({ t: `¡Soy <b>Tanuki</b>! Cada mapa esconde sorpresas. ${G.FZ_SECRETOS?.pista(S)||G.FZ_VIAJES?.frase(S)||'Fíjate en las estrellas y en las pistas del camino.'}`, act: 'wave' });
   if(G.FZ_COLOR?.tablero(S)){
@@ -5131,6 +5203,7 @@ const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.
   else L.push({ t: `Todos empiezan aquí 🏁. En tu turno <b>salta y golpea el dado</b>. Antes de tirar puedes tocar <b>🗺️ Ver mapa</b> para ver cuántos pasos hay a cada casilla.`, at: P(S.startAt), d: 9, h: 6 });
   L.push({ t: `Las casillas <b style="color:#3d8bff">azules</b> dan 1 ficha y las <b style="color:#ff4d6d">rojas</b> quitan 3. ¡Ganar en todos contra todos da 9 fichas!`, at: P(S.startAt + 2), d: 8, h: 5 });
   const sh = find('shop'); if (sh != null) L.push({ t: `Esta es la <b>Tienda de Tanuki</b>. Cada vez que pasas compras <b>un artículo</b>: dados dobles y triples, el <b>dado lento</b> que va en orden para elegir tu número, o portales.`, at: P(sh), d: 8, h: 5 });
+  const solo = N.findIndex(n => n.exclusiva); if (solo >= 0) L.push({ key: 'solo', t: `Y este es mi <b>Puesto del sendero</b>. Este camino es más largo, pero solo aquí vendo el <b>Portal del monje</b>, que te lleva directo al templo, y el <b>Gato de la fortuna</b>.`, at: P(solo), d: 9, h: 6 });
   const j = find('jct'); if (j != null) L.push({ t: `En los <b>cruces</b> eliges camino A, B o C. Algunos atajos cobran peaje, ¡pero llegan más rápido!`, at: P(j), d: 10, h: 8 });
   const e = find('evt'); if (e != null) L.push({ t: `Las casillas <b>❓</b> traen sorpresas: buenas… o no tanto. ¡Hasta postales de recuerdo!`, at: P(e), d: 8, h: 5 });
   const v = find('vs'); if (v != null) L.push({ t: `¡Casilla <b>VS</b>! Quien cae reta a alguien. Los dos apuestan fichas en secreto y juegan un <b>duelo 1 contra 1</b> por la apuesta más pequeña.`, at: P(v), d: 8, h: 5 });
@@ -5147,7 +5220,7 @@ const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.
   { const gl = L.findIndex(x => x.key === 'goal'); if (gl > 2) L.splice(2, 0, L.splice(gl, 1)[0]); } // la misión del mapa va justo después de presentarlo (Mario, 2026-12-18)
   return L; };
 // versión corta (el tablero ya se explicó antes): saludo, el mapa, su mecánica única y SIEMPRE qué hay que hacer y cuánto cuesta el goshuin (Mario, 2026-12-18)
-const tourShort = (L) => { const mec = L.find(x => x && x.key === 'mec'), goal = L.find(x => x && x.key === 'goal'), sal = L.find(x => x && x.key === 'salida'); return [L[0], L[1], mec, sal, goal, L[L.length - 1]].filter((x, k, a) => x && a.indexOf(x) === k); };
+const tourShort = (L) => { const mec = L.find(x => x && x.key === 'mec'), goal = L.find(x => x && x.key === 'goal'), sal = L.find(x => x && x.key === 'salida'), solo = L.find(x => x && x.key === 'solo'); return [L[0], L[1], mec, sal, goal, solo, L[L.length - 1]].filter((x, k, a) => x && a.indexOf(x) === k); };
 // autoguardado (guardado.js): al empezar cada ronda ('r'), cada turno ('t') y antes del minijuego ('m')
 const fzSave = (ph, i = 0) => { if (S && !S.test && K.partidas) K.partidas.auto('fz', S, { ph, i }); };
 // ventaja al empezar (elegida en la pantalla de rondas): se anuncia y el jugador festeja
@@ -5228,11 +5301,6 @@ const play = async () => {
     if (G.FZ_LEYENDAS) {
       const partida=S;
       await G.FZ_LEYENDAS.ronda(mecA(),mid);
-      if(S!==partida)return;
-    }
-    if (!mid && G.FZ_ALBUM?.leyenda) {
-      const partida=S;
-      await G.FZ_ALBUM.leyenda(mecA());
       if(S!==partida)return;
     }
     if (G.FZ_PIXEL && B.id === 'shibuya') {
@@ -5470,6 +5538,12 @@ const pads = (players, kind, onInput) => {
 };
 // Un solo tambor durante los tres pulsos. La salida libera el centro y el control
 // en el mismo instante que suena, incluso en los juegos con mandos remotos.
+// Mario 2026-12-31: flexionan los codos al enfrentar el minijuego. Se busca una
+// sola vez a los personajes de la escena. No hay trabajo extra por cuadro.
+const enGuardia = secs => {
+  if (localStorage.kFzVida === '0' || calmMini() || !S?.st?.s) return;
+  S.st.s.traverseVisible(o => { o.userData.listo?.(secs); });
+};
 const countdown = async (mode) => {
   const short = mode === 'corta';
   const ov = $('#fzov'), game = S, drum = document.createElement('div');
@@ -5485,6 +5559,7 @@ const countdown = async (mode) => {
   const face = drum.querySelector('b'), lamps = drum.querySelectorAll('i');
   if (!short && G.FZ_PRIMER_GESTO) drum.insertAdjacentHTML('beforeend', G.FZ_PRIMER_GESTO(G.FZ_CURM));
   ov.appendChild(drum);
+  enGuardia(short ? .8 : 2.31);
   try {
     for (let n = short ? 1 : 3; n >= 0; n--) {
       if (!drum.isConnected || game !== S || game?.st?.dead) return;

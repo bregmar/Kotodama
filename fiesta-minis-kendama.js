@@ -106,7 +106,7 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
       // anillo del blanco (dorado; verde cuando la punta de la línea cae adentro) y su número de puntos
       const ring = mesh(new TH.TorusGeometry(.26, .035, 8, 28), new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .9, depthTest: false })); ring.rotation.x = Math.PI / 2; ring.renderOrder = 5; g.add(ring);
       // tama: laca brillante con filetes dorados; el agujero muestra la madera torneada (chaflán) y su fondo oscuro
-      const ball = mesh(new TH.SphereGeometry(R, 32, 24), Mt(0xffffff, { map: tamaTex(C.COLS[i]), roughness: .14, metalness: .08 })); g.add(ball);
+      const ball = mesh(new TH.SphereGeometry(R, 32, 24), Mt(0xffffff, { map: tamaTex(C.COLS[i]), roughness: .14, metalness: .08 })); g.add(ball); G.FZ_JUGO?.bola(ball, { r: R, estela: C.COLS[i], polvo: false, corre: 4.5 });
       ball.add(mesh(new TH.CylinderGeometry(.05, .05, .012, 20), Mt(0x1a120a, { roughness: 1 }), 0, R * .975, 0));
       ball.add(mesh(new TH.TorusGeometry(.056, .013, 8, 24), Mt(0xe6c38c, { map: woodTex(), roughness: .45 }), 0, R * .968, 0).rotateX(Math.PI / 2));
       ball.add(mesh(new TH.CylinderGeometry(.018, .018, .01, 10), Mt(0x1a120a, { roughness: 1 }), 0, -R * .99, 0)); // agujerito del cordón

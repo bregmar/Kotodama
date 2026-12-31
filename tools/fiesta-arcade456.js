@@ -22,7 +22,7 @@ for(const f of R.lista) {
   for(let n=f.min;n<=f.max;n++)for(const nivel of [0,1,2]){
     const plazas=Array.from({length:n},(_,i)=>3-i);
     const A=R.simular(f.id,personas(n,nivel),317+n);
-    for(let i=0;i<f.segs*60&&!A.fin;i++)A.avanzar(dt,[]);
+    for(let i=0;i<f.segs*60+600&&!A.fin;i++)A.avanzar(dt,[]);
     assert(A.fin,'Salida '+f.id);
     const res=R.resultado(A,plazas);
     assert(res.puntos.every(Number.isFinite));
@@ -52,7 +52,12 @@ for(const n of [2,4]){
   assert(b.v>230&&b.v<=283&&b.vy<0,'Aceleración');
   Object.assign(b,{x:12,y:85,espera:0,vx:-1,vy:0});A.avanzar(dt,[]);
   assert(b.vx>0 && A.p.every(q=>q.puntos===7),'Rebote lateral');
-  for(let i=0;i<7;i++){gol();A.avanzar(dt,[]);}
+  for(let i=0;i<7;i++){
+    gol();A.avanzar(dt,[]);
+    // El gol congela la pista un instante. El reloj también espera.
+    const t=A.t;A.avanzar(dt,[]);assert.equal(A.t,t);
+    for(let k=0;k<8&&!A.fin;k++)A.avanzar(dt,[]);
+  }
   assert(A.fin&&A.p[0].puntos===0&&A.p[n-1].puntos===7);
 }
 const cuatro=R.simular('cuatro',personas(4,0,false));

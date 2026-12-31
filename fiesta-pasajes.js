@@ -129,8 +129,7 @@ function esPuente(S,a,b){
 }
 function preparar(S,i){
   const id=mapa(S),p=S.pl[i], semilla=S.mec.rito?.semilla??S.seed??0;
-  if((id==='ginkakuji'||id==='kasuga')&&S.round>=Math.max(2,Math.floor(S.rounds*.4)))
-    return G.FZ_RUTAS?.mercado(S,i,id);
+  // El mercado flotante interrumpía el turno con varias preguntas: ya no aparece solo.
   if(id==='chureito'&&S.round>=Math.max(2,Math.floor(S.rounds*.25))){
     const rutas=G.FZ_MAPA?.rutas?.(S,i,p.pos);
     const accesos=extremos.map(par=>rutas?.[par[+!!S.rev]]);
@@ -160,7 +159,6 @@ async function turno(i,A){
   try{
     const d=S.mec.pasajes;
     if(d){
-      if(d.id==='mercado'&&activo())await G.FZ_RUTAS?.oferta(S,i,A,d);
       if(d.id==='floracion'&&d.aviso!==S.round){
         const k=abrir(S,S.round),previo=abrir(S,S.round-1);d.aviso=S.round;
         if(k!==previo){
@@ -225,10 +223,7 @@ async function turno(i,A){
     // sin crear otro paisaje. La ruta sobre el tablero sigue siendo jugable.
     if(S.st.rescate||S.st.ahorro||localStorage.kFzCinePasajes==='0'){
       const plan=pasaje.plan;
-      const pista=pasaje.id==='nocturno'&&calma()?'':pasaje.ficha[2]+'. ';
-      const op=G.FZ_RUTAS?.ligero&&localStorage.kFzRutas!=='0'?await G.FZ_RUTAS.ligero(pasaje,S,i,A):
-        A.human(i)?await A.ask('<h3>'+pasaje.ficha[1]+'</h3><p>'+pista+plan.texto+'</p>',
-        plan.opciones,plan.bloqueos,'fz-encuentro fz-viaje-elige'):plan.auto;
+      const op=G.FZ_RUTAS?.ligero&&localStorage.kFzRutas!=='0'?await G.FZ_RUTAS.ligero(pasaje,S,i,A):plan.auto;
       if(!pasaje.elegir(op))return;
       G.FZ_ALBUM?.descubrir?.(S,i,pasaje.id);
       const diario=pasaje.bitacora;

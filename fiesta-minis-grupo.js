@@ -318,9 +318,10 @@ const zenBoard = (sc, N, ROCKS) => { const TH = T(), H = N / 2, CS = 64, BS = 32
       gB.save(); gB.beginPath(); gB.rect(c * BS, r * BS, BS, BS); gB.clip(); gB.globalAlpha = a; gB.fillStyle = '#9a9a9a'; gB.fillRect(c * BS, r * BS, BS, BS); bump(gB, BS, fn); gB.restore(); }
     dirty.v = true; };
   const rgb = (h) => [h >> 16 & 255, h >> 8 & 255, h & 255], mix = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
+  let sube = false; // subir la grava un cuadro sí y otro no: dos lienzos enteros
   return { tint: (hex) => { const c = rgb(hex), W = [255, 255, 255]; return [`rgb(${mix(c, W, .2)})`, `rgb(${mix(c, W, .45)})`, `rgba(${mix(c, [0, 0, 0], .35)},.42)`]; },
     paint: (cell) => anim.set(cell, 0),
-    update: (dt) => { anim.forEach((a, cell) => { a = Math.min(1, a + dt * 5); draw(cell, a); if (a >= 1) anim.delete(cell); else anim.set(cell, a); }); if (dirty.v) { tC.needsUpdate = tB.needsUpdate = true; dirty.v = false; } } }; };
+    update: (dt) => { anim.forEach((a, cell) => { a = Math.min(1, a + dt * 5); draw(cell, a); if (a >= 1) anim.delete(cell); else anim.set(cell, a); }); if (dirty.v && ((sube = !sube) || !anim.size)) { tC.needsUpdate = tB.needsUpdate = true; dirty.v = false; } } }; };
 // rastrillo de madera (kumade de jardín zen) con púas, amarre del color del jugador y mango pulido
 const zenRakeTool = (hex) => { const TH = T(), g = new TH.Group(), wm = woodMat(), cm = Mt(hex, { roughness: .45 }), hd = new TH.Vector3(0, .075, .62), gp = new TH.Vector3(.1, .66, .06), dv = gp.clone().sub(hd), L = dv.length() + .32;
   const hn = mesh(new TH.CylinderGeometry(.026, .03, L, 10), wm); hn.quaternion.setFromUnitVectors(new TH.Vector3(0, 1, 0), dv.clone().normalize()); hn.position.copy(hd).addScaledVector(dv.clone().normalize(), L / 2); g.add(hn);

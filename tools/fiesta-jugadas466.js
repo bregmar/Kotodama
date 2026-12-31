@@ -73,7 +73,8 @@ for(const id of ['paquetes','estanques']){
 // El último puesto mantiene su ventana completa. Evitar el salto a una
 // tanda vacía al alcanzar el límite exacto de tiempo.
 for(const id of ['cesta','setas','faros','campanas','pulso','fuegos','espejos','bancos','eco','sendas']){
-  const a=sala(id),seg=a.ficha.segs,n=Math.round(seg/1.65);
+  const a=sala(id),n=a.tandas.length-1;
+  assert(Math.abs(a.tandas[n]-a.ficha.segs)<1e-9);
   const q=a.p[0];
   while(!a.fin)a.avanzar(dt,[]);
   assert.equal(q.s,n-1,id);
@@ -81,15 +82,16 @@ for(const id of ['cesta','setas','faros','campanas','pulso','fuegos','espejos','
 }
 for(const id of ['sendas','espejos']){
   const a=sala(id);
-  paso(a,.61*1.65,{y:-1});assert(!a.p[0].ya);
-  paso(a,.69*1.65,{x:1});assert(a.p[0].ya);
+  const una=a.tandas[1];
+  paso(a,.61*una,{y:-1});assert(!a.p[0].ya);
+  paso(a,.69*una,{x:1});assert(a.p[0].ya);
 }
 // Guardar con riesgo y pulsar dos veces en la misma tanda.
 for(const [t,n] of [[.62,5],[.77,6]]){
-  const a=sala('bancos'),periodo=(a.ficha.segs-1.65)/14;
-  for(let j=0;j<=2;j++)paso(a,1.65+(j+.04)*periodo,{});
-  paso(a,1.65+(2+t)*periodo,{a:true});
-  paso(a,1.65+2.82*periodo,{});paso(a,1.65+2.89*periodo,{a:true});
+  const a=sala('bancos'),en=(k,f)=>a.tandas[k]+f*(a.tandas[k+1]-a.tandas[k]);
+  for(let j=0;j<=2;j++)paso(a,en(1+j,.04),{});
+  paso(a,en(3,t),{a:true});
+  paso(a,en(3,.82),{});paso(a,en(3,.89),{a:true});
   assert.equal(a.p[0].puntos,n);
 }
 // Golpear a la vez no es adelantar al rival. En la segunda variante

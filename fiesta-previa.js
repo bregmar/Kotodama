@@ -49,7 +49,7 @@
     d:{
       filo:['rayo','Suma más en diez tandas','¡Qué reflejos!'],
       avion:['hoja','Calcula tu lanzamiento','¡Buen vuelo!'],cuerda:['rayo','Tira con fuerza','¡Un tirón!'],
-      hane:['flor','Devuelve el volante','¡De vuelta!'],hata:['rayo','Imita la bandera','¡Esa era!'],
+      hane:['flor','Devuelve el volante','¡De vuelta!'],hata:['rayo','Imita la bandera','¡Esa era!'],janken:['sol','Elige en secreto','¡Jan, ken, pon!'],
       karuta:['luna','Busca la carta','¡La tengo!'],kaze:['hoja','Sopla en la dirección justa','¡Qué viento!'],
       kendo:['rayo','Espera la señal','¡Men!'],koma:['sol','Domina el giro','¡Qué giro!'],
       mame:['flor','Vigila las ventanas','¡Fuera, oni!'],maneki:['sol','Descubre la diferencia','¡Te vi!'],
@@ -102,7 +102,7 @@
     },
     d:{
       filo:'A|Duelo de filos',avion:'H|El planeo',cuerda:'P|Pulso final',hane:'V|Vuelo de pluma',
-      hata:'V|A la señal',karuta:'A|Cartas sobre la mesa',kaze:'H|A contraviento',kendo:'P|Cruce de bambú',
+      hata:'V|A la señal',janken:'P|Jan, ken, pon',karuta:'A|Cartas sobre la mesa',kaze:'H|A contraviento',kendo:'P|Cruce de bambú',
       koma:'P|En la arena',mame:'A|Tras las ventanas',maneki:'P|La revelación',mochi:'P|Golpe y retirada',
       oni:'H|La persecución',otoshi:'C|La torre se mueve',sushi:'A|El último plato',tronco:'P|Sobre el río',zen:'P|Un segundo más'
     },

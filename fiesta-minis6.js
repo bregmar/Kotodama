@@ -595,7 +595,7 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '雪', d: 'Rueda sob
         // Solo cuenta el tramo propio, ya limitado al jardín y antes de los empujones.
         const dx = pos.x - x0, dz = pos.z - z0;
         p.ball.rotation.x += dz / p.r; p.ball.rotation.z -= dx / p.r; p.r += Math.hypot(dx, dz) * .012; // crece un poquito al rodar
-        piles.forEach((m, k) => { if (m.visible && !m.userData.go && Math.hypot(m.position.x - pos.x, m.position.z - pos.z) < p.r + .4) { m.userData.go = 1; p.premio=m.userData.hielo ? 14 : 7;p.r += p.premio/100; p.copoHasta = t + .5; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
+        piles.forEach((m, k) => { if (m.visible && !m.userData.go && Math.hypot(m.position.x - pos.x, m.position.z - pos.z) < p.r + .4) { m.userData.go = 1; p.premio=m.userData.hielo ? 14 : 7;p.r += p.premio/100; p.copoHasta = t + .5; G.FZ_JUGO?.aplasta(p.ball, .45); C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
         // Copo de seis ramas en la pila de hielo de doble crecimiento.
         if (m.userData.hielo) G.FZ_HUELLA?.(st,i,m,'M-3 12V1L-11-5L-9-10L-3-6L0-15L3-6L9-10L11-5L3 1V12Z','#6fe7ff',6,1.75+p.r,.36);
             st.tween(160, q => m.scale.set(1 - q, 1 - q * .8, 1 - q)).then(() => { m.visible = false; m.scale.set(1, 1, 1); });
@@ -613,7 +613,11 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '雪', d: 'Rueda sob
             // Una sola hoguera no puede borrar más de tres montones y un poco de rodadura.
             p.r = Math.max(.35, p.r - Math.min(.23, p.r * .2));
             p.perdida = Math.round(antes * 100) - Math.round(p.r * 100); f.userData.hit(); C.tone(200, 0, .3, 'sawtooth', .04, 90); st.burst(V3(pos.x, p.r, pos.z), ['#bfe8ff', '#fff'], 14, { spd: 2.5, size: .3 }); } });
-        P.forEach((q, j) => { if (j <= i) return; const qp = q.g.position, ex = pos.x - qp.x, ez = pos.z - qp.z, d = Math.hypot(ex, ez), m = p.r + q.r; if (d < m && d > 0) { const k = (m - d) / 2; pos.x += ex / d * k; pos.z += ez / d * k; qp.x -= ex / d * k; qp.z -= ez / d * k; } });
+        P.forEach((q, j) => { if (j <= i) return; const qp = q.g.position, ex = pos.x - qp.x, ez = pos.z - qp.z, d = Math.hypot(ex, ez), m = p.r + q.r; if (d < m && d > 0) { const k = (m - d) / 2; pos.x += ex / d * k; pos.z += ez / d * k; qp.x -= ex / d * k; qp.z -= ez / d * k;
+          // Rebote con peso: la bola grande empuja y la chica sale rodando. No quita nieve.
+          const nx = ex / d, nz = ez / d, rv = (p.vx - q.vx) * nx + (p.vz - q.vz) * nz;
+          if (rv < -.8) { const ma = p.r ** 3, mb = q.r ** 3, j = -1.75 * rv / (ma + mb); p.vx += nx * j * mb; p.vz += nz * j * mb; q.vx -= nx * j * ma; q.vz -= nz * j * ma;
+            const f = Math.min(1.1, -rv / 5); G.FZ_JUGO?.aplasta(p.ball, f * .45, nx, 0, nz); G.FZ_JUGO?.aplasta(q.ball, f * .45, nx, 0, nz); G.FZ_JUGO?.golpe(V3(pos.x - nx * p.r, Math.min(p.r, q.r), pos.z - nz * p.r), .35 + f * .6, 0xcfe9ff); C.tone(130, 0, .12, 'sine', .08, 70); } } });
         pos.y = p.r; p.ball.scale.setScalar(p.r); p.ring.scale.setScalar(p.r * 1.03); p.ring.position.y = -p.r * .55;
         // surco: deja una huella cada tanto, del ancho de la bola
         const sx = pos.x - p.lx, sz = pos.z - p.lz, sl = Math.hypot(sx, sz), stp = .16 + p.r * .1; if (sl > stp) { dm.position.set((pos.x + p.lx) / 2, .02 + i * .002, (pos.z + p.lz) / 2); dm.rotation.set(0, Math.atan2(sx, sz), 0); dm.scale.set(p.r * 1.25, 1, sl * 1.25); dm.updateMatrix(); trk.setMatrixAt(tHead, dm.matrix); tAge[tHead] = 0; tHead = (tHead + 1) % NT; trk.instanceMatrix.needsUpdate = true; p.lx = pos.x; p.lz = pos.z; }

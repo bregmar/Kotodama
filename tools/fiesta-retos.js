@@ -236,7 +236,8 @@ for(const hz of [30,60,120]) {
   class Punto { copy(o){this.y=o.y;return this;} project(){return this;} }
   const tags=regla('minis','const tags = (st, objs','// controles de dos botones','tags',{
     document:{createElement:crear,getElementById:()=>ov},X:()=>C,T:()=>({Vector3:Punto}),
-    K:{tv:{frame:()=>superficie}},G:{}
+    K:{tv:{frame:()=>superficie}},G:{},Date,
+    get innerWidth(){return superficie.width;},get innerHeight(){return superficie.height;}
   });
   const panel=tags({r:{domElement:superficie}},[obj]);
   panel.set(0,'¡Salta!'); panel.place(); panel.place();

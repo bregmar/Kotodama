@@ -132,7 +132,7 @@ const planos = {
   // Elevación, desplazamiento hacia el objeto de juego (en alturas).
   avion: [.19, .16], mame: [.28, 0], tronco: [.39, 0],
   sushi: [.43, .24], koma: [.36, .29], kaze: [.23, .32],
-  zen: [.18, 0], oni: [.56, 0], maneki: [.26, 0], hata: [.34, .12]
+  zen: [.18, 0], oni: [.56, 0], maneki: [.26, 0], hata: [.34, .12], janken: [.24, 0]
 };
 // Cada remate conserva la duración del juego. El movimiento de la cámara
 // acompaña la trayectoria de la jugada, con una pausa final para leerla.
@@ -148,6 +148,7 @@ const perfiles = {
   oni:    ['#a7352d',-.20, .17, .86, 'La gran fuga'],
   maneki: ['#c0445e', .14, .28, .90, 'Ojo de gato'],
   hata:   ['#c32941',-.10, .20, .88, 'Banderas'],
+  janken: ['#b8323c', .13, .24, .90, '¡Jan, ken, pon!'],
   kendo:  ['#334990',-.13, .14, .83, '¡Men!'],
   cuerda: ['#8c4231', .16, .25, .92, 'Tira y afloja'],
   karuta: ['#187859',-.17, .26, .92, 'Cartas de karuta'],
@@ -1451,6 +1452,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '', noDress: true, d: 'Primero lanza 
       if (d < 1.0 && !a.out && !b.out) { const nx = d ? dx / d : 1, nz = d ? dz / d : 0, rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (rel > 0) { const ka = .55 + b.spin * .6, kb = .55 + a.spin * .6; a.vx -= rel * nx * ka; a.vz -= rel * nz * ka; b.vx += rel * nx * kb; b.vz += rel * nz * kb; choqueTrompo(a,b,rel); if (rel>.35) {
           const punto=new TH.Vector3((a.x+b.x)*.5,.94,(a.z+b.z)*.5);
           G.FZ_TRAZO?.(st,punto,'corte',rel>1.8?0xffac36:0xfff5bf,Math.min(1.3,.48+.18*rel),true,Math.atan2(nz,nx));
+          G.FZ_JUGO?.golpe(punto, Math.min(1.3, .4 + .3 * rel), 0xffb336); if (rel > 1.2) G.FZ_JUGO?.freno(60);
           C.sfx.bump(); st.burst(new TH.Vector3((a.x + b.x) / 2, .9, (a.z + b.z) / 2), ['#fff', '#ffd45a'], 12, { spd: 4 }); a.mon.userData.hitK = .6; b.mon.userData.hitK = .6; } }
         const push = (1.0 - d) / 2; a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push; }
       P.forEach((p, i) => {

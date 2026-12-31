@@ -175,7 +175,8 @@ async function turno(A,i,n,antes=false){
   try{
     const c=contexto(S,i,n),plan=f.plan(c),humano=A.human(i);
     escena=teatro(c,f);
-    const op=escena?await escena.ver('elegir',plan,humano?0:1080,-1,plan):plan.auto;
+    // El viaje se ve y da su premio, pero elige solo: ya no pregunta en cada turno.
+    const op=escena?await escena.ver('elegir',plan,humano?1500:1080,-1,plan):plan.auto;
     if(!vivo(S)||!plan.opciones[op])return;
     const resultado=f.resolver(c,op);
     if(!resultado)return;

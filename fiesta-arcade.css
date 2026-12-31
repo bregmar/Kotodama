@@ -106,6 +106,9 @@
   .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-jugador{width:100%;pointer-events:none;justify-content:space-between}
   .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-jugador button{pointer-events:auto}
   .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-jugador strong{display:none}
+  /* Con un solo mando, a la orilla del pulgar: nunca encima del juego. */
+  .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-jugador:has(.fxa-palo[hidden]){justify-content:flex-end}
+  .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-jugador:has(.fxa-a[hidden]){justify-content:flex-start}
 }
 
 /* El marcador conserva su tamaño al cambiar el liderato o la consigna. */

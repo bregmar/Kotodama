@@ -703,7 +703,7 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
       tul.add(mesh(new TH.SphereGeometry(.06, 10, 8), chrome, 0, -.12, 0));
       const neko = manekiNeko(); neko.traverse(o => { if (o.material && o.material.userData && o.material.userData.wh) o.material.emissive.setHex(0x7a7672); }); neko.scale.setScalar(.85); neko.position.set(0, BH + .52, .2); g.add(neko);
       const zab = mesh(new TH.BoxGeometry(.7, .08, .42), new TH.MeshStandardMaterial({ color: 0xc8141e, roughness: .5, emissive: 0x2a0004 }), 0, -.02, 0); neko.add(zab); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => neko.add(mesh(new TH.SphereGeometry(.035, 8, 6), Mt(0xffc928, { metalness: .7, roughness: .3 }), a * .35, -.02, b * .21)));
-      const ball = mesh(ballG, ballM); g.add(ball);
+      const ball = mesh(ballG, ballM); g.add(ball); G.FZ_JUGO?.bola(ball, { estela: 0, polvo: false });
       const aguja = new TH.Mesh(agujaG,new TH.MeshBasicMaterial({color:0x69ffec, transparent:true, opacity:.84,depthWrite:false}));
       aguja.position.set(0,BH-.31,.26);
       g.add(aguja);
@@ -871,7 +871,7 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
       sc.add(mesh(daisG, daisM, x, 0, z)); const mat = mesh(topG, new TH.MeshStandardMaterial({ map: crestTex7(C, ['祭', '福', '寿', '花'][i % 4]), color: col(i), roughness: .3, metalness: .1, envMap: env, envMapIntensity: .5 }), x, .067, z); mat.rotation.x = -Math.PI / 2; mat.rotation.z = -a - Math.PI / 2; sc.add(mat);
       const rimM = Mt(0xffc928, { metalness: .9, roughness: .25, envMap: env, envMapIntensity: 1, emissive: 0xff9a20, emissiveIntensity: 0 }), rim = mesh(rimG, rimM, x, .066, z); rim.rotation.x = Math.PI / 2; sc.add(rim);
       mon.userData.tagY = 2.9; P.push({ mon, mat, rimM, x, z, out: false, cpu: cpu(S0, i), rt: G.FZ_K(cpu(S0, i), 'b', rnd(.35, .8)) }); }
-    const ball = new TH.Group(); sc.add(ball); const kz = kusudama7(C); ball.add(kz.g);
+    const ball = new TH.Group(); sc.add(ball); G.FZ_JUGO?.bola(ball, { r: .36, estela: 0xffd76a, polvo: false, corre: 3 }); const kz = kusudama7(C); ball.add(kz.g);
     const spark = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffa21a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); spark.position.y = .7; spark.scale.setScalar(.5); ball.add(spark); const fuse = mesh(new TH.CylinderGeometry(.02, .02, .3, 5), Mt(0x333333), 0, .55, 0); ball.add(fuse);
     const tg = F.tags(st, P.map(p => p.mon), 'sm fz-fair');
     let hold = 0, target = -1, moving = false, outOrder = [], kNow = 0; tick7(st, sc, (t) => { kz.anim(t, kNow); P.forEach((p, i) => { p.rimM.emissiveIntensity = !p.out && i === (moving ? target : hold) && ball.visible ? .5 + .4 * Math.sin(t * 8) : 0; }); });

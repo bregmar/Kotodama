@@ -216,7 +216,8 @@ async function visitar(i,A,pasaje){
   const escena=pasaje?.crear||(estacion?G.FZ_ESTACIONES:monte||ciudad?G.FZ_ALTURAS:G.FZ_PROCESION);
   if(!escena||monte&&!S.scn?.rope||ciudad&&!G.FZ_S2?.W?.shibuya)return false;
   const [kanji,titulo,texto,entrada,destino2,pista]=pasaje?.ficha||fichas[id],humano=A.human(i);
-  const preguntar=(h,t,botones,des,auto)=>humano?
+  // Los viajes que llegan solos (tren, puentes, espejo) se ven sin preguntar nada.
+  const preguntar=(h,t,botones,des,auto)=>humano&&!pasaje?
     A.ask('<h3>'+h+'</h3><p>'+t+'</p>',botones,des,'fz-encuentro fz-viaje-elige'+(id==='kyoto'&&h===destino2?' fz-farol-elige':'')):Promise.resolve(auto);
   const H=window.THREE, mundo=new H.Scene(),cam=new H.PerspectiveCamera(42,st.cam.aspect,.08,210);
   const actor=new H.Group(),antiguo=obj.parent,pos=obj.position.clone(),rot=obj.quaternion.clone(),orb=st.orbOn;

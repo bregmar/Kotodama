@@ -4,9 +4,6 @@ import sys
 D = sys.argv[1]
 def v(f, a, b):
     t = open(D + '/' + f).read(); assert t.count(a) == 1, (f, a[:90], t.count(a)); open(D + '/' + f, 'w').write(t.replace(a, b))
-# Tormenta de tinta fuera (confusa y poco divertida). Una partida guardada a medias la cierra sin preguntas y recupera sus colores.
-v('fiesta-cuentos.js', "if(c.sumi&&!c.sumi.fin&&s.round>c.sumi.inicio)await terminar(A,c.sumi);", "if(c.sumi&&!c.sumi.fin){c.sumi.fin=true;colorTablero(s,c.sumi);}")
-v('fiesta-cuentos.js', "if(c.dias.tinta===s.round&&vivo(s)&&!G.FZ_COLOR?.tablero(s))await sumi(A,c);", "")
 # Tanuki promete 9 fichas por ganar el minijuego: ganar en equipo paga lo mismo (antes 7).
 v('fiesta.js', "const premioEquipo = victoria => (victoria ? 7 : 2)", "const premioEquipo = victoria => (victoria ? 9 : 2)")
 # Antes del minijuego, solo el jugador 1 elige Practicar o Empezar. Los demás confirman «¡Listo!» con cualquier botón y lo quitan con «atrás».

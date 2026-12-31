@@ -17,7 +17,7 @@ function trazar(){
     assert(!String(s).includes('undefined'));
   };
   const g=R.pincel({fillRect:medir,save(){niveles++;},restore(){assert(--niveles>=0);},
-    beginPath(){},rect:medir,clip(){},strokeText:texto,fillText:texto,
+    beginPath(){},translate(){},rect:medir,clip(){},strokeText:texto,fillText:texto,
     createLinearGradient(){return {addColorStop(){}};}});
   return {g,revision(){assert.equal(niveles,0);assert(trazos>0);trazos=0;}};
 }
@@ -30,7 +30,7 @@ for(const f of R.lista)for(let n=f.min;n<=f.max;n++){
   R.fondo(g,f.clima);R.paisaje(g,a);revision();
   const vistas=[a,c];
   const resumen=x=>x.p.map(q=>[q.x,q.y,q.puntos,q.cd,q.s,q.ultimo,q.pos,q.escudo]);
-  for(let i=0;i<=60*f.segs;i++){
+  for(let i=0;i<=60*f.segs+600;i++){
     if(i%43===0){
       for(const x of vistas){x.dibujar(g);revision();}
       if(i%129===0){a.dibujar(g);revision();}
@@ -51,9 +51,10 @@ for(const f of R.lista)for(let n=f.min;n<=f.max;n++){
   pruebas++;
 }
 assert.equal(new Set(R.lista.map(f=>f.id)).size,35);
+// Los momentos se dan en tandas: cada una dura un poco menos que la anterior.
 function juego(id){
   const a=R.simular(id,jugadores(2),239);
-  const avanzar=(t,entrada)=>{a.t=t*1.65-dt;a.avanzar(dt,[entrada]);};
+  const avanzar=(t,entrada)=>{const k=Math.floor(t),i=a.tandas;a.t=i[k]+(t-k)*(i[k+1]-i[k])-dt;a.avanzar(dt,[entrada]);};
   return {a,avanzar,q:a.p[0]};
 }
 // La señal de dirección requiere volver al centro. Entrada por palanca y cruceta.

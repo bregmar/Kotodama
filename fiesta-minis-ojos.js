@@ -262,9 +262,10 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
             const radio=Math.hypot(p.prev[0]-C0,p.prev[1]-C0);
             st.grada?.fase(p.plaza,radio+BW/2>IR+6?'susto':radio<IR*.28?'alegria':'atento');
           }
-          if (p.dirty) { p.dirty = false; p.d.userData.eye[1].paint(p.ink); } brushTo(p, dt); });
+          if (p.dirty && (!p.cpu || (p.turnoTinta = !p.turnoTinta))) { p.dirty = false; // subir la tinta de las compus un cuadro sí y otro no
+            p.d.userData.eye[1].paint(p.ink); } brushTo(p, dt); });
         H.lamps.forEach((l, k) => l.rotation.z = Math.sin(t * 1.3 + k) * .03); return t >= duration; });
-      live = P.live = false; P.forEach(p => { p.soltar?.(); p.ocultarPista?.(); p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm();
+      live = P.live = false; P.forEach(p => { if (p.dirty) { p.dirty = false; p.d.userData.eye[1].paint(p.ink); } p.soltar?.(); p.ocultarPista?.(); p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm();
       P.forEach(p => { p.el.style.boxShadow = p.sc.style.backgroundImage = p.sc.style.fontSize = p.sc.textContent = ''; p.aviso = ''; });
       return P.map(score);
     };

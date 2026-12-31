@@ -422,10 +422,8 @@ async function nido(A,c){
     const p=s.pl[i],v=p.sx||{},jugador=A.human(i);
     const q=jugador&&perfil(s,p),vistos=coleccion(q);
     s.who=i;
-    const aviso=vistos.length===3?'Elige a un amigo para esta partida.':'Elige un huevo. Lo que hagas influye en quién nacerá.';
-    const k=jugador?await A.ask('<h3>'+A.esc(p.name)+' · Tu nido</h3><p>'+aviso+'</p>'+
-      '<div class="fc-regla">'+(q?'Colección '+vistos.length+'/3 · ':'')+'Ayuda desde la ronda '+sale(s)+' · '+(cupo(s)===1?'1 sola vez':'2 veces, con 6 rondas de descanso')+'</div>',
-      [0,1,2].map(j=>fichaNido(j,vistos.includes(j))).concat('Jugar sin compañía'),[],clase+' fc-elegir'):(s.bi+i)%3;
+    // Cada quien recibe un huevo sin preguntas: primero los que le faltan en su colección.
+    const nuevos=[0,1,2].filter(j=>!vistos.includes(j)),k=jugador?(nuevos.length?nuevos:[0,1,2])[(s.bi+i+Math.floor(Math.random()*3))%(nuevos.length||3)]:(s.bi+i)%3;
     if(!vivo(s))return;
     const equipado=vistos.includes(k);
     crias.push({i,comida:k,tipo:k,fase:equipado?2:0,solo:k===3,base:[v.mini1||0,v.evt||0,v.short||0,v.blue||0]});
@@ -1022,12 +1020,10 @@ async function ronda(A){
   try{
     await nido(A,c);if(!vivo(s))return;
     await nacer(A,c);if(!vivo(s))return;
-    if(c.sumi&&!c.sumi.fin&&s.round>c.sumi.inicio)await terminar(A,c.sumi);
-    if(!vivo(s))return;
+    // La tormenta de tinta ya no aparece (confusa, pedido de la familia).
+    // Una partida guardada a medias la cierra sin preguntas.
+    if(c.sumi&&!c.sumi.fin){c.sumi.fin=true;colorTablero(s,c.sumi);}
     if(c.dias.tambor===s.round)await taiko(A,c);
-    // Ginkaku-ji tiene su propia recuperación de color. Las tormentas ya
-    // guardadas se cierran arriba, sin perder sus recompensas.
-    if(c.dias.tinta===s.round&&vivo(s)&&!G.FZ_COLOR?.tablero(s))await sumi(A,c);
     if(vivo(s)){c.r=s.round;A.hud();}
   }finally{s.who=who;s.fastCpu=fastCpu;}
 }

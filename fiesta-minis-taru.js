@@ -231,7 +231,7 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
       }
       for (const p of P) p.proximo = Infinity;
       bars.forEach(o => { if (o.done) return; const p = P[o.i];
-        o.x += o.s * dt; const ground = yOn(o.i, o.x) + o.rr; o.vy -= 18 * dt; o.hop = Math.max(0, o.hop + o.vy * dt); if (o.hop <= 0) { if (o.vy < -3) C.tone(90, 0, .06, 'sine', .03); o.vy = Math.max(0, -o.vy * .3); }
+        o.x += o.s * dt; const ground = yOn(o.i, o.x) + o.rr; o.vy -= 18 * dt; o.hop = Math.max(0, o.hop + o.vy * dt); if (o.hop <= 0) { if (o.vy < -3) { C.tone(90, 0, .06, 'sine', .03); G.FZ_JUGO?.aplasta(o.b, .5); } o.vy = Math.max(0, -o.vy * .3); }
         o.b.position.set(o.x, ground + o.hop, zL(o.i)); o.spin.rotation.z -= o.s * dt / o.rr;
         // compu: salta cuando faltan cpuAt segundos para que llegue
         if (p.cpu && o.cpuAt != null && !o.cpuDone && (PX - o.x - o.rr) / o.s <= o.cpuAt) { o.cpuDone = true; if (o.cpuAt > .03 || Math.random() < .5) jump(o.i); }
@@ -258,7 +258,7 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
           o.pk=Math.max(o.pk || 0,alto(pico));
         }
         if (cruza && p.inv<=0 && Math.min(alto(desde),alto(hasta))<o.rr*1.55) { // ¡golpe! tropieza y sigue
-          o.hit = true; p.reserva = false; st.grada?.dar(o.i,'pena'); p.hits++; p.combo = 0; p.stun = .55; p.inv = .95; p.vy = 0; o.vy = 6.5; act(p.mon, 'fall', .8); C.sfx.bump(); C.tone(160, 0, .18, 'square', .05, 70);
+          o.hit = true; p.reserva = false; st.grada?.dar(o.i,'pena'); p.hits++; p.combo = 0; p.stun = .55; p.inv = .95; p.vy = 0; o.vy = 6.5; G.FZ_JUGO?.freno(60); act(p.mon, 'fall', .8); C.sfx.bump(); C.tone(160, 0, .18, 'square', .05, 70);
           st.burst(p.mon.position.clone().setY(yL(o.i) + .9), ['#e4d29c', '#c49a52', '#fff'], 16, { spd: 3 }); p.stars.visible = true; tg.set(o.i, tagOf(p)); }
         if (!o.hit && !o.scored && sale <= dt) { o.scored = true; if (p.inv <= 0 || p.y > .3) { const perf = o.pk >= Math.min(o.rr * 2 + .35, 1.22); st.grada?.dar(o.i,perf?'triunfo':'alegria'); p.pts += perf ? 2 : 1;
             if (o.center) { p.centers++; C.tone(1648, .14, .1, 'sine', .045); }

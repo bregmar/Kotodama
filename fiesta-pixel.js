@@ -206,7 +206,7 @@ async function partida(A,E,duelo){
   let res;
   try{
     st.orbOn=false;
-    E.music.zona(duelo?'duelo':'minijuego');
+    E.music.zona(G.FZ_ARCADE.tema?.(m.id)||(duelo?'duelo':'minijuego'));
     res=await G.FZ_ARCADE.jugar(s,m.id,indices);
   }catch(e){console.warn('Salón de Shibuya',e);}
   finally{

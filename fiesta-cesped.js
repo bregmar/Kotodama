@@ -15,7 +15,7 @@ const isG = (r, g, b) => { const k = Math.max(g, .02); return (g - b) / k > .25 
 // color de una malla para las pruebas en JS: color del material por el promedio de su textura (suelos con textura de pasto)
 const AVG = new WeakMap();
 const baseCol = (m) => { const TH = T(), c = (m.color || new TH.Color(1, 1, 1)).clone(); const tx = m.map, im = tx && tx.image; if (!im) return c;
-  if (!AVG.has(tx)) { let a = null; try { const cv = document.createElement('canvas'); cv.width = cv.height = 16; const x = cv.getContext('2d'); x.drawImage(im, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4, L = (v) => { v /= 255 * n; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; a = [L(r), L(g), L(b)]; } catch (e) {} AVG.set(tx, a); }
+  if (!AVG.has(tx)) { let a = null; try { const cv = document.createElement('canvas'); cv.width = cv.height = 16; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4, L = (v) => { v /= 255 * n; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; a = [L(r), L(g), L(b)]; } catch (e) {} AVG.set(tx, a); }
   const a = AVG.get(tx); if (a) { c.r *= a[0]; c.g *= a[1]; c.b *= a[2]; } return c; };
 const U = { t: { value: 0 } };
 

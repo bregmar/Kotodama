@@ -19,7 +19,7 @@ for(const [,file] of leer('index.html').matchAll(/<script src="(fiesta-(?:minis[
 // Sustituir solo el bucle de cada título para probar la entrada compartida.
 // Los simuladores de juego se comprueban aparte (familias, arcade458, etc.).
 const todos=Object.values(registros).flatMap(k=>Object.values(G[k]).filter(M=>M?.run));
-assert.equal(todos.length,83);
+assert.equal(todos.length,84);
 const base=.8,pl=[{kind:'human',pid:'peque'},...Array.from({length:3},()=>({kind:'cpu',lvl:2}))];
 const S={st:{pace:base},pl,teams:[[0,1],[2,3]]};
 K.state={profiles:{peque:{}}};K.age=()=>8;
