@@ -28,6 +28,7 @@ const mandosEnJuego=()=>{ const G=K.games,GP=G.GP,V=G.FZ_GPSVG; if(!grupos){grup
   P.forEach((gp,k)=>{ let i=null,T=null; try{i=GP.playerOf(k);T=i!=null?GP.targetsOf(i):null}catch(e){} if(!T||!T.controls.length||!T.controls.some(c=>c.classList.contains('ktv-physical')))return;
     const f=GP.famOf(gp), lug=T.pos&&f==='sr'?GP.srCod(T.pos,!!T.stick):T.pos, b=[]; if(T.stick)b.push(['s',T.stick]); if(T.btns.length<=4)T.btns.forEach((x,q)=>{const c=lug?lug[q]:null;if(c)b.push([c,x])}); for(const d in T.arw)if(!b.some(z=>z[1]===T.arw[d]))b.push(['a'+d,T.arw[d]]);
     if(b.length)L.push({f,i,b,c:S&&S.pl&&S.pl[i]&&S.pl[i].col}) });
+  L.sort((a,b)=>a.i-b.i); // cada dibujo, del lado de su jugador
   const s=L.map(x=>x.f+x.i+x.b.map(z=>z[0]).join('')).join('|'); if(s!==gf){ gf=s; grupos.hidden=!L.length; grupos.innerHTML=L.map(x=>{ const ar=x.b.filter(z=>z[0].length===2).map(z=>z[0][1]).join(''), R=x.b.filter(z=>z[0].length===1&&z[0]!=='s'), pal=x.b.some(z=>z[0]==='s');
       const im=(c,k,z)=>"<i class='"+c+"' data-z='"+k+"' style='"+z+"'></i>", bg=svg=>'background-image:url("data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg).replace(/'/g,'%27')+'")';
       const izq=pal?im('tvp','s',bg(x.f==='sr'?G.FZ_ARO('UDLR'):V.stickSvg())):ar?im('tvp','a',bg(x.f==='sr'?G.FZ_ARO(ar):V.dpadSvg(ar))):'';
