@@ -168,6 +168,12 @@ Los lotes 0 de 53032730124 y 53037191097 se interrumpieron durante Farolitos Gem
 
 En el motor de Apple TV evité crear una vista temporal de la lista global para cada copia de material, textura y objeto. La prueba en 480 cuadros de 64 objetos pasó de 105 191 vistas a cero. Las listas de dibujo coincidieron byte a byte. La exportación pasó con 228 guiones y la comprobación local de las 92 fichas pasó. No atribuyo el cierre a estas vistas sin una traza. Pendientes el repaso del simulador y la prueba física. Para el mismo envío de #1086.
 
+### PR #1096 · Apple TV · Resolver los estilos de cada marcador en una pasada
+
+El simulador del lote 53040121420 terminó los diez recorridos tras repetir la mitad de Kasuga. En Sensō-ji mostró una pausa de 3057 ms, de los que 3020 se midieron al actualizar estilos. La cifra es tiempo de reloj, sin aislar el coste de la máquina. En las interfaces de tablero, ruletas y minijuegos agrupo las tres consultas de reglas por nodo visible, sustituyo búsquedas lineales de zonas por conjuntos de identidad y separo las clases del formato del mensaje de diagnóstico. No se cambia el arte ni el orden de las capas.
+
+Incluí una comparación Swift de los estilos en 2400 tarjetas con cambios de foco, posición y turno. Las capturas muestran el recuento de consultas, no FPS. Pendientes repetir los recorridos, los minijuegos y la medición en el Apple TV real. Forma parte de #1086.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

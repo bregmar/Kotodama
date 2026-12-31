@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1096](https://github.com/bregmar/Kotodama/pull/1096) · Apple TV · Resolver los estilos de cada marcador en una pasada
+
+El simulador del lote 53040121420 terminó los diez recorridos tras repetir la mitad de Kasuga. En Sensō-ji mostró una pausa de 3057 ms, de los que 3020 se midieron al actualizar estilos. La cifra es tiempo de reloj, sin aislar el coste de la máquina. En las interfaces de tablero, ruletas y minijuegos agrupo las tres consultas de reglas por nodo visible, sustituyo búsquedas lineales de zonas por conjuntos de identidad y separo las clases del formato del mensaje de diagnóstico. No se cambia el arte ni el orden de las capas.
+
+Incluí una comparación Swift de los estilos en 2400 tarjetas con cambios de foco, posición y turno. Las capturas muestran el recuento de consultas, no FPS. Pendientes repetir los recorridos, los minijuegos y la medición en el Apple TV real. Forma parte de #1086.
+
 ## 2026-12-31 · [PR #1094](https://github.com/bregmar/Kotodama/pull/1094) · Apple TV · Copiar las listas de dibujo sin vistas temporales
 
 Los lotes 0 de 53032730124 y 53037191097 se interrumpieron durante Farolitos Gemelos. El segundo terminó el proceso de simulación con estado 0 y sin informe de cierre. Mantengo el juego en el mismo puesto y las condiciones de aprobación completas. El ensayo indica cada diez segundos dónde sigue, y si el proceso se detiene intenta identificar la señal de tvOS sin publicar el registro del sistema.

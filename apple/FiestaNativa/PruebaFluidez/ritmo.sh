@@ -292,3 +292,63 @@ print("Registro de 4000 líneas, borrado, truncado y rotación UTF-8 correctos."
 SWIFT
 } > "$d/registro.swift"
 swift "$d/registro.swift" "$d/medidas.txt"
+
+# Mismos selectores, especificidad y orden que las tres consultas por separado.
+{
+cat pagina/Estilo.swift
+cat <<'SWIFT'
+struct Linea {}
+final class Capa {}
+extension Hojas {
+  func porSeparado(_ n: Nodo, _ ps: String) -> [Int] {
+    var l = [Regla]()
+    func mira(_ lista: [Regla]?) {
+      for v in lista ?? [] where v.pseudo == ps && v.sel.req.allSatisfy({ arriba[$0] != nil }) && v.sel.casa(n) {
+        l.append(v)
+      }
+    }
+    for c in n.clases { mira(clase[c]) }
+    if !n.ident.isEmpty { mira(ident[n.ident]) }
+    mira(tag[n.tag])
+    mira(todas)
+    return l.sorted { ($0.sel.esp, $0.orden) < ($1.sel.esp, $1.orden) }.map { $0.orden }
+  }
+}
+let hojas = Hojas(), panel = Nodo(5)
+panel.tag = "div"
+panel.ident = "fzhud"
+panel.clases = ["fz-hud"]
+panel.hijos = (0..<4).map { Nodo(10 + $0) }
+for n in panel.hijos { n.padre = panel; n.tag = "div"; n.clases = ["fz-pc"] }
+hojas.lee("""
+div {color: #ff0} .fz-pc {opacity: 1}
+.fz-pc::after { content: "a" } .fz-pc:focus::after { content: "b" }
+#fzhud > .on::before { content: "c" } .on + div::before { content: "d" }
+.fz-pc:first-child {color: white} .fz-hud .fz-pc:nth-child(2) {opacity: 0.5}
+#fzhud:has(.on) .fz-pc {color: blue} .on ~ .fz-pc::after { content: "e" }
+[data-turno]::before { content: "f" } * {margin: 1px}
+""")
+var activos = 0, delante = 0, detras = 0
+for i in 0..<600 {
+  if i == 300 { hojas.lee("div.fz-pc::after { content: 'extra' }") }
+  for (j,n) in panel.hijos.enumerated() {
+    n.foco = (i+1)%4 == j
+    n.clases = i%4 == j ? ["fz-pc","on"] : ["fz-pc"]
+    n.at = (i%3 == j) ? ["data-turno":"1"] : [:]
+  }
+  for n in panel.hijos {
+    hojas.sube(n)
+    let grupos = hojas.reglas(n)
+    precondition(grupos.base.map { $0.orden } == hojas.porSeparado(n,""))
+    precondition(grupos.antes.map { $0.orden } == hojas.porSeparado(n,"before"))
+    precondition(grupos.despues.map { $0.orden } == hojas.porSeparado(n,"after"))
+    activos += grupos.base.count
+    delante += grupos.antes.count
+    detras += grupos.despues.count
+  }
+}
+precondition(activos >= 4800 && delante >= 600 && detras >= 2400)
+print("2400 tarjetas con cambios de turno, foco y estilos, 7200 grupos idénticos.")
+SWIFT
+} > "$d/panel.swift"
+swift "$d/panel.swift"

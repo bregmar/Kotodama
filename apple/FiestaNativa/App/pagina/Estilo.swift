@@ -86,8 +86,38 @@ final class Hojas { var clase: [String: [Regla]] = [:], ident: [String: [Regla]]
   func sube(_ n: Nodo) { arriba = [:]; var p = n.padre; while let q = p { entra(q); p = q.padre } }
   /// Clases y atributos que cambian el estilo de los hermanos o del padre.
   func anota(_ s: Sel, _ todo: Bool = false) { for (i, (_, x)) in s.c.enumerated() { let v = todo || i + 1 < s.c.count && (s.c[i + 1].0 == "+" || s.c[i + 1].0 == "~"); if v { x.cl.forEach { vecinas.insert("." + $0) }; x.at.forEach { vecinas.insert($0.0) }; if !x.id.isEmpty { vecinas.insert("id") }; if x.ps.contains(where: { ["enabled", "disabled"].contains($0.0) }) { vecinas.insert("disabled") } }; for (k, l, _, _) in x.ps { for q in l { anota(q, v || k == "has") } } } }
-  /// Reglas que tocan a un nodo (o a su ::before / ::after), en orden de peso.
-  func reglas(_ n: Nodo, _ ps: String) -> [Regla] { var L: [Regla] = []; func mira(_ r: [Regla]?) { for x in r ?? [] where x.pseudo == ps && x.sel.req.allSatisfy({ arriba[$0] != nil }) && x.sel.casa(n) { L.append(x) } }; for c in n.clases { mira(clase[c]) }; if !n.ident.isEmpty { mira(ident[n.ident]) }; mira(tag[n.tag]); mira(todas); L.sort { ($0.sel.esp, $0.orden) < ($1.sel.esp, $1.orden) }; return L }
+  /// El elemento y sus dos adornos se resuelven en una visita a los
+  /// índices. No guardar resultados entre cuadros. Un hermano, el foco o
+  /// un cambio de clase pueden alterar incluso las reglas de un hijo.
+  struct Grupos {
+    var base = [Regla](), antes = [Regla](), despues = [Regla]()
+  }
+  func reglas(_ n: Nodo) -> Grupos {
+    var g = Grupos()
+    func mira(_ lista: [Regla]?) {
+      guard let lista = lista else { return }
+      for x in lista {
+        guard x.sel.req.allSatisfy({ arriba[$0] != nil }), x.sel.casa(n) else { continue }
+        switch x.pseudo {
+        case "": g.base.append(x)
+        case "before": g.antes.append(x)
+        case "after": g.despues.append(x)
+        default: break
+        }
+      }
+    }
+    for c in n.clases { mira(clase[c]) }
+    if !n.ident.isEmpty { mira(ident[n.ident]) }
+    mira(tag[n.tag])
+    mira(todas)
+    func menor(_ a: Regla, _ b: Regla) -> Bool {
+      (a.sel.esp, a.orden) < (b.sel.esp, b.orden)
+    }
+    if g.base.count > 1 { g.base.sort(by: menor) }
+    if g.antes.count > 1 { g.antes.sort(by: menor) }
+    if g.despues.count > 1 { g.despues.sort(by: menor) }
+    return g
+  }
   func junta(_ L: [Regla], _ inl: [(String, String, Bool)]) -> [(String, String, Bool)] { var a: [(String, String, Bool)] = [], b: [(String, String, Bool)] = []; for r in L { for d in r.dec { if d.2 { b.append(d) } else { a.append(d) } } }; for d in inl { if d.2 { b.append(d) } else { a.append(d) } }; return a + b } }
 
 // ---------- estilo calculado ----------
