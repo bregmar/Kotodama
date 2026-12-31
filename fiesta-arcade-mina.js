@@ -80,7 +80,9 @@ function mina(A){
   const bloqueado=i=>duro(i)||sacos.some(b=>b.i===i&&!b.abierto);
   const peligro=i=>guardias.some(j=>!j.cd&&Math.abs(X(i)-j.x)+Math.abs(Y(i)-j.y)<20);
   A.ai=q=>{
-    const a=q.meta,objetivos=new Set(),riesgo=q.escudo<=0;
+    const a=q.meta,objetivos=new Set(),riesgo=q.escudo<=0&&!(q.magia>.6);
+    if(farol.vivo)objetivos.add(farol.i);
+    if(q.magia>1)for(const j of guardias)if(!j.cd)objetivos.add(j.pos);
     for(const s of sacos){
       if(s.abierto)objetivos.add(s.i);
       else if(!s.alerta&&!s.caida)objetivos.add(s.i+N);
@@ -100,8 +102,17 @@ function mina(A){
       A.efecto(socio.x,socio.y,coloresEquipo[q.i>>1],'onda',15);
     }
   }
+  // Farol mágico: con él los oni huyen de ti y atraparlos vale tres.
+  const farol={i:5*N+9,t:9,vivo:false};
+  A.farol=farol;
+  function contacto(j,q){
+    if(j.magia>0&&!j.cd){
+      puntos(j,3);q.cd=4;
+      A.son('perfecto',j);A.tiembla(3);A.chispas(q.x,q.y,'#8fd0ff',16);
+    }else if(!q.cd)golpe(j);
+  }
   function golpe(q){
-    if(q.escudo>0||q.cd)return;
+    if(q.escudo>0||q.cd||q.magia>0)return;
     A.chispas(q.x,q.y,'#ff8458');A.efecto(q.x,q.y,'#ff5362','corte',20);A.son('golpe',q);A.tiembla(3.5);q.racha=0;
     q.cd=.86;q.escudo=2.35;
   }
@@ -149,7 +160,7 @@ function mina(A){
       const i=opciones.splice(dado(opciones.length),1)[0];
       brotar(i);brotar(pareja(i));nuevas+=2;
     }
-    if(duo&&nuevas<4){
+    if(nuevas<4&&(duo||!celdas.includes(1))){
       // Si ya no queda una pareja bajo tierra, colocar ambos cristales
       // en túneles abiertos en espejo sin aparecer sobre un jugador.
       const libre=i=>!celdas[i]&&!joyas.has(i)&&!sacos.some(s=>s.i===i)&&
@@ -166,7 +177,7 @@ function mina(A){
   }
   A.paso=dt=>{
     for(const q of p){
-      q.escudo=Math.max(0,q.escudo-dt);
+      q.escudo=Math.max(0,q.escudo-dt);q.magia=Math.max(0,(q.magia||0)-dt);
       if(q.cd)continue;
       q.atento=sacos.some(s=>s.alerta&&!s.abierto&&Math.abs(q.x-X(s.i))<10&&q.y>s.y&&q.y-s.y<37);
       // Una pulsación entre dos casillas se recuerda hasta llegar al
@@ -174,13 +185,23 @@ function mina(A){
       const d=destino(q);
       if(q.meta!==q.pos&&d!==undefined&&d!==q.pos&&
          Math.abs(d-q.meta)!==Math.abs(q.meta-q.pos))q.giro=d;
-      mover(q,dt,5.4,()=>{
+      mover(q,dt,q.magia>0?6.7:5.4,()=>{
         const siguiente=d??q.giro;q.giro=undefined;
         if(siguiente!==undefined&&!bloqueado(siguiente))return siguiente;
       });
       if(celdas[q.pos]===1){hueco(q.pos);A.chispas(q.x,q.y,'#d78951',3);A.son('cava',q,.9+q.pos%5*.05,.4);}
     }
     for(const i of joyas)if(!celdas[i]&&cobrar(X(i),Y(i),1))joyas.delete(i);
+    if(!farol.vivo){
+      if((farol.t-=dt)<=0){farol.vivo=true;A.son('viento');A.efecto(X(farol.i),Y(farol.i),oro,'onda',22);}
+    }else{
+      // Si llegan juntos, los dos se lo llevan.
+      let tomado=false;
+      for(const q of p)if(!q.cd&&cerca(q,X(farol.i),Y(farol.i))){
+        q.magia=5.5;tomado=true;A.son('premio',q);A.efecto(q.x,q.y,oro,'luz',28);A.chispas(q.x,q.y,oro,16);
+      }
+      if(tomado){farol.vivo=false;farol.t=11;}
+    }
     // Patrulla gemela cuando no hay rastro. Un único sorteo por paso
     // sin destino y todos los contactos después de decidir las dos rutas.
     let patrulla;
@@ -189,16 +210,16 @@ function mina(A){
       mover(q,dt,2.1+A.t*.023,()=>{
         const op=i=>!celdas[i]&&!bloqueado(i);
         const orden=duo&&q===guardias[1]?reflejados:pasos;
-        const i=buscar(q.pos,v=>p.some(j=>j.pos===v&&j.escudo<=0),op,orden);
+        const i=buscar(q.pos,v=>p.some(j=>j.pos===v&&j.escudo<=0&&!(j.magia>0)),op,orden);
         if(i!==q.pos)return i;
         const libres=orden[q.pos].filter(op);
         if(!duo)return libres[dado(libres.length)];
         if(patrulla===undefined)patrulla=A.azar();
         return libres[Math.floor(patrulla*libres.length)];
       });
-      if(!duo)for(const j of p)if(cerca(j,q.x,q.y))golpe(j);
+      if(!duo)for(const j of p)if(cerca(j,q.x,q.y))contacto(j,q);
     }
-    if(duo)for(const q of guardias)if(!q.cd)for(const j of p)if(cerca(j,q.x,q.y))golpe(j);
+    if(duo)for(const q of guardias)if(!q.cd)for(const j of p)if(cerca(j,q.x,q.y))contacto(j,q);
     for(let j=sacos.length-1;j>=0;j--){
       const s=sacos[j],x=X(s.i);
       if(s.abierto){if(cobrar(x,s.y,4))sacos.splice(j,1);continue;}
@@ -218,6 +239,8 @@ function mina(A){
       for(const q of guardias)if(cerca(q,x,s.y))q.cd=3;
       for(const q of p)if(cerca(q,x,s.y))golpe(q);
     }
+    // Con menos de cuatro tesoros a la vista, la veta siguiente se adelanta.
+    if(recarga>1&&joyas.size+sacos.length<4)recarga=1;
     if((recarga-=dt)<=0){
       recarga+=7;renueva();
     }
@@ -267,13 +290,13 @@ function mina(A){
     r(x-6,y+4,12,2,'#d56c2b');r(x-4,y-2,1,3,'#ffeca0');
     disco(x+1,y,3,'#713429');disco(x+1,y,2,'#fff196');r(x,y-1,2,2,'#ac4a16');
   });}
-  function oni(g,x,y,t){
+  function oni(g,x,y,t,miedo=false){
     const pie=A.reducido?0:Math.round(Math.sin(10*t));
-    R.sello(g,'oni'+pie,x,y,24,24,(g,x,y)=>{
+    R.sello(g,(miedo?'miedo':'oni')+pie,x,y,24,24,(g,x,y)=>{
     const {disco,r,linea}=g;
     for(const d of [-1,1]){r(x+4*d-2,y+3+d*pie,5,4,'#70224b');r(x+4*d-2,y+4+d*pie,4,2,'#ff8066');}
-    disco(x,y,7,'#29102b');disco(x,y-1,6,'#cf264c');
-    r(x-5,y-5,11,4,'#ff5041');r(x-7,y-3,2,3,'#ff8466');r(x+6,y-3,2,3,'#ff8466');
+    disco(x,y,7,'#29102b');disco(x,y-1,6,miedo?'#3a55c9':'#cf264c');
+    r(x-5,y-5,11,4,miedo?'#6fa4ff':'#ff5041');r(x-7,y-3,2,3,'#ff8466');r(x+6,y-3,2,3,'#ff8466');
     r(x-5,y-2,11,5,'#461839');r(x-2,y+3,5,1,'#ff8066');
     for(const d of [-1,1]){
       r(x+3*d-1,y-1,3,3,'#fffbe3');r(x+2*d,y,1,2,'#301335');
@@ -424,6 +447,17 @@ function mina(A){
         saco(g,x,y);
       }
     }
+    if(farol.vivo){
+      const x=X(farol.i),y=Y(farol.i)+(A.reducido?0:Math.sin(A.t*5));
+      disco(x,y,14+(A.reducido?0:Math.sin(A.t*6)*2),'#ffd24f38');
+      R.sello(g,'farolmina',x,y,24,28,(g,x,y)=>{
+        const {r,disco}=g;
+        r(x-4,y-11,9,3,tinta);disco(x,y,9,tinta);disco(x,y,8,'#ffb52e');disco(x,y,6,oro);disco(x-2,y-2,3,blanco);
+        r(x-7,y-3,15,1,'#c9641c');r(x-7,y+3,15,1,'#c9641c');r(x-3,y-10,7,2,'#c93a3a');r(x-3,y+8,7,3,'#c93a3a');
+      });
+      if(!A.reducido)for(let k=0;k<4;k++)g.luz(x+Math.cos(A.t*3+k*1.57)*13,y+Math.sin(A.t*3+k*1.57)*13,blanco,2);
+    }
+    const asustados=p.some(q=>q.magia>0);
     for(const q of guardias){
       if(q.cd){
         if(q.cd<1.2){
@@ -440,7 +474,8 @@ function mina(A){
           g.flecha(x,y,Math.sign(x-q.x),Math.sign(y-q.y),coral);
         }
       }
-      oni(g,q.x,q.y+(A.reducido?0:Math.sin(A.t*8)),A.t);
+      oni(g,q.x+(asustados&&!A.reducido?Math.sign(Math.sin(A.t*40)):0),q.y+(A.reducido?0:Math.sin(A.t*8)),A.t,asustados);
+      if(asustados)texto('+3',q.x,q.y-13,'#a9d6ff',9);
     }
     for(const q of p){
       const {x,y,color,borde}=q;
@@ -460,6 +495,10 @@ function mina(A){
             }
           }
         }
+      }
+      if(q.magia>0){
+        disco(x,y-6,17,q.magia<1.4&&Math.sin(A.t*20)>0?'#ffffff30':'#ffd24f55');
+        g.arco(x,y-6,17,q.magia/5.5,oro);
       }
       g.pj(q,x,y+3,22,q.cd?'perder':q.destello>0?'ganar':'idle',A.t);
       r(x-8,y+1,17,6,tinta);r(x-7,y+1,15,4,borde);r(x-7,y+1,15,2,color);
@@ -498,6 +537,6 @@ function mina(A){
 }
 for(const [id,n,modo] of [['pozo','Pozo de luna','duelo'],['veta','Vetas gemelas','equipos'],['ambar','Ámbar bajo tierra','todos']]){
   const pista=id==='veta'?'Comparte los puntos con tu pareja.':id==='pozo'?'La flecha roja anuncia por dónde viene el oni.':'Al llenarse la barra, busca cristales enmarcados en oro.';
-  juego(id,n,'Cava bajo el saco y apártate. Moneda +4 y cristal +1. '+pista,'Excavar','noche',32,mina,modo);
+  juego(id,n,'Cava bajo el saco y apártate. Moneda +4 y cristal +1. Con el farol dorado puedes atrapar a los oni. '+pista,'Excavar','noche',32,mina,modo);
 }
 })(K.games.FZ_ARCADE);

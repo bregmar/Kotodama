@@ -55,11 +55,11 @@ const claves={
   astros:['Rompe las rocas','Cometa dorado +5'],
   murales:['Pisa para pintar','Busca el bote de pintura'],
   coronas:['Atrapa la gema','Consérvala para sumar'],
-  bomba:['Pasa el tambor','Al sonar pierdes 1'],
+  bomba:['Pasa el tambor y huye','Aléjate de la explosión'],
   paquetes:['Junta hasta tres gemas','Llévalas a tu casa'],
   foco:['Entra en la luz','En el centro sumas doble'],
   estanques:['Lanza la red en dorado','Carpa dorada +3'],
-  futbol:['Chuta al ver tu aro','Arriba o abajo para apuntar'],
+  futbol:['Lejos, el botón corre','Cerca, el botón chuta'],
   tejas:['Salta los barriles','Mantén para subir más'],
   tunel:['Salta el barril','Techo rojo por abajo'],
   cometas:['Mantén para subir','Centro +3'],
@@ -219,6 +219,7 @@ const acciones={
 };
 function motivo(A,v){
   if(v<0)return A.pelota?'Por poco':A.id==='bomba'?'Trueno':A.id==='torre'?'Caída':'¡Uy!';
+  if(v>0&&A.id==='bomba')return 'Paso perfecto';
   if(!v&&A.pelota&&A.pelota.v>191)return '¡A toda prisa!';
   if(A.veta&&v===4)return 'Moneda';
   if(A.id==='bici'&&v===2)return 'Por el centro';
@@ -273,7 +274,7 @@ R.repeticion=(A,fuente)=>{
     c.activo=hay=true;c.x=L(x,0,W);c.y=L(y,0,H);c.v=v;
     c.antes=q.puntos-v;c.tras=q.puntos;
     c.rapida=v===0&&A.pelota?.v>191;
-    c.accion=motivo(A,v);
+    c.base=v/(A.veces||1);c.accion=motivo(A,c.base);
   }
   function elegir(){
     hay=false;
@@ -287,12 +288,12 @@ R.repeticion=(A,fuente)=>{
         rival=Math.max(rival,p.puntos);
         anterior=Math.max(anterior,previos[p.i]);
       }
-      const {v,x,y,antes,tras,accion}=c;
+      const {v,x,y,antes,tras,accion,base}=c;
       const remonta=v>0&&q.puntos>rival&&previos[q.i]<anterior&&q.puntos===tras;
       const peso=(q.cpu?0:1.3)+(remonta?2.1:0)+(v<0?1:v===0?c.rapida?4:2:3+Math.min(4,v))+
         3.8*A.t/A.ficha.segs+(Math.abs(q.puntos-rival)<=1?1:0);
       if(peso<=((pendiente||mejor)?.peso??-1))continue;
-      pendiente={i:q.i,v,x,y,peso,antes,tras,accion,remonta};
+      pendiente={i:q.i,v,x,y,peso,antes,tras,accion,remonta,base};
     }
   }
   A.jugada=evento;
@@ -339,12 +340,12 @@ R.repeticion=(A,fuente)=>{
       mejor={x:foco?.x??W/2,y:foco?.y??H/2,t:A.t,contacto:elegida.length-1};
     }
     if(elegida.length<5){soltar();return;}
-    const {i,v,contacto}=mejor;
+    const {i,v,contacto,base}=mejor;
     let nombre=titulo;
     if(i==null)nombre=A.ficha.n;
-    if(v===4&&A.veta)nombre='¡Moneda de oro!';
-    if(v===3&&A.id==='arco')nombre='¡En el centro!';
-    if(v===3&&A.id==='estacion')nombre='¡Frenada perfecta!';
+    if(base===4&&A.veta)nombre='¡Moneda de oro!';
+    if(base===3&&A.id==='arco')nombre='¡En el centro!';
+    if(base===3&&A.id==='estacion')nombre='¡Frenada perfecta!';
     if(v>0&&A.id==='futbol')nombre='¡Gol de bambú!';
     if(A.pelota&&v<0)nombre='Al borde de la pista';
     if(v<0&&A.id==='torre')nombre='La torre se inclina';
@@ -725,7 +726,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     return input;
   }
   const titulo=$('h2');
-  let notaFinal='';
+  let notaFinal='',ticFinal=-1;
   const dibujar=A=>{
     let mayor=-Infinity,menor=Infinity;
     for(const q of A.p){
@@ -733,9 +734,9 @@ R.jugar=async function(S,id,indices,opciones={}) {
     }
     const jugando=modo==='juego',cierre=jugando&&ficha.segs-A.t<=5;
     const aviso=cierre?1:modo==='cuenta'||jugando&&A.t<3.6?0:-1;
-    const nombre=aviso<0?ficha.n:ficha.claves?.[aviso]||ficha.d;
+    const nombre=A.doble&&jugando?'¡Puntos dobles!':aviso<0?ficha.n:ficha.claves?.[aviso]||ficha.d;
     if(titulo.textContent!==nombre)titulo.textContent=nombre;
-    titulo.classList.toggle('fxa-consigna',aviso!==-1);
+    titulo.classList.toggle('fxa-consigna',aviso!==-1||!!A.doble&&jugando);
     segundos.classList.toggle('fxa-ultimos',cierre);
     A.telon=fondoFijo;
     ctx.drawImage(fondoFijo,0,0);
@@ -743,13 +744,20 @@ R.jugar=async function(S,id,indices,opciones={}) {
     if(modo==='resultado'){
       g.r(0,0,W,H,'#17113268');
       const y=137;
+      // El tanteo sube contando con un tic, y al terminar cae el confeti.
+      const cuentaU=reducido?1:Math.min(1,trans/.8),tic=Math.floor(trans*11);
+      if(cuentaU<1&&tic!==ticFinal){ticFinal=tic;suena('tic',.7,.9+cuentaU*.7);}
+      if(!reducido)for(let i=0;i<34;i++){
+        const v=34+i%5*11,cy=(i*37%60)-60+trans*v;
+        if(cy<H)g.r((i*53+i*i*7)%W+Math.sin(trans*3+i)*7,cy,i%3+2,Math.abs(Math.sin(trans*6+i))*4+1,i%4?R.colores[i%4]:oro);
+      }
       for(const q of A.p){
         const gana=res.ganadores.includes(indices[q.i]),x=(q.i+.5)*W/A.n;
         const salto=gana&&!reducido?10*Math.max(0,Math.sin(Math.min(trans,2.1)*9)):0;
         g.r(x-31,y,62,50,q.borde);g.r(x-31,y,62,4,q.color);
-        g.pj(q,x,y-salto,53,gana?'ganar':'idle',trans);
-        if(gana)g.gema(x,56-salto,oro,8);
-        g.texto(q.puntos+' pts',x,156,blanco,14);
+        g.pj(q,x,y-salto,gana&&A.n<4?66:44,gana?'ganar':'idle',trans);
+        if(gana)g.gema(x,(A.n<4?56:78)-salto,oro,8);
+        g.texto(Math.round(q.puntos*cuentaU)+' pts',x,156,blanco,14);
         g.texto(q.nombre,x,176,blanco,9,70);
       }
       if(!notaFinal){
