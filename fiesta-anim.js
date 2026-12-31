@@ -73,7 +73,7 @@ const festejos = {
   kitsune:  ['saludo',    -1, .082,  9, .12],
   komaa:    ['guardia',    1, .070,  8, .06],
   komaun:   ['guardia',   -1, .053,  4, .15],
-  kappa:    ['patita',    -1, .092,  5, .16],
+  kappa:    ['patita',     1, .092,  5, .16],
   inoshishi:['fuerza',     1, .064,  7, .09],
   ryu:      ['vuelo',     -1, .105,  6, .16],
   grulla:   ['vuelo',      1, .084,  8, .08],
@@ -104,6 +104,25 @@ const vuelo = (t, altura) => {
 };
 // Anticipación, acento en 0,59 s, pose sostenida y salida. El puño
 // acompaña al codo con retraso, sin pistas propias de muñeca ni dedos.
+// Brazos arriba: elevación del hombro, elevación del antebrazo y cuánto
+// miran las manos al frente. Primero el brazo que guía, después el otro.
+const estirar = {
+  patita:     [[52, 80, 20], [47, 70, 20]],
+  saludo:     [[56, 80, 14], [50, 72, 14]],
+  guardia:    [[54, 82, 16], [48, 74, 16]],
+  fuerza:     [[50, 84, 18], [48, 80, 18]],
+  vuelo:      [[46, 62, 8],  [43, 57, 8]],
+  abanico:    [[46, 74, 16], [46, 74, 16]],
+  reverencia: [[34, 66, 26], [31, 60, 26]]
+};
+// Cabezas anchas, cascos, mangas y alas: abrir o bajar el arco para que las
+// manos queden a la vista y la malla no se doble. [hombro, antebrazo, frente]
+const alcance = {
+  tengu: [-22, -20, 0], ryu: [-22, -26, 0], komaa: [-20, -24, 0],
+  grulla: [-26, -24, 0], fenix: [-10, -6, 0], kitsune: [-26, -24, 22], inoshishi: [-12, -16, 26],
+  zumian: [-14, -22, 6], samurai: [-20, -26, 16], shafu: [-18, -26, 0], yukata: [-24, -18, 0],
+  abuelo: [-8, -4, 0], mono: [-22, -12, 0], geisha: [-20, -12, 0], kappa: [-8, -8, 0], komaun: [-8, -6, 20], raijin: [-8, -10, 10]
+};
 const victoria = lado => [1.6, (t, q, piernas, id) => {
   const [tipo, , alto, giro, demora] = perfilVictoria(id);
   const curva = (a, b) => {
@@ -143,31 +162,26 @@ const victoria = lado => [1.6, (t, q, piernas, id) => {
     const d = lider || !lado ? 0 : demora;
     const brazo = curva(.14 + d, .49 + d) - curva(.87 + d, 1.36 + d);
     const mano = curva(.20 + d, .56 + d) - curva(.94 + d, 1.4 + d);
+    // Mario 2026-12-31: recoger los codos hacia abajo y estirar los DOS brazos
+    // hacia arriba en un solo impulso. El hombro sale primero, el codo lo
+    // sigue y la mano llega al final, con un rebote pequeño antes de sostener.
     // Objetivos en ejes del personaje, desde la horizontal de la pose T.
-    let hombro = -49, codo = 22, frente = 102;
-    if (sobrio) {
-      hombro = -53; codo = lado ? 28 : 12; frente = 94;
-    } else if (alas) {
-      hombro = lider ? 22 : 7; codo = (lider ? 47 : 26) - 12 * eco; frente = 22;
-    } else if (tipo === 'abanico') {
-      hombro = signo < 0 ? 9 : -39; codo = signo < 0 ? 60 - 17 * eco : 4; frente = signo < 0 ? 21 : 66;
-    } else if (tipo === 'patita') {
-      hombro = lider ? 20 : -22; codo = (lider ? 77 : 58) - (lider ? 8 : 20) * eco; frente = lider ? 35 : 65;
-    } else if (fuerte) {
-      hombro = lider ? 11 : -13; codo = (lider ? 75 : 53) + 8 * eco; frente = lider ? 37 : 56;
-    } else if (lider) {
-      hombro = saludo ? 16 + 9 * eco : 23; codo = saludo ? 76 - 21 * eco : 71; frente = saludo ? 29 : 42;
+    let hombro = -53, codo = 12, frente = 94;
+    if (lado) {
+      [hombro, codo, frente] = estirar[tipo][lider ? 0 : 1].map((v, n) => v + (alcance[id]?.[n] || 0));
+      if (tipo === 'abanico' && signo > 0) hombro = -8, codo = 38, frente = 40;
     }
-    // El brazo que da equilibrio abre la silueta. Las alas baten en pareja,
-    // la patita hace una llamada corta y el puño vuelve junto al pecho.
-    const libre = lider ? 0 : vueloLibre;
+    const recoge = lado ? pulso(.0, .2, .43 + d) + .34 * pulso(.95, 1.16, 1.5) : 0;
+    const rebote = lado ? pulso(.40 + d, .57 + d, .76 + d) - .5 * eco : 0;
+    // Las alas baten y la patita hace una llamada corta con los brazos arriba.
     const llama = acento && lider && tipo === 'patita' ? pulso(.62,.78,.98) : 0;
-    const elev = -63 + (hombro + 63) * brazo - 4 * carga
-      + (alas ? 13 : lider ? 6 : 0) * vueloLibre - 9 * impacto + 4 * salida;
-    const flexion = -56 + (codo + 56) * mano + 14 * carga
-      + (alas ? 9 : fuerte ? -7 : -22) * libre - 19 * llama + 10 * impacto;
-    pose[prefijo + 'Arm'] = q('y', -signo * (12 + (alas ? 5 : 16) * brazo) * DEG).multiply(q('z', signo * elev * DEG));
-    pose[prefijo + 'ForeArm'] = q('y', -signo * (27 + (frente - 27) * mano) * DEG).multiply(q('z', signo * flexion * DEG));
+    const elev = -63 + (hombro + 63) * brazo - (sobrio && !lado ? 4 : 0) * carga
+      - 7 * recoge * (1 - brazo) + (alas ? 13 : 7) * rebote;
+    const flexion = -56 + (codo + 56) * mano + (lado ? 72 * recoge * (1 - mano) : 14 * carga)
+      + (alas ? 10 : 6) * rebote - 17 * llama;
+    const giraCodo = 27 + (frente - 27) * mano + 48 * recoge * (1 - mano);
+    pose[prefijo + 'Arm'] = q('y', -signo * ((lado ? 12 - 26 * recoge * (1 - brazo) : 12) + 5 * brazo) * DEG).multiply(q('z', signo * elev * DEG));
+    pose[prefijo + 'ForeArm'] = q('y', -signo * giraCodo * DEG).multiply(q('z', signo * flexion * DEG));
     const pierna = piernas[prefijo];
     if (!pierna) continue;
     const flex = .42 * carga + arco * (lider ? .25 : .13)
@@ -180,7 +194,104 @@ const victoria = lado => [1.6, (t, q, piernas, id) => {
   }
   return pose;
 }];
+// Mario 2026-12-31: antes de un minijuego flexionan los codos y las rodillas,
+// listos para salir. Un pulso por golpe del tambor de la cuenta (0,77 s) y
+// los puños alternan. Termina justo con el ¡YA!, sin quitar control.
+A.LISTO = 2.31;
+const listo = [A.LISTO, (t, q, piernas, id) => {
+  const tipo = perfilVictoria(id)[0], guia = perfilVictoria(id)[1];
+  const curva = (a, b) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const pulso = (a, b, c) => curva(a, b) - curva(b, c);
+  const calma = tipo === 'reverencia' || tipo === 'abanico' ? .55 : tipo === 'fuerza' ? 1.12 : 1;
+  const guardia = curva(.05, .36) - curva(2.0, 2.31), abre = pulso(0, .1, .26);
+  const golpe = [pulso(.24, .4, .72), pulso(.77, .91, 1.3), pulso(1.54, 1.68, 2.05)];
+  const rebote = golpe[0] + golpe[1] + golpe[2], cambia = guia * (golpe[0] - golpe[1] + golpe[2]);
+  const flex = calma * (.35 + .65 * cuida(id).baja) * (.25 * guardia + .26 * rebote), pose = {
+    hip: 0,
+    Hips: q('y', .07 * calma * cambia).multiply(q('x', .05 * calma * guardia)),
+    Head: q('x', .05 * guardia + .05 * rebote).multiply(q('z', -.045 * cambia))
+  };
+  for (const [signo, prefijo] of [[1, 'Left'], [-1, 'Right']]) {
+    const sube = .5 * rebote + .5 * signo * cambia;
+    const elev = -63 + 8 * guardia + 13 * abre + 9 * sube * calma;
+    const flexion = -56 + (72 + (alcanceListo[id] || 0)) * guardia + 24 * sube * calma;
+    pose[prefijo + 'Arm'] = q('y', signo * (-12 + 30 * guardia) * DEG).multiply(q('z', signo * elev * DEG));
+    pose[prefijo + 'ForeArm'] = q('y', -signo * (27 + 45 * guardia) * DEG).multiply(q('z', signo * flexion * DEG));
+    const pierna = piernas[prefijo]; if (!pierna) continue;
+    const tibia = Math.asin(Math.min(.72, Math.sin(flex) * pierna.muslo / pierna.tibia));
+    pose[prefijo + 'UpLeg'] = q('x', -flex); pose[prefijo + 'Leg'] = q('x', tibia); pose[prefijo + 'Foot'] = q('x', 0);
+    pose.hip -= .5 * (pierna.muslo * (1 - Math.cos(flex)) + pierna.tibia * (1 - Math.cos(tibia)));
+  }
+  return pose;
+}];
+const alcanceListo = { grulla: -30, fenix: -12, neko: 26, kitsune: 22, komaa: 24, komaun: 22, kappa: 24, inoshishi: 20, ryu: 26, tengu: 16, raijin: 24, kodama: 18 };
+// Puñetazo al dado. fiesta.js marca el reloj con el salto real, así el puño
+// llega en el mismo cuadro del impacto aunque cambie el ritmo de la partida:
+// 0–0,30 toma impulso · 0,55 contacto · 0,67 el cuerpo cede · 0,90 toca suelo.
+A.GOLPE = { salto: .3, toca: .55, cede: .67, suelo: .9, fin: 1.2 };
+const golpe = [A.GOLPE.fin, (t, q, piernas, id) => {
+  const [tipo, guia] = perfilVictoria(id), ajuste = alcance[id] || [0, 0, 0];
+  const curva = (a, b) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const mano = tipo === 'abanico' ? 1 : guia, dos = tipo === 'vuelo';
+  const carga = curva(0, .26) - curva(.3, .44), sube = curva(.32, .545), baja = curva(.6, .92);
+  const alto = sube - baja, cede = curva(.555, .65) - curva(.68, .84), aire = curva(.33, .5) - curva(.74, .9);
+  const caida = curva(.86, .95) - curva(.98, 1.2), blando = cuida(id).baja, flex = blando * (.62 * carga + .5 * caida) + .07 * curva(0, .1) * (1 - curva(1.05, 1.2));
+  const pose = {
+    hip: 0,
+    Hips: q('y', mano * (-.2 * carga + .24 * alto) * (dos ? 0 : 1)).multiply(q('z', mano * .06 * alto)),
+    Head: q('x', .16 * carga - .16 * alto + .2 * cede + .14 * caida).multiply(q('z', -mano * .07 * alto))
+  };
+  for (const [signo, prefijo] of [[1, 'Left'], [-1, 'Right']]) {
+    const pega = dos || signo === mano;
+    // El que pega sale de un codo muy recogido y se estira del todo. El otro
+    // baja como contrapeso y se abre al caer.
+    const elev = pega ? -63 - 6 * carga + (120 + ajuste[0]) * alto - 16 * cede + 22 * caida
+      : -63 + 24 * carga + 8 * aire + 30 * caida;
+    const flexion = pega ? -56 + 96 * carga * (1 - sube) + (116 + ajuste[1]) * alto - 24 * cede + 34 * caida
+      : -56 + 62 * carga + 34 * aire + 40 * caida;
+    const frente = 27 + 46 * carga * (1 - sube) + (pega ? 14 + ajuste[2] : 30) * alto; // el puño sube por delante de la cara, no detrás
+    pose[prefijo + 'Arm'] = q('y', signo * (-12 + 24 * carga - (pega ? 16 : 0) * alto) * DEG).multiply(q('z', signo * elev * DEG));
+    pose[prefijo + 'ForeArm'] = q('y', -signo * frente * DEG).multiply(q('z', signo * flexion * DEG));
+    const pierna = piernas[prefijo]; if (!pierna) continue;
+    const f = flex + blando * aire * (pega ? .12 : .55);
+    const tibia = Math.asin(Math.min(.8, Math.sin(f) * pierna.muslo / pierna.tibia));
+    pose[prefijo + 'UpLeg'] = q('x', -f); pose[prefijo + 'Leg'] = q('x', tibia); pose[prefijo + 'Foot'] = q('x', .3 * blando * aire);
+    pose.hip -= .5 * (1 - aire) * (pierna.muslo * (1 - Math.cos(flex)) + pierna.tibia * (1 - Math.cos(tibia)));
+  }
+  return pose;
+}];
+// Mario 2026-12-31: que los dedos no se deformen al saltar. Medido por
+// personaje. codo: cuánto acompaña el antebrazo al brazo [izquierdo, derecho]
+// (1 = de una pieza). calma: cuánto se queda cada brazo en su postura inicial
+// (molde: en la postura en que se modeló, sin doblez). baja: cuánto se agacha antes de saltar. salto: cuánto
+// del gesto original conservan las piernas en el clip «jump».
+const cuidaBase = { baja: .6, salto: .6 };
+A.CUIDA = {
+  kappa: { codo: [.3, .3], calma: [0, .92], molde: true, baja: .45, salto: .5 }, // el pepino está unido al cuerpo: ese brazo casi no se mueve
+  grulla: { calma: [.4, .4], baja: .6, salto: .6 }, ryu: { calma: [.3, .3], baja: .6, salto: .6 },
+  raijin: { codo: [.6, .6], baja: .4, salto: .5 },
+  neko: { codo: [.3, .3], baja: .55, salto: .55 },
+  kitsune: { calma: [.15, .3], baja: .45, salto: .5 }, komaun: { baja: .3, salto: .4 },
+  geisha: { codo: [.3, .3], baja: .35, salto: .4 }, fenix: { baja: .5, salto: .35 },
+  zumian: { baja: .5, salto: .45 }, samurai: { baja: .55, salto: .55 },
+  buda: { codo: [.35, .35], baja: .35, salto: .6 }, monje: { codo: [.4, .4], baja: .4, salto: .6 }
+};
+const cuida = id => A.CUIDA[id] || cuidaBase;
+A.cuidaSalto = (clips, id) => {
+  const f = cuida(id).salto, clip = clips.find(c => c.name === 'jump'), idle = clips.find(c => c.name === 'idle');
+  if (f === undefined || !clip || !idle || clip.cuidado) return;
+  clip.cuidado = true;
+  const TH = T(), a = new TH.Quaternion(), b = new TH.Quaternion(), c = new TH.Quaternion();
+  for (const tr of clip.tracks) {
+    if (!/(UpLeg|Leg|Foot|ToeBase)\.quaternion$/.test(tr.name)) continue;
+    const base = idle.tracks.find(x => x.name === tr.name); if (!base) continue;
+    a.fromArray(base.values);
+    tr.values = tr.values.slice();
+    for (let i = 0; i < tr.values.length; i += 4) b.copy(a).slerp(c.fromArray(tr.values, i), f).toArray(tr.values, i);
+  }
+};
 const PROC = {
+  listo, golpe,
   triunfoL: victoria(1), triunfoR: victoria(-1), orgullo: victoria(0),
   banzai: [2.4, (t, q) => { const p = Math.sin(Math.PI * t / .8) ** 2, a = (68 + 18 * p) * DEG; return { LeftArm: q('z', a), RightArm: q('z', -a), Head: q('x', -12 * DEG * p), hip: .14 * p }; }],
   fist: [2.4, (t, q) => { const p = (Math.sin(Math.PI * 2 * t / .8 - Math.PI / 2) + 1) / 2; return { RightArm: q('z', -(25 + 65 * p) * DEG), RightForeArm: q('z', -(115 + 45 * p) * DEG), LeftArm: q('z', -62 * DEG), Spine: q('x', -8 * DEG * p), hip: -.04 * p }; }],
@@ -211,14 +322,22 @@ const procs = (tgt, K3, fps = 30, soloVictoria = false, id) => { const TH = T(),
     };
   }
   for (const [name, [dur, fn]] of Object.entries(PROC)) {
-    if (soloVictoria && (name === "spin" || !A.CHEERS.includes(name))) continue;
-    const n = Math.round(dur * fps), times = [], Q = {}, H = []; order.forEach(b => Q[b.name] = []);
-    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q, piernas, id), W = new Map(); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
-      for (const b of order) { const pw = b.parent && W.get(b.parent) || rootW; let g; const d = P[b.name];
+    if (soloVictoria && name !== 'listo' && name !== 'golpe' && (name === "spin" || !A.CHEERS.includes(name))) continue;
+    // Los huesos que el gesto no mueve quedan fijos: bastan dos claves. Solo se
+    // calculan los que se mueven y sus padres (carga y memoria a la mitad).
+    const { codo, calma, molde } = cuida(id), P0 = calma && fn(0, q, piernas, id);
+    if (molde) for (const k in fix) if (P0[k]) P0[k] = fix[k].clone().invert();
+    const n = Math.round(dur * fps), times = [], Q = {}, H = [], mueve = new Set(), usa = new Set();
+    for (const k in fn(dur * .3, q, piernas, id)) if (tB[k]) { mueve.add(k); for (let b = tB[k]; b && b.isBone; b = b.parent) usa.add(b); }
+    mueve.forEach(k => Q[k] = []);
+    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q, piernas, id), W = new Map();
+      if (calma) ['Left', 'Right'].forEach((s, j) => { for (const h of ['Arm', 'ForeArm']) if (P[s + h] && P0[s + h]) P[s + h] = P[s + h].clone().slerp(P0[s + h], calma[j]); });
+      if (codo) ['Left', 'Right'].forEach((s, j) => { const a = P[s + 'Arm'], b = P[s + 'ForeArm']; if (a && b) P[s + 'ForeArm'] = b.clone().slerp(a, codo[j]); }); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
+      for (const b of order) { if (!usa.has(b)) continue; const pw = b.parent && W.get(b.parent) || rootW; let g; const d = P[b.name];
         if (d) g = F.clone().multiply(d).multiply(Fi).multiply(Rt[b.name]); else g = pw.clone().multiply(b.quaternion);
-        W.set(b, g); const l = pw.clone().invert().multiply(g); Q[b.name].push(l.x, l.y, l.z, l.w); }
+        W.set(b, g); if (!mueve.has(b.name)) continue; const l = pw.clone().invert().multiply(g); Q[b.name].push(l.x, l.y, l.z, l.w); }
       const h = Pt.clone(); h.y += (P.hip || 0) * hipH; h.applyMatrix4(hpInv); H.push(h.x, h.y, h.z); }
-    const tr = order.map(b => new K3.QT(b.name + '.quaternion', times, Q[b.name])); tr.push(new K3.VT(tB.Hips.name + '.position', times, H)); out[name] = new K3.Clip(name, dur, tr); }
+    const tr = order.map(b => { const c = b.quaternion; return Q[b.name] ? new K3.QT(b.name + '.quaternion', times, Q[b.name]) : new K3.QT(b.name + '.quaternion', [0, dur], [c.x, c.y, c.z, c.w, c.x, c.y, c.z, c.w]); }); tr.push(new K3.VT(tB.Hips.name + '.position', times, H)); out[name] = new K3.Clip(name, dur, tr); }
   return out; };
 
 // ---------- impacto (recoge el cuerpo y recupera el tamaño) y mareado (estrellitas + tambaleo) ----------
