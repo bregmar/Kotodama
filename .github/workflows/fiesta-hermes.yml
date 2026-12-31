@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/project-thread-gmsuw6']
-    paths: ['apple/FiestaNativa/Hermes/**', 'apple/FiestaNativa/Exportar/une.py', '.github/workflows/fiesta-hermes.yml']
+    paths: ['apple/FiestaNativa/Hermes/**', 'apple/FiestaNativa/App/Motor.swift', 'apple/FiestaNativa/Exportar/une.py', '.github/workflows/fiesta-hermes.yml']
 permissions: { contents: read }
 concurrency: { group: fiesta-hermes, cancel-in-progress: true }
 jobs:
