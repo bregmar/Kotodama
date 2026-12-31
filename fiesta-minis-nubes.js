@@ -164,7 +164,7 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
       [[0, 0, 0, .55], [-.42, -.04, .05, .44], [.44, -.03, .04, .46], [-.22, .1, -.28, .42], [.24, .12, -.3, .4], [-.7, -.1, -.1, .3], [.72, -.1, -.08, .32], [0, -.12, .32, .4]].forEach(([x, y, z, r]) => { const b = new TH.Mesh(cloudGeo(r), cMat); b.position.set(x, y, z); b.scale.y = .78; cl.add(b); });
       [[.72, -.05, .42, .2], [.9, .08, .6, .14], [.98, .22, .72, .1]].forEach(([x, y, z, r]) => { const b = new TH.Mesh(cloudGeo(r), cMat); b.position.set(x * (i % 2 ? -1 : 1), y, z); cl.add(b); });
       const halo = new TH.Sprite(new TH.SpriteMaterial({ map: glowT, color: 0xffd36a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: 0 })); halo.scale.set(2.6, 1.6, 1); halo.position.y = .1; cl.add(halo);
-      g.add(cl); const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.y = .35; mon.rotation.y = Math.PI; g.add(mon); P.push({ g, cl, halo, mon, cx, lane: 1, x: 0, pts: 0, stun: 0, glow: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
+      g.add(cl); const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.y = .35; mon.rotation.y = Math.PI; mon.userData.ride = true; g.add(mon); P.push({ g, cl, halo, mon, cx, lane: 1, x: 0, pts: 0, stun: 0, glow: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
 
     // rayo que cae del cielo sobre la nube del que atrapa (¡zas!)
     const zasMat = boltMat(0xffffff, 0xffc23a, .15), zas = [];

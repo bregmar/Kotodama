@@ -162,7 +162,7 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
     const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); sc.add(g); const cl = new TH.Mesh(cGeo, cMat); cl.castShadow = true; g.add(cl);
       // cinta de su color alrededor de la nube (para saber cuál es la tuya)
       const rib = mesh(new TH.TorusGeometry(.5, .04, 8, 40), Mt(X().COLS[i], { emissive: X().COLS[i], emissiveIntensity: .35 }), 0, .02, 0); rib.scale.set(1.45, 1, .62); rib.rotation.x = Math.PI / 2; g.add(rib);
-      const mon = await C.makeMon(S0.pl[i].c, 1.12); mon.position.set(.05, .2, 0); mon.rotation.y = Math.PI / 2 - .6; mon.userData.noFace = true; g.add(mon);
+      const mon = await C.makeMon(S0.pl[i].c, 1.12); mon.position.set(.05, .2, 0); mon.rotation.y = Math.PI / 2 - .6; mon.userData.noFace = true; mon.userData.ride = true; g.add(mon); // va en su nube: no camina ni salta
       const bb = new TH.Box3().setFromObject(mon), alto = bb.max.y - bb.min.y;
       // Sin malla, usar la altura solicitada para mantener el marcador junto a la nube.
       mon.userData.tagY = (Number.isFinite(alto) && alto > 0 ? alto : 1.12) + .45;

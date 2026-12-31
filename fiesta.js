@@ -1353,9 +1353,10 @@ const pjMon = async (k, h) => {
     // Muchos minijuegos solo suben y bajan la figura. Con impulso hacia arriba,
     // tomar la postura de salto; en el aire esperar al suelo para doblar rodillas.
     const now = performance.now(), saltar = acts.jump, sv = g.userData;
-    if (last && dt > 0 && saltar && !saltoPos && FACE && esAccion('jump') && !sv.ride && !sv.post && !sv.flyer && !sv.aparta) {
+    if (last && dt > 0 && saltar && !saltoPos && ENMINI && esAccion('jump') && !sv.ride && !sv.post && !sv.flyer && !sv.aparta) {
       const vy = (W.y - last.y) / dt / h;
-      if (now > until && vy > 1.5 && vy < 16) { if (cur === saltar) cur.time = .13; go('jump', .08, .13); saltar.paused = false; saltar.timeScale = 1.1; until = now + 240; A.aire = now; }
+      A.sube = vy > 1.5 && vy < 16 ? (A.sube || 0) + vy * dt : 0; // asomarse o subir un escalón no es saltar
+      if (now > until && A.sube > .26) { if (cur === saltar) cur.time = .13; go('jump', .08, .13); saltar.paused = false; saltar.timeScale = 1.1; until = now + 240; A.aire = now; }
       else if (cur === saltar && A.aire) {
         if (Math.abs(vy) > .35) { A.aire = now; if (saltar.time > .66) saltar.time = .66; until = Math.max(until, now + 200); }
         else if (now - A.aire > 90) { A.aire = 0; until = Math.min(until, now + 260); }
@@ -1501,7 +1502,7 @@ const pjMon = async (k, h) => {
     // Las mangas largas y la postura recogida del Monje necesitan un
     // poco más de tiempo para abrirse desde su reposo original.
     const entrada = k === 'monje' ? .28 : .22;
-    const accion = esAccion(n), desde = n === 'jump' ? (accion ? .07 : .2) : n === 'cheer' ? .2 : 0;
+    const accion = esAccion(n), desde = n === 'jump' ? (accion ? .07 : .2) : n === 'cheer' ? .2 : n === 'throw' && accion && dur < .7 ? .2 : 0; // lanzamiento rápido: la mano ya va atrás
     if (accion && cur === acts[n]) cur.time = desde; // otro salto u otro golpe seguido: empieza de nuevo
     go(n, gesto ? entrada : accion ? .09 : n === 'jump' || n === 'hurt' ? .13 : .24, desde);
     if (accion) { cur.paused = false; cur.timeScale = Math.min(1.7, Math.max(.8, (acciones[n] - desde) / dur)); }
@@ -4427,11 +4428,11 @@ const useItem = async (i) => {
 };
 // minijuego aparte (duelo o premio) con su presentación
 // Mario (2026-12-16): los minijuegos iban muy acelerados; todo lo que se mueve en ellos va a este ritmo
-const PACE = .8; let FACE = null, MUSK = null; // MUSK: tema de música del minijuego que empieza (minijuego o duelo)
+const PACE = .8; let FACE = null, ENMINI = false, MUSK = null; // MUSK: tema de música del minijuego que empieza (minijuego o duelo)
 // Las sondas de pruebas contienen modelos con padre, cámaras y a veces el
 // escenario entero. Soltar también las de juegos que no llegaron a su final.
 const soltarMini = st => {
-  FACE = MUSK = null;
+  FACE = MUSK = null; ENMINI = false;
   G.FZ_JUGO?.sale();
   G.FZ_CURPL = G.FZ_CURM = null;
   delete G._fzOjos;
@@ -4477,7 +4478,7 @@ const minOn = (on, M, practica=false) => {
     // La cámara de puntería de premios de un jugador se respeta.
     st.post = G.FZ_GUARD && !M?.noFit && !Object.values(G.FZ_SOLO || {}).includes(M)
       ? G.FZ_GUARD(st, S.pl) : null;
-    FACE = M?.noFace ? null : { cam: st.cam };
+    FACE = M?.noFace ? null : { cam: st.cam }; ENMINI = true;
   }
   music.zona(on ? (MUSK || 'minijuego') : null);
   if (on && K.MUS) K.MUS.precarga();
