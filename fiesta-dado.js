@@ -107,10 +107,8 @@ J.emote = (o, e, ms = 1300) => { if (!on() || !o) return; const TH = T(), st = S
   const pos = () => { side.set(1, 0, 0).applyQuaternion(st.cam.quaternion).setY(0).normalize().multiplyScalar(.55 * h); sp.position.copy(o.position).add(side); sp.position.y += h * 1.25 + .35; };
   pos(); fx(sp, ms, (q) => { pos(); const pin = q < .18 ? eBack(q / .18) : 1; sp.scale.setScalar(.95 * pin); sp.position.y += Math.sin(q * 14) * .05; sp.material.rotation = Math.sin(q * 10) * .12 * (1 - q); sp.material.opacity = q > .8 ? (1 - q) / .2 : 1; }); };
 // el dado revienta en pedacitos, estrellas y un aro de luz
-J.shatter = (die, col = '#e8453c') => { if (!on() || !die || !die.parent) return; const TH = T(), st = S().st, at = die.position.clone();
-  for (let k = 0; k < 14; k++) { const m = new TH.Mesh(new TH.BoxGeometry(.3, .3, .3), new TH.MeshStandardMaterial({ color: k % 3 ? col : '#fbf8f1', roughness: .35, transparent: true })); m.position.copy(at).add(new TH.Vector3(rnd(-.4, .4), rnd(-.4, .4), rnd(-.4, .4)));
-    const v = m.position.clone().sub(at).normalize().multiplyScalar(rnd(4, 7.5)).add(new TH.Vector3(0, rnd(1.5, 3.5), 0)), w = new TH.Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), s0 = rnd(.6, 1.1);
-    fx(m, rnd(700, 1000), (q, dt) => { m.position.addScaledVector(v, dt); v.y -= 13 * dt; m.rotation.x += w.x * dt; m.rotation.y += w.y * dt; m.rotation.z += w.z * dt; m.scale.setScalar(s0 * (q < .6 ? 1 : 1 - (q - .6) / .4)); }); }
+J.shatter = (die, col = '#e8453c') => { if (!on() || !die || !die.parent) return; const st = S().st, at = die.position.clone();
+  G.FZ_GOLPE?.esquirlas(at, col, 14); // una sola malla instanciada (fiesta-golpe.js)
   J.shock(at, '#ffffff', 4.6, 460); J.shock(at, col, 3, 380); J.stars(at, 14, ['#ffd45a', '#ffffff', col]); st.burst(at, ['#ffd45a', '#ffffff', col], 26, { spd: 7, size: .55, life: 650, g: 4 });
   if (G.FZ_DADOS?.retirar) G.FZ_DADOS.retirar(die);
   else { st.s.remove(die); die.material.forEach(m => { m.map?.dispose(); m.dispose(); }); die.geometry.dispose(); }
