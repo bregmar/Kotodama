@@ -1,6 +1,10 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
-Actualizado el 2026-12-31 (web v489, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+Actualizado el 2026-12-31 (integración web v490, último envío confirmado 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+
+## Integración #1059
+
+Mario pidió a Codex integrar y enviar esta tanda de Apple TV. Incluye #1042 a #1058 y las novedades de la web hasta v489. No iniciar un segundo envío de esta tanda. Comprobar el último estado en los flujos de Hermes, TestFlight y Grupo antes de publicar de nuevo. El número de la app lo asigna el flujo de envío, no la versión web. Se mantiene Hermes.
 
 ## Lo que hay que saber primero
 
@@ -34,7 +38,7 @@ Actualizado el 2026-12-31 (web v489, envío 10 de TestFlight). Quien cambie algo
 1. Codex trabaja en `codex/<tema>` desde `main` y abre el PR sin unirlo, con el resultado de `revisa.sh`.
    Si Mario le pide a Codex que publique, Codex mismo sube la versión y une el PR, con los pasos de «Publicar la web» de `AGENTS.md`.
 2. Si no lo publicó Codex, Claude lo revisa, sube la versión web y lo une a `main`. Después Claude pasa `main` a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
-3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 89 minijuegos en dos lotes de 45 y 44 y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `b4ffc1c6cd`. Sin horno la app funciona, pero abre más despacio.
+3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 89 minijuegos en dos lotes de 45 y 44 y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `64cfaa9e50`. Sin horno la app funciona, pero abre más despacio.
 4. Envío: sumar uno a `ENVIO.txt` y subirlo a esa rama (`fiesta-testflight.yml`). Para ver el estado: sumar uno a `GRUPO.txt` (`fiesta-grupo.yml`). Los siguientes son `ENVIO.txt` = 11 y `GRUPO.txt` = 19.
 
 Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los hace Claude: Codex no cambia `ENVIO.txt`, `GRUPO.txt` ni `MOTOR.txt`, y no sube nada a la rama de Claude. Así no salen dos envíos a la vez.

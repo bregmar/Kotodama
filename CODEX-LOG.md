@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1059](https://github.com/bregmar/Kotodama/pull/1059) · Fiesta v490 y preparación de TestFlight
+
+- Integración de #1042 a #1058. Relevos, cámaras y controles compartidos en fiesta*.js y gamepad.js. Para tvOS, cambios de viaje, colecciones, vestuario, fútbol, animación y carga en apple/FiestaNativa/App y Exportar. Detalles y comparativas de cada cambio en las entradas siguientes. Versión de la web en version.json y sw.js.
+- Exportación BIEN de 221 guiones, horno 64cfaa9e50. En local pasaron guardado, 89 fichas con 20 configuraciones, 35 arcade, 9 360 cuadros de personajes, 25 200 turnos simulados, 36 llegadas del mikoshi, mandos y capturas de fútbol y de la guía en ambos idiomas. Se añaden el impacto y la recuperación en docs/revision/cometaTV.
+- La prueba local de las fichas no acredita las partidas completas. Antes de enviar, verificar el flujo nativo y ambos lotes finales de Hermes. Consultar el envío real en Actions y la disponibilidad en TestFlight. Pendiente de la tele física el rendimiento, la latencia de cuatro mandos y el recorte del televisor.
+
 ## 2026-12-31 · [PR #1058](https://github.com/bregmar/Kotodama/pull/1058) · Apple TV · Separar la regla de viaje y la barra del mando
 
 - La explicación de la moneda anticipada queda junto al título, con espacio propio para la barra inferior, en ambos idiomas.
