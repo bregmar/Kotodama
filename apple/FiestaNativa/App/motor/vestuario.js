@@ -12,7 +12,7 @@ const temas={
   cocina:['delantal',0x7c2541,0xe96336,0xffefbf,'sol','somen sushi takoyaki mochi mochimaki merienda cesta'],
   te:['kimono',0x12535a,0x28a57e,0xffdc84,'hoja','matcha bandeja zen bonsai taue gomi pulso setas bancos'],
   templo:['kimono',0x482160,0x9c52ac,0xffd18a,'flor','buda omikuji incienso farolhumo shodo grulla ecos memoria karuta sensu zabuton'],
-  noche:['guardia',0x191d54,0x5147b7,0x81f4fd,'estrella','ninja estrellas shuriken oni guino estatuas esquinas temari kanabo mame bomba foco tunel'],
+  noche:['guardia',0x191d54,0x5147b7,0x81f4fd,'estrella','ninja estrellas shuriken oni guino farolFalso estatuas esquinas temari kanabo mame bomba foco tunel'],
   dojo:['lamelas',0x301844,0xa6294e,0xffc654,'cruz','kendo filo yabusame shateki mamoru arco coronas murales'],
   cielo:['mar',0x24419d,0x468ce4,0xffeb9a,'ala','avion tako nubes toriicielo kaze hane impulso cometas faros'],
   carrera:['pista',0x123457,0x207985,0xffdb49,'rayo','shinkansen carritos caballitos bici paquetes estacion sendas'],
