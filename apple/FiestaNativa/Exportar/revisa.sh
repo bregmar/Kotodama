@@ -13,6 +13,7 @@ f='\nmkdir -p "$D/modelos";'; assert s.count(f)==1,'cambió el corte de juego.sh
 open(T+'/pasos.sh','w',encoding='utf8').write(s[:s.index(f)].replace(a,'D="'+T+'/juego"')+'\n')
 P
 bash -e "$T/pasos.sh"
+node apple/FiestaNativa/PruebaFluidez/metal-viajes.cjs "$T/juego"
 touch "$T/juego/pagina.css"; python3 -B apple/FiestaNativa/Exportar/portada.py "$T/juego"
 for f in "$T"/juego/*.js; do node --check "$f"; done
 echo "BIEN: $(ls "$T"/juego/*.js | wc -l) guiones; horno $(sed "s/.*'\(.*\)'.*/\1/" "$T/juego/horno-version.js")"
