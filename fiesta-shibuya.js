@@ -765,7 +765,7 @@ const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_
       if (p.go) { const q = (t - p.t0) / p.dur; if (q >= 1) { p.go = 0; p.x = p.to[0]; p.z = p.to[1]; } else if (q > 0) { moving = true; const e = q, a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, c2 = e * e;
           const nx = a * p.from[0] + b * p.mid[0] + c2 * p.to[0], nz = a * p.from[1] + b * p.mid[1] + c2 * p.to[1]; p.ry = Math.atan2(nx - p.x, nz - p.z) || p.ry; p.x = nx; p.z = nz; } }
       // rodear las casillas del cruce
-      tiles.forEach(([tx, tz]) => { const dx = p.x - tx, dz = p.z - tz, d = Math.hypot(dx, dz); if (d < 1.45 && d > .001) { p.x = tx + dx / d * 1.45; p.z = tz + dz / d * 1.45; } });
+      for (let i = 0; i < tiles.length; i++) { const tx = tiles[i][0], tz = tiles[i][1], dx = p.x - tx, dz = p.z - tz, d2 = dx * dx + dz * dz; if (d2 < 2.1025 && d2 > .000001) { const d = Math.sqrt(d2); p.x = tx + dx / d * 1.45; p.z = tz + dz / d * 1.45; } }
       // andar de kokeshi: saltitos y bamboleo de lado a lado (no tiene piernas)
       const ph2 = t * 10 + p.ph, hop = moving ? Math.abs(Math.sin(ph2)) * .1 : 0, wob = moving ? Math.sin(ph2) * .16 : Math.sin(t * 1.4 + p.ph) * .035;
       o3.position.set(p.x, hop, p.z); o3.rotation.set(moving ? .07 : 0, p.ry, wob, 'YXZ');
