@@ -68,6 +68,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 
 ## Para Claude · Preparado desde main, después del envío 10
 
+- Apple TV, PR #1056 sobre #1055. El doble del motor toma AIRE del código real. El ensayo en Node incluye Fútbol del Cometa, 89 pruebas y 20 configuraciones de equipo. Quedan la validación de Metal y la fluidez física.
 - Apple TV, PR #1055 sobre #1054. Juego nuevo de tres contra uno con cuatro tiros, camisetas, jugadas simultáneas y símbolos por mando. El catálogo de tvOS pasa a 89 pruebas y conserva 35 arcades. Queda probar latencia y botones con cuatro mandos en la tele.
 - Apple TV, PR #1054 sobre #1053. Suavicé los cambios de dirección de las articulaciones largas al interrumpir una acción. Empezar mientras se prepara un modelo reutiliza la petición pendiente. Durante la cortina se agrupan tareas cortas hasta ceder tras 4 ms. Pendiente comprobar tiempos de entrada y percentiles de cuadro con Metal y Hermes.
 - Apple TV, PR #1053 sobre #1052. En tvOS, Raijin utiliza el trazo de Nube Veloz. La ola de Ryūjin se curva con la espuma. Geisha deja pétalos y la luz de Hakuryū sigue su cola. Nara estrena huellas del ciervo. Pendiente suavizar algunos cambios de gesto y validar el coste en Metal.

@@ -1,0 +1,10 @@
+fz-mpov 0/60 solicitudes de fondo, entrada, tamaño, toma explícita, foto y regreso correctos
+kc-vs 0/60 solicitudes de fondo, entrada, tamaño, toma explícita, foto y regreso correctos
+fq-ov 0/60 solicitudes de fondo, entrada, tamaño, toma explícita, foto y regreso correctos
+ru-ov 0/60 solicitudes de fondo, entrada, tamaño, toma explícita, foto y regreso correctos
+Sin recogida tardía al reentrar ni dos recogidas al salir.
+Mando por palanca, cambio en la misma plaza, desconexión y borrado correctos.
+Reloj de TV. 90.000 cuadros simulados, 45.000 callbacks, sin temporizadores huérfanos.
+Lote 0 REPASO ARCADE 35 de 35, 87 simulaciones
+Lote 1 REPASO ARCADE 35 de 35, 87 simulaciones
+BIEN: 89 fichas, 20 configuraciones de equipo y 8 fallos detectados. Partidas 3D pendientes del simulador.
