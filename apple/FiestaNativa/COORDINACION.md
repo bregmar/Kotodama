@@ -50,6 +50,10 @@ Cada persona recibe un aviso de cuatro segundos con su nombre y cara. El papel s
 
 Reparto por grupos de tres con restauración y dos libres. Ajustes de la CPU y menos consultas de geometría nativa en controles por color. En 12 600 simulaciones de los siete clásicos el jugador solitario obtuvo entre 46,0 % y 53,7 % según juego y nivel. Probé 10 000 calendarios y revisa.sh terminó con 225 guiones. Falta comparar con familias.
 
+### PR #1072 · Apple TV · La postal de los seis sellos de Katsuō-ji
+
+Antes no había postal. Ahora cuesta seis fichas y seis estaciones distintas dibujan un daruma y dan un goshuin al completar la hoja. La captura reúne las seis fases del juego. Pasaron doce rutas, dos sentidos, dos vueltas y restauraciones. Queda probarlo en televisor.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

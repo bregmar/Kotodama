@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1072](https://github.com/bregmar/Kotodama/pull/1072) · Apple TV · La postal de los seis sellos de Katsuō-ji
+
+Antes no había postal. Ahora cuesta seis fichas y seis estaciones distintas dibujan un daruma y dan un goshuin al completar la hoja. La captura reúne las seis fases del juego. Pasaron doce rutas, dos sentidos, dos vueltas y restauraciones. Queda probarlo en televisor.
+
 ## 2026-12-31 · [PR #1071](https://github.com/bregmar/Kotodama/pull/1071) · Apple TV · Mayoría de todos contra todos y equilibrio 3 contra 1
 
 Reparto por grupos de tres con restauración y dos libres. Ajustes de la CPU y menos consultas de geometría nativa en controles por color. En 12 600 simulaciones de los siete clásicos el jugador solitario obtuvo entre 46,0 % y 53,7 % según juego y nivel. Probé 10 000 calendarios y revisa.sh terminó con 225 guiones. Falta comparar con familias.
