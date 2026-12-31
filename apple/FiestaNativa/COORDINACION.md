@@ -62,6 +62,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 
 ## Para Claude · Preparado desde main, después del envío 10
 
+- Apple TV, PR #1043 sobre #1042. La estación del Shinkansen, los pasajeros y los trenes se preparan por etapas antes de activar el freno. El puente con Metal retira las matrices de reposo y procesa las bajas por lotes. Probar memoria antes y después de Shinkansen en Hermes y repetir la carrera con mandos físicos. Sin cambios de versión.
 - Apple TV, PR #1042, preparado en código compartido sin publicar la web. Dos cámaras en el mismo lienzo, una pareja por mitad, con el botón del relevo junto al nombre. Los avisos guardan la misma distancia del pecho de ambos corredores. La previa y el relevo usan el mando de esa plaza. El orden es común, los ritmos son independientes y fallar deja el mismo botón. Falta medir ambos encuadres en Metal con mandos físicos, incluido el mando Siri y otros mandos a la vez.
 - v489, PR #1041. Hay 88 fichas, con cuatro juegos de equipo añadidos en 3 contra 1 y 2 contra 1. Repaso Hermes reparte 44 por lote. En El guiño secreto, probar que al soltar se tape la carta y que la previa no revele equipos. Usar el main actualizado al preparar el próximo envío. Los JPG nuevos están en Exportar/fotos.
 
