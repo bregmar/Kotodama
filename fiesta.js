@@ -2730,7 +2730,11 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos, indice) => {
     }
   };
 };
-const cloudOn = async (i, gris) => { const TH = T(), p = S.pl[i], o = p.obj; if (!o || o.userData.ride || o.userData.flyer) return; /* el dragón divino vuela solo (antes este comentario era «//» y se comía el resto de la línea: cl sin definir y el juego se trababa al tirar el dado) */ const ch = o.userData.h || 1.3, cl = makeCloud(COLS[i], ch * .82, gris); cl.position.copy(o.position).add(new TH.Vector3(0, .3 * ch, 0)); cl.scale.setScalar(.01); S.st.s.add(cl);
+const cloudOn = async (i, gris) => { const TH = T(), p = S.pl[i], o = p.obj; if (!o || o.userData.ride || o.userData.flyer) return; /* el dragón divino vuela solo (antes este comentario era «//» y se comía el resto de la línea: cl sin definir y el juego se trababa al tirar el dado) */ const ch = o.userData.h || 1.3;
+  const estilo = !gris && o.userData.pj && G.FZ_DESPLAZA;
+  if(estilo && estilo.pie(o.userData.pj))return;
+  const cl = (estilo && estilo.soporte(o.userData.pj,ch*.82,o.userData.viajeCalmo || S.st.ahorro)) ||
+    makeCloud(COLS[i], ch * .82, gris); cl.position.copy(o.position).add(new TH.Vector3(0, .3 * ch, 0)); cl.scale.setScalar(.01); S.st.s.add(cl);
   if (gris) { tone(330, 0, .35, 'sine', .07, 200); tone(220, .12, .4, 'triangle', .04, 150); S.st.burst(cl.position.clone(), ['#9aa3b0', '#d6dbe3'], 14, { spd: 2.5, size: .5, life: 500 }); }
   else { tone(700, 0, .12, 'sine', .07, 1100); S.st.burst(cl.position.clone(), ['#ffffff', '#fff1d0'], 14, { spd: 2.5, size: .5, life: 500 }); }
   const viaje = o.userData.viaje, calma = o.userData.viajeCalmo;
@@ -2764,7 +2768,9 @@ const cloudOn = async (i, gris) => { const TH = T(), p = S.pl[i], o = p.obj; if 
       const v = viaje.pose;
       cl.rotation.set(.56 * v.cuerpo, o.rotation.y, .79 * v.banco, 'YXZ');
       cl.position.y += .038 * ch * v.aire;
-    } else cl.rotation.y = o.rotation.y;
+    } else if (cl.userData.animar) cl.rotation.set(0,o.rotation.y,0);
+    else cl.rotation.y = o.rotation.y;
+    cl.userData.animar?.(t);
     cl.children.forEach((m, k) => { if (m.userData.y0 != null) m.position.y = m.userData.y0 + Math.sin(t * 4 + k) * .02 * ch; });
     if (gris && t - (fol.r || 0) > .14) { fol.r = t; S.st.burst(cl.position.clone().add(new TH.Vector3((Math.random() - .5) * .8 * ch, -.3 * ch, (Math.random() - .5) * .8 * ch)), ['#a9c4e6', '#dfe8f5'], 2, { spd: .4, size: .16, life: 450, g: 9 }); } };
   o.userData.ride = cl; o.userData.rideF = fol; S.st.upd.push(fol); sfx.land && sfx.land(); };
@@ -2899,7 +2905,10 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
   // Hacer sitio ANTES del último apoyo, en el mismo reloj del paso.
   // No arrastrar al vecino desde debajo del recién llegado al aterrizar.
   const inicioHueco=Math.max(0,.74-495/ms);
-  const respuesta = o.userData.ride || o.userData.flyer ? 1 : .46;
+  // El cuerpo responde al impulso de cada zancada. No acelerar el clip
+  // de las piernas artificialmente, el pie se deslizaría sobre el suelo.
+  const respuesta = o.userData.ride || o.userData.flyer ? 1 :
+    ({samurai:.34,neko:.56,inoshishi:.64,zumian:.39,komaa:.53,komaun:.42})[o.userData.pj] || .46;
   await S.st.tween(ms, (k, t) => {
     if(acomodo && t>=inicioHueco){
       const f=Math.min(1,(t-inicioHueco)/(.74-inicioHueco));
@@ -2938,12 +2947,17 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
         viaje.paso(intensidad, 4 * intensidad * arranca, 4 * intensidad * para, lado * intensidad);
       }
     }
-    if (plano?.sigue(t, tan)) return;
+    // El salto pertenece al modelo. La cámara sigue la rasante del puente.
+    const salto=!o.userData.ride && o.userData.pj==='neko' && !o.userData.viajeCalmo
+      ? G.FZ_DESPLAZA?.salto('neko',k)||0 : 0;
+    const automatica=plano?.sigue(t, tan);
+    o.position.y+=salto;
+    if (automatica) return;
     plano = null;
     // Enfoque habitual en cámara manual y movimiento reducido.
     const lead = (track ? .38 : 0) * Math.min(1, first ? t * 3 : 1, last ? (1 - t) * 3 : 1);
     tmp.copy(o.position).addScaledVector(tan, lead);
-    tmp.y += height;
+    tmp.y += height-salto;
     S.st.look(tmp, ...cam);
   }, pace);
   if (last) {

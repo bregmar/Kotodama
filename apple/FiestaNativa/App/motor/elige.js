@@ -28,10 +28,40 @@ const libre = (i, u) => u === 'az' || !personas().some(j => j !== i && P.paso[j]
 
 const pon = (e, x) => { if (e.textContent !== x) e.textContent = x; }, ve = (e, v) => { if (e.hidden === v) e.hidden = !v; }, clase = (e, c) => { if (e.className !== c) e.className = c; };
 // Las piezas se crean una vez y aquí solo cambia lo distinto: rehacerlas en cada paso cuesta en la tele.
+// Un solo pase por plaza. Al recorrer la rejilla con la palanca sólo se
+// muestra la foto. No arrancamos otro renderizador ni cargamos esqueletos.
+const reposo = z => {
+  clearTimeout(z.espera); z.espera = null;
+  if (z.tira) { z.tira.remove(); z.tira = null; z.foto.hidden = !z.pj; }
+};
+const muestra = (z, k) => {
+  if (k === z.pj) return;
+  reposo(z); z.pj = k;
+  if (!k || P.calma || !G.FZ_DESPLAZA?.perfiles[k]) return;
+  const yo = P;
+  const viva = () => P === yo && z.pj === k && yo.x.ov.isConnected;
+  z.espera = setTimeout(() => {
+    if (!viva()) return;
+    const marco = document.createElement('div'), tira = document.createElement('img');
+    marco.className = 'el-viaje'; tira.alt = '';
+    tira.src = 'img/fiesta/viajes-tv/' + k + '.webp';
+    marco.appendChild(tira); z.foto.parentNode.appendChild(marco);
+    z.tira = marco; z.foto.hidden = true;
+    const t = performance.now();
+    const avanza = () => {
+      if (!viva() || marco !== z.tira) return;
+      const q = Math.floor((performance.now() - t) / 76);
+      if (q >= 14) return reposo(z);
+      tira.style.transform = 'translateX(' + (-174 * q) + 'px)';
+      z.espera = setTimeout(avanza, Math.max(12, t + 76 * (q + 1) - performance.now()));
+    };
+    avanza();
+  }, 250);
+};
 const placa = i => {
   const s = P.x.slots[i], h = s.kind === 'human', p = h ? P.paso[i] || 0 : 0, u = P.sobre[i], k = h && u !== 'az' ? u.slice(3) : null, el = P.placas[i], z = el._p;
   clase(el, 'el-pl' + (h ? '' : ' cpu') + (p === 2 ? ' ya' : p ? ' casi' : '') + (h && !P.turno[i] && !p ? ' espera' : ''));
-  const src = k ? G.FZ_SEL.bust(k) : h ? '' : CPU; ve(z.foto, !!src); ve(z.dado, !src);
+  const src = k ? G.FZ_SEL.bust(k) : h ? '' : CPU; muestra(z, k); ve(z.foto, !!src && !z.tira); ve(z.dado, !src);
   if (src && z.foto._s !== src) { z.foto._s = src; z.foto.src = src; z.foto.className = h ? '' : 'el-cpu'; }
   pon(z.num, h ? i + 1 + 'P' : 'CPU'); ve(z.ok, p === 2);
   pon(z.nom, h ? k ? P.x.PJ[k] : L('Al azar', 'Random') : s.kind === 'cpu' ? NIVEL()[s.lvl ?? 1] : L('Nadie', 'Nobody'));
@@ -73,12 +103,12 @@ const mueve = (i, dx, dy) => {
 // Un mando de más: entra como persona en el primer lugar que tenía la compu.
 const entra = () => { const s = P.x.slots, i = s.findIndex(z => z.kind !== 'human'); if (i < 0) return; const usados = s.filter(z => z.kind === 'human').map(z => z.pid), pid = K.order().find(p => !usados.includes(p) && K.state.profiles[p]); if (!pid) return; s[i] = { kind: 'human', pid }; P.x.ready[pid] = false; P.paso[i] = 0; P.sobre[i] = P.cosas.find((u, q) => q && libre(i, u)) || 'az'; suena('select'); pinta(); };
 const nivel = () => { const C = P.x.slots.filter(s => s.kind === 'cpu'); if (!C.length) return; const v = ((C[0].lvl ?? 1) + 1) % 3; P.x.slots.forEach((s, i) => { if (s.kind === 'cpu') { s.lvl = v; P.x.LV0[i] = v; } }); P.x.saveLv(); suena('move'); pinta(); };
-const cierra = () => { P.x.ov.classList.remove('el-on'); P = null; };
+const cierra = () => { P.placas.forEach(e => reposo(e._p)); P.x.ov.classList.remove('el-on'); P = null; };
 const sale = () => { const x = P.x; cierra(); suena('back'); x.salir(); };
 const sigue = () => { const x = P.x, A = {}; lista().forEach((g, n) => { A[g.index] = n; }); G.FZ_ASIENTO = A; suena('start'); cierra(); x.seguir(); };
 
 const manda = (gp, k, now) => {
-  const yo = P; if (!yo.x.ov.isConnected) { P = null; return false; }
+  const yo = P; if (!yo.x.ov.isConnected) { cierra(); return false; }
   const M = lista(); if (M.length !== yo.mandos.length || M.some((g, n) => g.index !== yo.mandos[n])) { yo.mandos = M.map(g => g.index); pinta(); }
   // Lo que ya venía apretado al abrir la pantalla no cuenta.
   const B = gp.buttons, A = gp.axes, c = yo.st[gp.index] || (yo.st[gp.index] = { h: Array.from(B, apretado), nav: '*', t: 0 });
@@ -97,7 +127,7 @@ const antes = G.GP_SEL; G.GP_SEL = (gp, k, now) => P ? manda(gp, k, now) : antes
 
 G.FZ_ELIGE = x => {
   if (!G.FZ_SEL || !G.FZ_SEL.bust || x.slots.some(s => s.dev)) return false;
-  P = { x, st: {}, paso: {}, sobre: {}, turno: {}, todos: false, desde: 0, mandos: lista().map(g => g.index) }; const H = personas();
+  P = { x, calma: window.matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.kFzMonturas === '0' || localStorage.kFzPaso === '0', st: {}, paso: {}, sobre: {}, turno: {}, todos: false, desde: 0, mandos: lista().map(g => g.index) }; const H = personas();
   P.cosas = ['az', ...x.opens(K.state.profiles[id(H[0])]).filter(k => x.PJ[k]).map(k => 'pj:' + k)];
   H.forEach((i, n) => { const p = id(i), u = x.chosen[p]; x.ready[p] = false; P.sobre[i] = u && x.rz[p] === false && P.cosas.includes(u) ? u : P.cosas[Math.min(n + 1, P.cosas.length - 1)]; });
   x.ov.classList.add('el-on');
