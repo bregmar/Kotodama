@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1100](https://github.com/bregmar/Kotodama/pull/1100) · Apple TV · Extender la técnica de luz y darle un paisaje propio a cada juego
+
+- Amplié el método de docs/tecnica-pixel-3d.md. El salón solicita solo los atlas de quienes juegan y comparte su uso con el tablero. Veintiún personajes tienen luz de sol, agua, fuego o noche y ocho orientaciones al desplazarse libremente. Tanuki y Hakuryū, sin atlas s1, conservan sus dibujos. El vestuario dibujado a mano sigue en las fichas de respaldo. Las naves y vehículos mantienen su silueta propia.
+- Cada escenario tiene una composición distinta. Hay un santuario de nieve para el arco, puestos sobre pilotes para las cestas, un escenario de glicinas para los espejos, una bahía con barcos para las parejas y una mina de cobre oxidado para el cooperativo.
+- Probados los 23 personajes y 1029 dibujos iluminados, liberación al salir, límite de 120 fotogramas y capturas locales en Chromium con cuatro atlas cargados. Falta comprobarlo en el aparato y completar la integración #1086.
+
 ## 2026-12-31 · [PR #1099](https://github.com/bregmar/Kotodama/pull/1099) · Apple TV · Dar ritmo a Dos ecos y una segunda oportunidad a Fuerza de bronce
 
 - Dos ecos anuncia uno o dos conejos y cambia la separación de las llamadas. Hay que soltar entre toques. Una pareja completa concede un punto extra. Fuerza de bronce permite guardar el golpe o buscar una segunda señal para sumar dos. Fallar el extra solo descuenta uno de la reserva de esa tanda.

@@ -199,6 +199,12 @@ Incluí una comparación Swift de los estilos en 2400 tarjetas con cambios de fo
 - Los dos conservan los mandos, la duración y el número de jugadores. El ensayo, las instrucciones y las reacciones comparten las reglas del juego en español e inglés.
 - Pasaron 228 guiones, las 87 configuraciones del salón y los casos de pulsación mantenida, señal temprana, doble toque, guardar, arriesgar y empate por entradas idénticas. Se ejecutaron 480 partidas de CPU en tres dificultades para calibrar la respuesta. Mismo cuadro y semilla en las dos capturas de Chromium con el código exportado. Falta comprobar el ritmo en tele física y completar el envío #1086.
 
+### PR #1100 · Apple TV · Extender la técnica de luz y darle un paisaje propio a cada juego
+
+- Amplié el método de docs/tecnica-pixel-3d.md. El salón solicita solo los atlas de quienes juegan y comparte su uso con el tablero. Veintiún personajes tienen luz de sol, agua, fuego o noche y ocho orientaciones al desplazarse libremente. Tanuki y Hakuryū, sin atlas s1, conservan sus dibujos. El vestuario dibujado a mano sigue en las fichas de respaldo. Las naves y vehículos mantienen su silueta propia.
+- Cada escenario tiene una composición distinta. Hay un santuario de nieve para el arco, puestos sobre pilotes para las cestas, un escenario de glicinas para los espejos, una bahía con barcos para las parejas y una mina de cobre oxidado para el cooperativo.
+- Probados los 23 personajes y 1029 dibujos iluminados, liberación al salir, límite de 120 fotogramas y capturas locales en Chromium con cuatro atlas cargados. Falta comprobarlo en el aparato y completar la integración #1086.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

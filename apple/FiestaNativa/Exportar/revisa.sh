@@ -25,4 +25,5 @@ node apple/FiestaNativa/PruebaFluidez/filas.cjs
 node apple/FiestaNativa/PruebaFluidez/naves.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/arcade35.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/eco-bronce.cjs "$T/juego"
+node apple/FiestaNativa/PruebaFluidez/actores-arcade.cjs "$T/juego"
 echo "BIEN: $(ls "$T"/juego/*.js | wc -l) guiones; horno $(sed "s/.*'\(.*\)'.*/\1/" "$T/juego/horno-version.js")"
