@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1043](https://github.com/bregmar/Kotodama/pull/1043) · Apple TV · Preparación por etapas y memoria
+
+- La estación del Shinkansen, los pasajeros y los trenes se preparan por etapas antes de activar el freno. El puente con Metal retira las matrices de reposo y procesa las bajas por lotes.
+- App/Motor.swift, App/motor/{libera,dibujo}.js, Exportar/fluidez.py y PruebaFluidez/recursos.cjs. 250.000 bajas sintéticas y 90.000 cuadros de reloj sin pérdidas. El prototipo no demuestra la causa del fallo en Hermes.
+- Probar memoria antes y después de Shinkansen en Hermes y repetir la carrera con mandos físicos. Sin cambios de versión.
+
 ## 2026-12-31 · [PR #1042](https://github.com/bregmar/Kotodama/pull/1042) · Apple TV · Relevos del mikoshi
 
 - Dos cámaras en el mismo lienzo, una pareja por mitad, con el botón del relevo junto al nombre. Los avisos guardan la misma distancia del pecho de ambos corredores. La previa y el relevo usan el mando de esa plaza. El orden es común, los ritmos son independientes y fallar deja el mismo botón.
