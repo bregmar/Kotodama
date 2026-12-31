@@ -1,6 +1,6 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
-Actualizado el 2026-12-31 (web v488, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+Actualizado el 2026-12-31 (web v489, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
 
 ## Lo que hay que saber primero
 
@@ -61,6 +61,8 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 - Un cartel entre compus no puede esperar un botón: usar `wait: false` en `KCINE.card`.
 
 ## Para Claude · Preparado desde main, después del envío 10
+
+- v489, PR #1041. Hay 88 fichas, con cuatro juegos de equipo añadidos en 3 contra 1 y 2 contra 1. Repaso Hermes reparte 44 por lote. En El guiño secreto, probar que al soltar se tape la carta y que la previa no revele equipos. Usar el main actualizado al preparar el próximo envío. Los JPG nuevos están en Exportar/fotos.
 
 - La geometría usa nGuardaMalla. Al abrir con datos antiguos solo se retiran las 39 combinaciones de clave y valor de geometría conocidas. La partida se escribe en serie con revisión, copia comprimida en ajustes y vaciado al suspender. Probar con una partida del envío 10, salir a Inicio y volver. No desinstalar para esa prueba.
 - La previa, el duelo, los equipos y la ruleta opaca dejan de pedir el tablero. Revisar que se destape sin negro y que el primer botón llegue. Medir con sonido y mando sin acelerar. La carga tiene su propia categoría. El recuento de cuadros tardíos respeta el objetivo del momento (60 o 30).

@@ -41,6 +41,8 @@
       zabuton:['flor','Escucha la pausa','¡Mi sitio!'],zen:['hoja','Pinta más arena','¡Qué calma!']
     },
     e:{
+      estatuas:['hoja','Corre y frena','¡Ni un paso!'],esquinas:['flor','Oculta tu farol','¡Te encontré!'],
+      temari:['rayo','Esquiva la seda','¡Rebote!'],guino:['luna','Observa las miradas','¡Descubierto!'],
       estrellas:['sol','Encadenen aciertos','¡En pareja!'],ecos:['hoja','Recuerden las parejas','¡Iguales!'],
       kanabo:['rayo','Ataca o esquiva','¡Por poco!'],kemari:['sol','Combina tus pases','¡Buen pase!'],
       mamoru:['flor','Protege o golpea','¡Daruma!'],mikoshi:['rayo','Avancen al compás','¡Wasshoi!'],
@@ -97,6 +99,7 @@
       zabuton:'P|Cuando calla la sala',zen:'A|Surcos en la arena'
     },
     e:{
+      estatuas:'V|La última mirada',esquinas:'A|La noche de los faroles',temari:'H|Seda en el aire',guino:'P|La identidad del oni',
       estrellas:'A|Dos estrellas',ecos:'A|La última pareja',kanabo:'P|A un paso del mazo',kemari:'V|El balón en el aire',
       mamoru:'P|La defensa',mikoshi:'H|Al mismo paso',ninja:'A|Bajo el foco',taue:'A|Brotes de arroz'
     },

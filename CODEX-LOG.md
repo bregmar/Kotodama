@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1041](https://github.com/bregmar/Kotodama/pull/1041) · Fiesta v489 · Cuatro juegos del festival
+
+- En fiesta-eq-oni.js, fiesta-eq-mascaras.js y fiesta-eq-festival.js añadí La mirada del oni, Cuatro faroles, Temari del trueno y El guiño secreto. En fiesta.js y fiesta-previa.js oculté el reparto secreto hasta el final. Cada persona mira su papel por turno mientras los demás apartan la vista.
+- Integré mandos, tacto, demostraciones, instrucciones y fichas bilingües. En tools/fiesta-mascaras.js pasaron 7.200 partidas con CPU y pruebas de entradas. Los cuatro juegos terminaron con los cuatro retratos en Chromium en dos tamaños, sin errores de consola. Exportar/revisa.sh dio BIEN.
+- Pendientes en dispositivo real la legibilidad en TV, la discreción de los turnos y el equilibrio en familia. Las capturas nuevas se guardan en docs/revision/fiesta-oni489.
+
 ## 2026-12-31 · [PR #1040](https://github.com/bregmar/Kotodama/pull/1040) · Fiesta v488 · Variedad al reanudar
 
 - En fiesta-equipos.js y fiesta.js conservé el orden pendiente de equipos al guardar y separé las apariciones del mismo juego de equipo por un mínimo de diez rondas. Se mantienen el catálogo, la selección manual y los premios. Actualicé COORDINACION.md, version.json y sw.js.

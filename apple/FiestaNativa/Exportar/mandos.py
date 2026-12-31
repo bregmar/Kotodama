@@ -107,7 +107,6 @@ const mock0 = (g) => `"""))
 # manda la asignación del sistema para esa plaza, incluso con dos mandos iguales.
 v('gamepad-ayuda.js',
   ("G.FZ_GPPOS = (M) => posList(model(M));", "G.FZ_GPPOS = (M, f) => posList(model(M), f);"),
-  ("[['g', G.FZ_MINI], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]", "[['g', G.FZ_MINI], ['e', G.FZ_TEAM], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]"),
   ("G.FZ_GPSVG = { trio,", """const principal = gp => {
     const f = famOf(gp), j = gp.kG?.[0] ?? 0, en = window.KFJ?.en;
     if (f === 'sr') return en ? 'center' : 'centro';

@@ -110,7 +110,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
       else if (m.b.length && (!l || l === li)) m.b[m.b.length - 1] += ' · ' + t;
       else { m.b.push(t || 'Toca'); li = l; } });
     return m; };
-  const keyOf = (M) => { for (const [t, R] of [['g', G.FZ_MINI], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) { const k = R && Object.keys(R).find(q => R[q] === M); if (k) return t + ':' + k; } return ''; };
+  const keyOf = (M) => { for (const [t, R] of [['g', G.FZ_MINI], ['e', G.FZ_TEAM], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) { const k = R && Object.keys(R).find(q => R[q] === M); if (k) return t + ':' + k; } return ''; };
   const model = (M) => { const k = keyOf(M), o = MAP[k]; if (o) return Object.assign({ b: [] }, o); return guess(M); };
   G.FZ_GPMODEL = model;
   // lugar del control de cada botón de model(M).b (mismo orden): p escrito a mano o, si no, en fila de izquierda a derecha (1 = cualquiera, 2 = Y A, 3 = Y B A)
