@@ -80,6 +80,10 @@ El motor de televisión conserva el tablero durante la tira de minijuegos, actua
 
 La apuesta y los signos terminan si desaparece el panel o se sustituye. Se cancelan los temporizadores y la CPU pendiente. Se descartan las pulsaciones de una ventana anterior y no se decide una apuesta cancelada. El ensayo fallaba antes con la respuesta pendiente. Pasaron 75 interrupciones, una salida antes de que elija la CPU, la pausa, la votación y el mando compartido. Exportación BIEN, 226 guiones. Las capturas muestran el resultado de la prueba. Se integra en la misma entrega que #1076 y queda pendiente la prueba con mandos físicos.
 
+### PR #1085 · Apple TV · Precompilar los rayos y la ola antes del primer paso
+
+En la primera visita a Sensō-ji, el simulador registró cuadros de 433 y 299 ms al salir de los dados con Raijin y Ryū. Coincidieron con dos programas ausentes que ocupaban 382 y 251 ms en la lista de dibujo. Regeneré la biblioteca con Exportar/sombras.sh, conservando los 115 programas y 157 combinaciones originales. Ahora se incluyen 117 y 159. Una prueba comprueba código y mezcla de los seis personajes que comparten esos efectos. Pasaron los 226 guiones de la exportación. Capturas de la comprobación local. Falta comparar en frío con el simulador y el aparato. Otro programa común de arranque y la interrupción de Kasuga se investigan por separado.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

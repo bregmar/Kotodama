@@ -70,4 +70,5 @@ with tempfile.TemporaryDirectory() as t:
                    text=True, cwd=raiz, check=True)
     subprocess.run(['node', pruebas/'mallas.cjs', raiz], cwd=d, check=True)
     compara(d)
+    subprocess.run(['node', tv/'PruebaFluidez/metal-viajes.cjs', d], cwd=d, check=True)
     persistencia(d)
