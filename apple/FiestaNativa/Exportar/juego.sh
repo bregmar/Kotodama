@@ -21,6 +21,8 @@ def v(f,a,b):
 v('fiesta-look.js','const relieves = new Map(), pendientes = new Map();','const relieves = new Map(), pendientes = new Map(); L._relieves = relieves; L._huecos = d => calcularHuecos(d);')
 v('vendor/three.js','window.THREE={','window.THREE={AnimationClip:Ui,QuaternionKeyframeTrack:Jn,VectorKeyframeTrack:pi,NumberKeyframeTrack:jn,')
 P
+# Las hojas compactas se leen como ArrayBuffer en la raíz de juego, sin pasar por HEIC.
+cp img/fiesta/pixel3d/s1-*.bin "$D/" || exit 1
 # la página completa: los mismos guiones y en el mismo orden que fiesta-japon.html
 python3 - "$D" <<'P'
 import re,sys,shutil

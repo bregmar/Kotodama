@@ -108,6 +108,7 @@ function mina(A){
   function contacto(j,q){
     if(j.magia>0&&!j.cd){
       puntos(j,3);q.cd=4;
+      if(luna)j.pico=A.t;
       A.son('perfecto',j);A.tiembla(3);A.chispas(q.x,q.y,'#8fd0ff',16);
     }else if(!q.cd)golpe(j);
   }
@@ -192,7 +193,7 @@ function mina(A){
         const siguiente=d??q.giro;q.giro=undefined;
         if(siguiente!==undefined&&!bloqueado(siguiente))return siguiente;
       });
-      if(celdas[q.pos]===1){hueco(q.pos);A.chispas(q.x,q.y,'#d78951',3);A.son('cava',q,.9+q.pos%5*.05,.4);}
+      if(celdas[q.pos]===1){if(luna)q.pico=A.t;hueco(q.pos);A.chispas(q.x,q.y,'#d78951',3);A.son('cava',q,.9+q.pos%5*.05,.4);}
     }
     for(const i of joyas)if(!celdas[i]&&cobrar(X(i),Y(i),1))joyas.delete(i);
     if(!farol.vivo){
@@ -480,6 +481,18 @@ function mina(A){
       oni(g,q.x+(asustados&&!A.reducido?Math.sign(Math.sin(A.t*40)):0),q.y+(A.reducido?0:Math.sin(A.t*8)),A.t,asustados);
       if(asustados)texto('+3',q.x,q.y-13,'#a9d6ff',9);
     }
+    // El farol central ilumina la galería y viaja con quien lo recoge.
+    const guia=luna&&p.find(j=>j.magia>0);
+    const fuente=luna&&(guia?{x:guia.x+10,y:guia.y-15}:{x:X(farol.i),y:Y(farol.i)-10});
+    if(fuente&&K.games.FZ_PIXEL?.luz3?.actores&&(guia||farol.vivo)){
+      const x=guia?fuente.x:X(farol.i),y=guia?fuente.y:Y(farol.i);
+      for(let k=4;k>0;k--)disco(x,y,8+7*k,'#ffc65310');
+      if(guia){
+        r(x-3,y-6,7,11,tinta);r(x-4,y-4,9,7,tinta);
+        r(x-3,y-3,7,5,'#ff8945');r(x-2,y-3,5,5,oro);
+        r(x-1,y-2,3,3,blanco);r(x,y+4,1,4,coral);
+      }
+    }
     for(const q of p){
       const {x,y,color,borde}=q;
       if(q.escudo>0)g.arco(x,y,10,Math.min(1,q.escudo/2),q.cd?coral:'#ffe399');
@@ -507,7 +520,7 @@ function mina(A){
         const dx=Math.sign(X(q.giro)-X(q.meta)),dy=Math.sign(Y(q.giro)-Y(q.meta));
         g.flecha(X(q.meta)+dx*6,Y(q.meta)+dy*6,dx,dy,blanco);
       }
-      g.pj(q,x,y+3,24,q.cd?'perder':q.destello>0?'ganar':'idle',A.t);
+      g.pj(q,x,y+3,24,q.cd?'perder':q.destello>0?'ganar':'idle',A.t,fuente);
       r(x-8,y+1,17,6,tinta);r(x-7,y+1,15,4,borde);r(x-7,y+1,15,2,color);
       for(const a of [-4,4]){disco(x+a,y+6,2,tinta);r(x+a-1,y+5,2,2,oro);}
       r(x-1,y+3,3,2,oro);r(x-6,y+3,2,1,blanco);r(x+5,y+3,2,1,blanco);

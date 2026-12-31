@@ -2,7 +2,7 @@
 
 Pedido de Mario, 2026-12-31. Primero para los juegos pixelados de Shibuya (`fiesta-arcade*.js`, `fiesta-pixel*.js`). Más adelante, para el RPG. Sale de un video sobre cómo se animó *Dead Cells*. Del juego se toma el método, nunca sus imágenes.
 
-**Estado:** la cabina y el módulo de luz funcionan en `tools/cabina-pixel/`. El juego todavía no los usa: aplicarlo es la tarea de Codex, abajo.
+**Estado:** la cabina y el módulo de luz funcionan en `tools/cabina-pixel/`. El primer piloto de Shibuya está en el tablero y en Pozo de luna. Los otros 34 juegos conservan su arte.
 
 ![Izquierda, dibujo actual. Derecha, la técnica.](../tools/cabina-pixel/muestra/comparacion.png)
 
@@ -19,7 +19,7 @@ Además, las piezas y animaciones de un personaje sirven para el siguiente.
 
 ## Cómo queda en Kotodama
 
-Ya tenemos los muñecos (`img/fiesta/pj3d/*.glb`), sus huesos y sus animaciones (`fiesta-anim.js`). Falta solo la cabina.
+Ya tenemos los muñecos (`img/fiesta/pj3d/*.glb`), sus huesos y sus animaciones (`fiesta-anim.js`). La cabina original se conserva para prototipos.
 
 | Paso | Archivo |
 |---|---|
@@ -55,7 +55,15 @@ if(q&&q.pega>=0)PIXEL3D.destello(ctx,x+13,y-22,30,q.pega);
 
 `x,y` de la luz van del personaje a la luz, con `y` hacia arriba. En `idle`, `correr` y `ganar` el tiempo es el reloj del juego. En `golpe`, `lanzar`, `saltar` y `perder` son los segundos desde que empezó el gesto.
 
-## Tarea para Codex: arcade de Shibuya
+## Piloto de Shibuya
+
+Ejecutar `node tools/cabina-pixel/shibuya.cjs` para hornear las vistas de 21 personajes, con Chromium instalado en Playwright o con CHROMIUM apuntando al ejecutable. La celda de 96 × 84 permite abrir las alas sin cortar las puntas. El frontal, las diagonales, el perfil y la espalda comparten paleta. Se reflejan las vistas laterales para completar los ocho rumbos.
+
+En cada archivo s1 se guardan metadatos JSON, paleta, índices y píxeles opacos de 32 bits. Para tvOS esto evita leer las dos texturas completas con getImageData. Al cambiar los datos, cambiar el prefijo de la versión. La opción kFzPixel3d con valor 0 desactiva el piloto.
+
+Verificar con `node tools/cabina-pixel/verifica.cjs` y `node tools/cabina-pixel/prueba-shibuya.cjs`. Las imágenes de referencia están en docs/revision/shibuya3d.
+
+## Plan original del arcade de Shibuya
 
 1. Copiar `pixel3d.js` a la raíz como `fiesta-pixel-3d.js`, después de `fiesta-pixel-reparto.js` en `index.html`, y correr `python3 tools/hacer-fiesta-japon.py`.
 2. Hornear en `img/fiesta/pixel3d/`. Si luego cambia una hoja, cambiarle el nombre: esa caché no se borra.

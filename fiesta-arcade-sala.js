@@ -465,6 +465,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
   const partida=simular(id,R.rivales(ficha,grupo),seed,sonido);
   let vista=simular(id,grupo,seed+1);
   cerrarActiva?.();
+  const reparto3=id==='pozo'?G.FZ_PIXEL?.luz3?.abrir(grupo):null;
   const root=document.createElement('section');
   const cuantos=grupo.filter(q=>q.kind!=='cpu').length;
   const movimiento=window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -646,7 +647,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
   };
   function salir(cancelado=false){
     if(fin)return;
-    quitarSitios?.();liberar();
+    quitarSitios?.();liberar();reparto3?.soltar();
     fin=true;cancelAnimationFrame(raf);observador.disconnect();
     if(G.GP_SEL===mando)G.GP_SEL=prev;
     red?.cerrar();

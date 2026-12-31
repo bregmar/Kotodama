@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1061](https://github.com/bregmar/Kotodama/pull/1061) · Shibuya · Ocho direcciones y Pozo de luna
+
+En fiesta-pixel-3d.js se iluminan 21 personajes de la cabina sobre el tablero de fiesta-pixel-ciudad.js y solo en Pozo de luna del salón. El módulo lee una hoja compacta por actor desde img/fiesta/pixel3d. Exportar/juego.sh las copia para tvOS. Tanuki y Hakuryū conservan el dibujo anterior. La trama, los choques y la puntuación no cambian. Pasaron las pruebas de los 35 arcade, ocho direcciones, liberación de hojas, capturas y 222 guiones del exportador, horno 64cfaa9e50. Comprobar la fluidez del farol en la tele. Pendiente el visto bueno de Mario antes de extenderlo.
+
 ## 2026-12-31 · [PR #1060](https://github.com/bregmar/Kotodama/pull/1060) · Fiesta v490 y preparación de TestFlight
 
 - Integración de #1042 a #1058. Relevos, cámaras y controles compartidos en fiesta*.js y gamepad.js. Para tvOS, cambios de viaje, colecciones, vestuario, fútbol, animación y carga en apple/FiestaNativa/App y Exportar. Detalles y comparativas de cada cambio en las entradas siguientes. Versión de la web en version.json y sw.js.

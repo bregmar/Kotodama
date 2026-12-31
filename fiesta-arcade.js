@@ -306,7 +306,7 @@ function pincel(c,z=1) {
   function bola(x,y,t,col){
     disco(x,y,t+1,tinta);disco(x,y,t,col);r(x-t*.48,y-t*.48,Math.max(1,t*.54),Math.max(1,t*.4),blanco);
   }
-  function pj(q,x=q.x,y=q.y,h=18,pose='idle',t=0) {
+  function pj(q,x=q.x,y=q.y,h=18,pose='idle',t=0,farol) {
     x=Math.round(x*z)/z;y=Math.round(y*z)/z;
     const s=Math.max(7,Math.round(h*.34));
     if(q.suelo==null){r(x-s,y+1,2*s+1,2,tinta);r(x-s+1,y+1,2*s-1,1,q.color);}
@@ -323,7 +323,9 @@ function pincel(c,z=1) {
       else x+=Math.round(Math.sin(q.destello*70)*2);
     }
     if(G.FZ_PIXEL?.pintar){
-      c.save();G.FZ_PIXEL.pintar(c,q.pj,x,y,h,pose,t,q.mirar);c.restore();
+      if(!farol||!G.FZ_PIXEL.luz3?.pozo(c,q,x,y,t,farol,pj.quieto)){
+        c.save();G.FZ_PIXEL.pintar(c,q.pj,x,y,h,pose,t,q.mirar);c.restore();
+      }
     }else{
       const k=h/18,u=(a,b,w,l,col)=>r(x+a*k,y+b*k,w*k,l*k,col);
       const orojo=pose==='perder'?tinta:q.color;
