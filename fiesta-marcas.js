@@ -44,15 +44,15 @@ const plinth = (B, rx, rz, col = 0xb9b2a4) => { B.add('cyl12', 0, -.35, 0, rx * 
 // ---------- piezas ----------
 const P = {};
 // Puesto de Tanuki (yatai)
-P.shop = (A) => { const TH = T(), B = G.FZ_FX2.B(), g = grp(), wood = 0x8a5a33, lac = 0xb3261e, gold = 0xe8b72e;
+P.shop = (A) => { const solo = !!A.S.nodes[A.i]?.exclusiva, toldo = solo ? 0x4a35a8 : 0xf08a1c; const TH = T(), B = G.FZ_FX2.B(), g = grp(), wood = 0x8a5a33, lac = 0xb3261e, gold = 0xe8b72e;
   plinth(B, 1.05, .8);
   // carrito: mostrador, ruedas, postes
   B.add('box', -.15, .45, 0, 1.3, .7, .7, wood).add('box', -.15, .83, .05, 1.42, .07, .82, lac).add('box', -.15, .45, .36, 1.2, .55, .02, sh(wood, .08));
   [-1, 1].forEach(s => { B.add('tor', -.15 + s * .5, .27, .41, .5, .5, .9, 0x3a2a1e, 0); B.add('cyl', -.15 + s * .5, .27, .41, .1, .08, .1, gold, 0, Math.PI / 2); });
   [[-.82, .32], [.52, .32], [-.82, -.32], [.52, -.32]].forEach(([x, z]) => B.add('box', x, 1.15, z, .07, .7, .07, wood));
   // toldo a rayas naranja y crema
-  for (let k = 0; k < 8; k++) { const x = -.84 + k * .2 + .1; B.add('box', x, 1.55, .08, .2, .05, 1.05, k % 2 ? 0xfff1d6 : 0xf08a1c, 0, -.28); }
-  B.add('box', -.15, 1.42, .58, 1.62, .1, .04, sh(0xf08a1c, -.15));
+  for (let k = 0; k < 8; k++) { const x = -.84 + k * .2 + .1; B.add('box', x, 1.55, .08, .2, .05, 1.05, k % 2 ? 0xfff1d6 : toldo, 0, -.28); }
+  B.add('box', -.15, 1.42, .58, 1.62, .1, .04, sh(toldo, -.15));
   // mercancía: dango, montoncitos de koban y paquetitos
   for (let k = 0; k < 3; k++) { const x = -.6 + k * .14; B.add('cyl', x, 1.02, .2, .02, .32, .02, 0xe8d8b8); [0xffb0c8, 0xffffff, 0x8fd46a].forEach((c, j) => B.add('sph', x, .93 + j * .07, .2, .08, .07, .08, c)); }
   for (let k = 0; k < 3; k++) B.add('cyl12', .05 + k * .14, .88 + k * .02, .12, .12, .04 + k * .03, .09, gold);
@@ -69,7 +69,7 @@ P.shop = (A) => { const TH = T(), B = G.FZ_FX2.B(), g = grp(), wood = 0x8a5a33, 
   B.add('box', tx - .25, .4, tz + .16, .14, .2, .04, 0xd9c79a); // libreta
   g.add(meshOf(B, { deg: 55 }));
   // noren con 店 (tres paños que se mecen)
-  const nt = clothTex('noren', '店', ['#2c3f8a', '#1c2a63'], '#fff6e0', { fs: .6 });
+  const nt = clothTex(solo ? 'norenSolo' : 'noren', solo ? '秘' : '店', solo ? ['#c98a12', '#8a5206'] : ['#2c3f8a', '#1c2a63'], '#fff6e0', { fs: .6 });
   const nor = grp(); nor.position.set(-.15, 1.36, .62); g.add(nor); const panes = [];
   [-1, 0, 1].forEach((s) => { const p = plane(nt, .44, .36); p.geometry.translate(0, -.18, 0); p.position.x = s * .46; nor.add(p); panes.push(p); });
   // farol rojo colgado en la esquina

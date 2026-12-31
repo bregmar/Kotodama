@@ -7,7 +7,7 @@ global.K={games:{_fz:()=>s},state:{profiles:{p:{id:'p',fiesta:{}}}},fichas:p=>p.
 const G=K.games;
 const leer=f=>require('node:fs').readFileSync(f,'utf8');
 const fuente=leer('fiesta.js');
-const especiales=new Function('S',fuente.slice(fuente.indexOf('const specialTiles ='),fuente.indexOf('// ---------- estado y flujo'))+';specialTiles();');
+const especiales=new Function('S','G',fuente.slice(fuente.indexOf('const specialTiles ='),fuente.indexOf('// ---------- estado y flujo'))+';specialTiles();');
 const TH=global.THREE=new Function('window',leer('vendor/three.js')+';return window.THREE;')({});
 global.document={addEventListener(){}};
 for(const f of ['mapa','boards','scene','fx2','scene2','nara','shibuya','mecanica','despertar','noche','jizo','cuentos','estampas','leyendas'])require('../fiesta-'+f+'.js');
@@ -17,7 +17,7 @@ assert(zojo>=0);
 async function prueba(bi,n){
   const {N,start,shrine}=G.FZ_LAYOUT[bi]();
   const mapa={nodes:N,bi,startAt:start,shrineAt:shrine};
-  especiales(mapa);
+  especiales(mapa,G);
   const {prv}=mapa;
   if(bi===2)G.FZ_MECA.util.spread(mapa,3,{gap:6}).forEach(i=>{N[i].k='mec';});
   const antes=JSON.stringify([N,prv]);
