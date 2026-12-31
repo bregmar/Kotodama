@@ -46,10 +46,25 @@ if len(sys.argv)>4:
         print(etiqueta, 'TRAZA', signal.Signals(s).name, 'código', c)
         simbolos=pathlib.Path(os.getenv("RUNNER_TEMP","."))/"h/Build/Products/Release-appletvsimulator/FiestaNativa.app.dSYM/Contents/Resources/DWARF/FiestaNativa"
         locales=[hex(0x100000000+x) for x in puntos if x<0x20000000]
+        locales += [hex(0x100000000+int(x,16)-1) for x in re.findall(r'KTV MARCO ([0-9a-f]{16})',texto)[:60]]
+        objeto=simbolos.parents[4]/'FiestaNativa.app/FiestaNativa'
+        if not simbolos.is_file(): simbolos=objeto
         if not locales or not simbolos.is_file(): continue
         try:
             traza=subprocess.run(["xcrun","atos","-arch","arm64","-o",str(simbolos),*locales],
                                  capture_output=True,text=True,timeout=10,check=True).stdout
             for l in traza.splitlines():
+                if l.startswith("0x"): continue
                 print(etiqueta, 'TRAZA', re.sub(r'/[^ ]+/', '', l)[:180])
         except (OSError,subprocess.SubprocessError): pass
+        if objeto.is_file():
+            import bisect
+            try:
+                tabla=subprocess.run(["xcrun","nm","-n",str(objeto)],capture_output=True,text=True,check=True,timeout=15).stdout
+                funciones=sorted((int(k,16),f) for k,f in re.findall(r"^([0-9a-f]+) [tT] (\S+)$",tabla,re.M))
+                posiciones=[x for x,_ in funciones]
+                for x in locales:
+                    i=bisect.bisect_right(posiciones,int(x,16))-1
+                    if i>=0 and int(x,16)-posiciones[i]<65536:
+                        print(etiqueta,"TRAZA local",funciones[i][1][:130])
+            except (OSError,subprocess.SubprocessError): pass
