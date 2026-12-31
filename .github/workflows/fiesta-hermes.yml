@@ -46,10 +46,12 @@ jobs:
           K=$(xcrun simctl list devices available | grep 'Apple TV 4K' | grep -v 1080p | grep -oE '[0-9A-F-]{36}' | head -1); echo "$K"; xcrun simctl boot "$K"; xcrun simctl bootstatus "$K" -b > /dev/null; mkdir -p salida
           juega() { # nombre, carpeta, tablero
             xcrun simctl install "$K" "$RUNNER_TEMP/$2/Build/Products/Release-appletvsimulator/FiestaNativa.app"
-            SIMCTL_CHILD_JSC_useJIT=0 xcrun simctl launch --console-pty --terminate-running-process "$K" jp.kotodama.fiestanativa --auto --tablero $3 --js 100 "nTabla(60)" > "salida/$1.txt" 2>&1 & P=$!
-            for t in 1 2 3; do sleep 37; xcrun simctl io "$K" screenshot "salida/$1-$t.png" > /dev/null 2>&1; done
+            SIMCTL_CHILD_JSC_useJIT=0 xcrun simctl launch --console-pty --terminate-running-process "$K" jp.kotodama.fiestanativa --auto --tablero $3 --js 100 "nTabla(70)" > "salida/$1.txt" 2>&1 & P=$!
+            for t in 1 2 3; do sleep 40; xcrun simctl io "$K" screenshot "salida/$1-$t.png" > /dev/null 2>&1; done
             kill $P 2>/dev/null; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true
-            echo "===== $1"; grep KTV "salida/$1.txt" | cut -d' ' -f4- | cut -c1-420 | head -90; }
+            echo "===== $1"; grep KTV "salida/$1.txt" | cut -d' ' -f4- | cut -c1-900 | grep -vE 'KTV (sonido|estilo lento|tirón)' | head -120
+            echo "--- tirones: $(grep -c 'KTV tirón' "salida/$1.txt")"; grep 'KTV tirón' "salida/$1.txt" | sed -E 's/.*tirón ([0-9]+) ms.*juego ([0-9]+).*/\1 \2/' | awk '{n++;t+=$1;j+=$2;if($1>m)m=$1;if($1>100)c++}END{print "suma",t,"juego",j,"peor",m,"de más de 100 ms:",c}'
+            for t in 1 3; do sips -Z 640 -s format jpeg -s formatOptions 45 "salida/$1-$t.png" --out x.jpg > /dev/null; echo "FOTO $1-$t $(base64 -i x.jpg | tr -d '\n')"; done; }
           juega jsc-0 j 0; juega hermes-0 h 0; juega jsc-7 j 7; juega hermes-7 h 7
           find ~/Library/Logs/DiagnosticReports -name 'FiestaNativa*' -newer apple -exec cp {} salida/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v4
