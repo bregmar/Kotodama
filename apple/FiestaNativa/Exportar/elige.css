@@ -1,0 +1,36 @@
+
+/* ===== Elegir personaje, todos a la vez (App/motor/elige.js). Medidas de la página de 1280x720. ===== */
+.fz-cs.el-on{display:block;padding:0;color:#27304a;background:linear-gradient(#cfeaf5,#fdf6ec 72%);font-family:'Baloo 2',system-ui,sans-serif}
+.fz-cs.el-on::before,.fz-cs.el-on::after{display:none}
+.fz-cs.el-on [hidden]{display:none}
+.fz-cs.el-on .el-t{position:absolute;left:0;right:0;top:24px;margin:0;text-align:center;font-size:46px;line-height:1;font-weight:800;color:#27304a}
+.fz-cs.el-on .el-rej{position:absolute;left:61px;top:92px;width:1157px;height:221px}
+.el-f{position:absolute;width:104px;height:104px;padding:0;border-radius:26px;background:#fff;overflow:hidden}
+.el-f img{position:absolute;left:4px;top:4px;width:96px;height:96px;object-fit:contain}
+.el-f svg{position:absolute;left:18px;top:18px;width:68px;height:68px}
+.el-f.usada img{opacity:.28}
+.el-aro{position:absolute;left:-5px;top:-5px;width:114px;height:114px;z-index:3;border:7px solid var(--c);border-radius:31px;box-shadow:0 0 0 2px #27304a;pointer-events:none;transition:transform .11s ease-out}
+.el-aro b{position:absolute;min-width:42px;height:28px;border-radius:14px;background:var(--c);border:2px solid #27304a;color:#27304a;font-size:20px;line-height:25px;font-weight:800;text-align:center}
+.el-aro.a0 b{left:-14px;top:-16px}.el-aro.a1 b{right:-14px;top:-16px}.el-aro.a2 b{left:-14px;bottom:-16px}.el-aro.a3 b{right:-14px;bottom:-16px}
+.el-aro.ya{border-width:11px}
+.el-aro b.no{animation:elNo .25s}
+@keyframes elNo{0%,100%{transform:translateX(0)}30%{transform:translateX(-8px)}70%{transform:translateX(8px)}}
+.fz-cs.el-on .el-pls{position:absolute;left:53px;top:338px;width:1174px;height:284px}
+.el-pl{position:absolute;top:0;width:278px;height:284px;border-radius:34px;background:#fff;border:6px solid var(--c);text-align:center}
+.el-pl:nth-child(1){left:0}.el-pl:nth-child(2){left:299px}.el-pl:nth-child(3){left:597px}.el-pl:nth-child(4){left:896px}
+.el-foto{position:absolute;left:0;right:0;top:6px;height:174px}
+.el-foto img{position:absolute;left:46px;top:0;width:174px;height:174px;object-fit:contain}
+.el-dado{position:absolute;left:78px;top:32px;width:110px;height:110px}.el-dado svg{width:110px;height:110px}
+.el-foto .el-cpu{left:78px;top:32px;width:110px;height:110px}
+.el-num{position:absolute;left:12px;top:10px;min-width:58px;height:40px;padding:0 10px;border-radius:20px;background:var(--c);color:#27304a;font-size:27px;line-height:41px;font-weight:800}
+.el-pl strong{position:absolute;left:8px;right:8px;top:182px;font-size:31px;line-height:36px;font-weight:800;white-space:nowrap;overflow:hidden}
+.el-pl>span{position:absolute;left:4px;right:4px;top:221px;height:42px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px;line-height:1;font-weight:700;color:#5b6785}
+.el-pl u{text-decoration:none;white-space:nowrap}
+.el-pl i{display:block;width:30px;height:30px;padding:4px;border-radius:15px;background:#1f9d57}.el-pl i svg{display:block;width:22px;height:22px}
+.el-pl.casi>span{border-radius:21px;background:#27304a;color:#fff;font-size:17.500px}
+.el-pl.ya{background:var(--c)}.el-pl.ya .el-num{background:#fff}.el-pl.ya strong,.el-pl.ya>span{color:#1b2338}
+.el-pl.cpu{border-color:#fff;background:#ffffff99}.el-pl.cpu .el-num{background:#dfe5ef;font-size:22px}
+.el-pl.espera{opacity:.6}
+.fz-cs.el-on .el-listo{position:absolute;right:53px;bottom:20px;width:330px;height:66px;border-radius:33px;background:#27304a;color:#fff;font-size:34px;line-height:66px;font-weight:800;text-align:center;opacity:.18}
+.fz-cs.el-on .el-listo.si{background:#e2402f;opacity:1;box-shadow:0 0 0 5px #fff,0 0 0 11px #ffb21f}
+.el-pl strong.largo{font-size:26px}

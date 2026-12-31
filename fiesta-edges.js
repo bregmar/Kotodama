@@ -28,7 +28,8 @@ const place = (w) => { const e = w.dataset.edge, el = w.firstElementChild; if (!
 // deben quedar retenidas en window a la espera de una rotación del iPad.
 const ajustar=box=>{if(box.isConnected)box.querySelectorAll('.fz-ew').forEach(place);};
 addEventListener('resize',()=>document.querySelectorAll('#fzov .fz-pads').forEach(ajustar));
-const layout = (box) => { if (box.dataset.edges) return; box.dataset.edges = '1'; const kids = [...box.children].filter(c => !c.classList.contains('fz-ew')); const n = kids.length; if (!n) return;
+// Piedra, papel o tijera pone cada caja debajo de su mesa.
+const layout = (box) => { if (box.dataset.edges || [...box.children].some(c => c.classList.contains('jk-pad'))) return; box.dataset.edges = '1'; const kids = [...box.children].filter(c => !c.classList.contains('fz-ew')); const n = kids.length; if (!n) return;
   kids.forEach((el, k) => { const e = edgeOf(k, n), w = document.createElement('div'); w.className = 'fz-ew fz-e-' + e; w.dataset.edge = e; box.insertBefore(w, el); w.appendChild(el); el.classList.add('fz-in-edge');
   });
   const ov = document.getElementById('fzov'); if (ov) ov.classList.toggle('fz-has-top', n > 1);

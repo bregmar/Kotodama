@@ -1,0 +1,66 @@
+# Prueba aparte: la misma app con el motor Hermes, comparada con la de siempre en el simulador. No envía nada a TestFlight.
+name: Fiesta nativa con Hermes (prueba)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-gmsuw6']
+    paths: ['apple/FiestaNativa/Hermes/**', 'apple/FiestaNativa/App/Motor.swift', 'apple/FiestaNativa/Exportar/une.py', '.github/workflows/fiesta-hermes.yml']
+permissions: { contents: read }
+concurrency: { group: fiesta-hermes, cancel-in-progress: true }
+jobs:
+  comparar:
+    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { motor: [h], parte: [1] } }
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/cache/restore@v4
+        id: motor
+        with: { path: hermes-listo, key: "hermes-${{ hashFiles('apple/FiestaNativa/Hermes/motor.sh') }}" }
+      - name: Armar Hermes
+        if: steps.motor.outputs.cache-hit != 'true'
+        run: bash apple/FiestaNativa/Hermes/motor.sh hermes-listo appletvsimulator appletvos
+      - uses: actions/cache/save@v4
+        if: steps.motor.outputs.cache-hit != 'true'
+        with: { path: hermes-listo, key: "${{ steps.motor.outputs.cache-primary-key }}" }
+      - name: Preparar los recursos del juego
+        run: |
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          set -o pipefail
+          bash apple/FiestaNativa/Exportar/todo.sh 2>&1 | grep -v "Couldn't load texture" | tail -20
+          D=apple/FiestaNativa/Datos/juego; cp apple/FiestaNativa/App/motor/*.js "$D/"
+          python3 -B apple/FiestaNativa/Exportar/une.py "$D" "$RUNNER_TEMP/todo.js"
+          time hermes-listo/hermesc -w -O -Xes6-block-scoping -emit-binary -out "$D/todo.hbc" "$RUNNER_TEMP/todo.js"; ls -la "$D/todo.hbc"
+      - name: Compilar las dos
+        run: |
+          set -o pipefail; H="$PWD/hermes-listo"; cd apple/FiestaNativa
+          compila() { xcodebuild -project FiestaNativa.xcodeproj -scheme FiestaNativa -configuration Release CODE_SIGNING_ALLOWED=NO "$@" build 2>&1 | tee "$RUNNER_TEMP/x.txt" | grep -E 'error:|undefined|Undefined|"_|BUILD' | sort -u | tail -60; }
+          C=(SWIFT_ACTIVE_COMPILATION_CONDITIONS=HERMES 'OTHER_SWIFT_FLAGS=-Xcc -DKTV_HERMES=1' 'GCC_PREPROCESSOR_DEFINITIONS=KTV_HERMES=1' "HEADER_SEARCH_PATHS=$H/include" CLANG_CXX_LANGUAGE_STANDARD=gnu++20)
+          if [ ${{ matrix.motor }} = h ]; then compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/h" ARCHS=arm64 "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvsimulator/libhjs.a"
+          else compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/j" ARCHS=arm64; fi
+          if [ ${{ matrix.motor }}${{ matrix.parte }} = h0 ]; then compila -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath "$RUNNER_TEMP/a" "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvos/libhjs.a"; fi
+      - name: Jugar
+        env: { M: "${{ matrix.motor }}", PARTE: "${{ matrix.parte }}", LISTA: "duelo mochi" }
+        run: |
+          K=$(xcrun simctl list devices available | grep 'Apple TV 4K' | grep -v 1080p | grep -oE '[0-9A-F-]{36}' | head -1); echo "$K"; xcrun simctl boot "$K"; xcrun simctl bootstatus "$K" -b > /dev/null; mkdir -p salida
+          xcrun simctl install "$K" "$RUNNER_TEMP/$M/Build/Products/Release-appletvsimulator/FiestaNativa.app"
+          abre() { SIMCTL_CHILD_JSC_useJIT=0 xcrun simctl launch --console-pty --terminate-running-process "$K" jp.kotodama.fiestanativa "$@" 2>&1; }
+          foto() { xcrun simctl io "$K" screenshot x.png > /dev/null 2>&1; sips -Z 480 -s format jpeg -s formatOptions 40 x.png --out x.jpg > /dev/null; echo "FOTO $1 $(base64 -i x.jpg | tr -d '\n')"; }
+          # Las dos ruletas, a velocidad normal.
+          abre --js 2 "$(sed 's/^\/\/.*//' apple/FiestaNativa/Hermes/ruletas.js)" > salida/ruletas.txt & P=$!
+          for i in $(seq 1 50); do sleep 5; grep -q 'RULETAS\? \(FIN\|ROTA\)' salida/ruletas.txt && break; [ $i = 12 ] && for f in 1 2 3; do foto "ruleta-$f"; done; done
+          kill $P || true; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true; sleep 15
+          echo "===== ruletas $M"; grep KTV salida/ruletas.txt | cut -d' ' -f4- | cut -c1-600 | grep -E 'RULETA|ritmo|tirón|JS |fluidez'
+          # Todos los minijuegos seguidos.
+          J=$(sed "s/DONDE/0/; s/PARTES/2/; s/LISTA/$LISTA/; s/=PARTE )/=$PARTE)/; s/^\/\/.*//" apple/FiestaNativa/Hermes/repaso.js)
+          # Al cerrar una partida el simulador puede dejar la siguiente en segundo plano: se vuelve a abrir si no arranca.
+          for v in 1 2 3; do abre --rapido 3 --js 2 "$J" > salida/repaso.txt & P=$!; sleep 75; grep -q 'REPASO' salida/repaso.txt && break; kill $P || true; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true; sleep 15; done
+          for i in $(seq 1 130); do sleep 20; [ $((i % 6)) = 0 ] && foto "repaso-$i"; grep -qE 'REPASO (FIN|ROTO)' salida/repaso.txt && break; kill -0 $P 2>/dev/null || break; done; kill $P 2>/dev/null || true
+          echo "===== repaso $M $PARTE"; grep KTV salida/repaso.txt | cut -d' ' -f4- | cut -c1-500 | grep -E 'REPASO|JS |error|recoge' | head -400; tail -3 salida/repaso.txt | cut -c1-300
+          find ~/Library/Logs/DiagnosticReports -name 'FiestaNativa*' -exec sh -c 'echo "===== cierre $1"; head -c 6000 "$1"' _ {} \; 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "salida-${{ matrix.motor }}${{ matrix.parte }}", path: salida, if-no-files-found: ignore }

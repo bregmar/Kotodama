@@ -1,0 +1,23 @@
+name: Grupo de TestFlight de la fiesta nativa
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-gmsuw6']
+    paths: ['apple/FiestaNativa/GRUPO.txt']
+permissions: { contents: read }
+jobs:
+  # Grupo de prueba de TestFlight con el dueño de la cuenta, y estado de las versiones enviadas.
+  grupo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          umask 077; trap 'rm -f "$RUNNER_TEMP/llave.p8"' EXIT; printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$RUNNER_TEMP/llave.p8"
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install 'pyjwt[crypto]==2.10.1'
+          ASC_KEY_PATH="$RUNNER_TEMP/llave.p8" "$RUNNER_TEMP/py/bin/python" apple/FiestaNativa/Exportar/tienda.py grupo jp.kotodama.fiestanativa

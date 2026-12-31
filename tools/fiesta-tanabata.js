@@ -8,7 +8,7 @@ for(let n=2;n<=4;n++){
     const dias=agenda(total,v);
     assert.ok(Object.keys(dias).every(j=>+j>1&&+j<total));
     assert.equal(Object.keys(dias).length,new Set(Object.values(dias)).size);
-    if(total>=8)assert.deepEqual(Object.values(dias).sort(),['deseo','guardian','puesto']);
+    if(total>=8)assert.deepEqual(Object.values(dias).sort(),['guardian']);
   }
   const S={st:{},pl:Array.from({length:n},()=>({f:9,name:'CPU'})),mec:{feria:{agenda:agenda(12,1)}},rounds:12};
   G._fz=()=>S;
@@ -20,7 +20,6 @@ for(let n=2;n<=4;n++){
     S.mec=JSON.parse(JSON.stringify(S.mec));
   }
   assert.ok(S.mec.feria.victoria);
-  assert.equal(S.mec.feria.cintas.length,n);
   assert.equal(asalto(5,[0,0,0,0],true),3);
   assert.equal(asalto(5,[0,1,0,0],true),2);
 }

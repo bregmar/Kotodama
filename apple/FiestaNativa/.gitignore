@@ -1,0 +1,7 @@
+Datos/
+xcuserdata/
+DerivedData/
+*.mobileprovision
+*.p12
+*.cer
+*.xcarchive

@@ -5303,11 +5303,6 @@ const play = async () => {
       await G.FZ_LEYENDAS.ronda(mecA(),mid);
       if(S!==partida)return;
     }
-    if (!mid && G.FZ_ALBUM?.leyenda) {
-      const partida=S;
-      await G.FZ_ALBUM.leyenda(mecA());
-      if(S!==partida)return;
-    }
     if (G.FZ_PIXEL && B.id === 'shibuya') {
       const partida=S;
       await G.FZ_PIXEL.paso(mecA(),mid);

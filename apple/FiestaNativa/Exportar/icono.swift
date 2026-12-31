@@ -1,0 +1,27 @@
+// Ícono por capas y franja superior de tvOS, con el arte del juego. Uso: swift icono.swift carpeta_del_juego salida.xcassets
+import AppKit
+let juego = CommandLine.arguments[1], sal = CommandLine.arguments[2], fm = FileManager.default
+let arte = NSImage(contentsOfFile: juego + "/img/inicio/fiesta-v1.webp")!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: juego + "/fonts/baloo2.woff2") as CFURL, .process, nil)
+let familia = ((CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: juego + "/fonts/baloo2.woff2") as CFURL) as? [CTFontDescriptor])?.first).flatMap { CTFontDescriptorCopyAttribute($0, kCTFontFamilyNameAttribute) as? String } ?? "Helvetica"
+func letra(_ t: CGFloat) -> CTFont { CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: familia, kCTFontVariationAttribute: [2003265652: 800]] as CFDictionary), t, nil) }
+func rgb(_ h: Int, _ a: CGFloat = 1) -> CGColor { CGColor(red: CGFloat(h >> 16) / 255, green: CGFloat(h >> 8 & 255) / 255, blue: CGFloat(h & 255) / 255, alpha: a) }
+func pinta(_ w: Int, _ h: Int, _ ruta: String, opaca: Bool = false, _ f: (CGContext, CGFloat, CGFloat) -> Void) {
+  let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: (opaca ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast).rawValue)!; c.interpolationQuality = .high; f(c, CGFloat(w), CGFloat(h))
+  let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: ruta) as CFURL, "public.png" as CFString, 1, nil)!; CGImageDestinationAddImage(d, c.makeImage()!, nil); CGImageDestinationFinalize(d) }
+func fondo(_ c: CGContext, _ w: CGFloat, _ h: CGFloat, _ cx: CGFloat = 0.5) {
+  let o = CGPoint(x: w * cx, y: h * 0.5), g = CGGradient(colorsSpace: nil, colors: [rgb(0xffe9b0), rgb(0xffb35c), rgb(0xe8453c), rgb(0xb3202c)] as CFArray, locations: [0, 0.3, 0.75, 1])!
+  c.drawRadialGradient(g, startCenter: o, startRadius: 0, endCenter: o, endRadius: w * 0.62, options: .drawsAfterEndLocation); c.setFillColor(rgb(0xffffff, 0.1)); let r = w * 1.2
+  for k in 0..<16 { let a = CGFloat(k) * .pi / 8; c.move(to: o); c.addLine(to: CGPoint(x: o.x + cos(a) * r, y: o.y + sin(a) * r)); c.addLine(to: CGPoint(x: o.x + cos(a + .pi / 16) * r, y: o.y + sin(a + .pi / 16) * r)); c.closePath() }; c.fillPath() }
+func dibujo(_ c: CGContext, _ cx: CGFloat, _ cy: CGFloat, _ alto: CGFloat) { let a = alto * CGFloat(arte.width) / CGFloat(arte.height); c.saveGState(); c.setShadow(offset: CGSize(width: 0, height: -alto * 0.015), blur: alto * 0.04, color: rgb(0x5a0a10, 0.45)); c.draw(arte, in: CGRect(x: cx - a / 2, y: cy - alto / 2, width: a, height: alto)); c.restoreGState() }
+func rotulo(_ c: CGContext, _ s: String, _ cx: CGFloat, _ y: CGFloat, _ t: CGFloat, _ color: CGColor) {
+  func linea(_ m: CGTextDrawingMode, _ g: CGFloat, _ p: CGColor) { let l = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): letra(t), NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true])); c.setTextDrawingMode(m); c.setLineWidth(g); c.setLineJoin(.round); c.setStrokeColor(p); c.setFillColor(p); c.textPosition = CGPoint(x: cx - CGFloat(CTLineGetTypographicBounds(l, nil, nil, nil)) / 2, y: y); CTLineDraw(l, c) }
+  linea(.stroke, t * 0.26, rgb(0x5a0a10)); linea(.fill, 0, color) }
+func json(_ d: String, _ o: [String: Any]) { try! fm.createDirectory(atPath: d, withIntermediateDirectories: true); var o = o; o["info"] = ["author": "xcode", "version": 1]; try! JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]).write(to: URL(fileURLWithPath: d + "/Contents.json")) }
+func imagen(_ d: String, _ w: Int, _ h: Int, _ escalas: [Int], opaca: Bool = false, _ f: @escaping (CGContext, CGFloat, CGFloat) -> Void) { json(d, ["images": escalas.map { ["idiom": "tv", "scale": "\($0)x", "filename": "\($0).png"] }]); for e in escalas { pinta(w * e, h * e, d + "/\(e).png", opaca: opaca, f) } }
+let marca = sal + "/Marca.brandassets"; json(sal, [:])
+json(marca, ["assets": [["idiom": "tv", "role": "primary-app-icon", "size": "1280x768", "filename": "Grande.imagestack"], ["idiom": "tv", "role": "primary-app-icon", "size": "400x240", "filename": "Icono.imagestack"], ["idiom": "tv", "role": "top-shelf-image-wide", "size": "2320x720", "filename": "Ancha.imageset"], ["idiom": "tv", "role": "top-shelf-image", "size": "1920x720", "filename": "Franja.imageset"]]])
+for (n, w, h, e) in [("Grande", 1280, 768, [1]), ("Icono", 400, 240, [1, 2])] { let d = marca + "/\(n).imagestack"; json(d, ["layers": ["Letra", "Dibujo", "Fondo"].map { ["filename": "\($0).imagestacklayer"] }])
+  for k in ["Letra", "Dibujo", "Fondo"] { json(d + "/\(k).imagestacklayer", [:]); imagen(d + "/\(k).imagestacklayer/Content.imageset", w, h, e, opaca: k == "Fondo") { c, w, h in
+    switch k { case "Fondo": fondo(c, w, h); case "Dibujo": dibujo(c, w * 0.5, h * 0.56, h * 0.76); default: rotulo(c, "Kotodama Fiesta", w * 0.5, h * 0.09, h * 0.17, rgb(0xfff3c4)) } } } }
+for (n, w) in [("Ancha", 2320), ("Franja", 1920)] { imagen(marca + "/\(n).imageset", w, 720, [1, 2], opaca: true) { c, w, h in fondo(c, w, h, 0.68); dibujo(c, w * 0.7, h * 0.5, h * 0.9); rotulo(c, "Kotodama", w * 0.27, h * 0.5, h * 0.2, rgb(0xfff3c4)); rotulo(c, "Fiesta", w * 0.27, h * 0.27, h * 0.24, rgb(0xffd34d)) } }

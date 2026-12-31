@@ -39,7 +39,7 @@ let total=0,plazas=0;
 const reparto=['neko','fenix','tengu','kappa'];
 for(const [tipo,registro] of Object.entries(registros)){
   const lista=G[registro];
-  assert.equal(Object.keys(lista).length,{g:43,e:8,d:17,s:15}[tipo]);
+  assert.equal(Object.keys(lista).length,{g:43,e:8,d:18,s:15}[tipo]);
   for(const [id,juego] of Object.entries(lista)){
     const clave=tipo+':'+id;
     assert.equal(typeof juego.run,'function',clave);

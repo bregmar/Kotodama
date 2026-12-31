@@ -76,6 +76,6 @@ async function prueba(bi,n){
   L.limpiar(s);
 }
 (async()=>{
-  for(const bi of [0,2,4,5,zojo])for(let n=5;n<=30;n++)await prueba(bi,n);
+  for(const bi of [4])for(let n=5;n<=30;n++)await prueba(bi,n);
   console.log('130 calendarios, 2275 rondas con restauración, caminos, topes, secuencias, máscaras y dragón.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

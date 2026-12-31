@@ -1,0 +1,1 @@
+`festival.mp3`: canción del «Gran tambor del río» del arcade. Instrumental original generada con ElevenLabs Eleven Music (vía fal), con licencia de uso comercial. Va a 120 golpes por minuto exactos y el primer golpe cae en 0,018 s; la partitura está en `apple/FiestaNativa/Exportar/tambor.js`. Si se cambia la canción hay que volver a medir ese inicio.

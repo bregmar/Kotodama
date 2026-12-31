@@ -1,0 +1,28 @@
+/* Solo en la app de tele: el menú usa todo el ancho. */
+.ktv-on #app:has(.kfj-menu){max-width:none;padding:0}
+/* Con el control remoto: ⏯ pausa, mantenido abre el mapa. */
+body.remoto .kmd-hint .kmd-g{display:none}
+body.remoto .kmd-hint span::before{content:"⏯︎";margin-right:6px}
+body.remoto .kmd-hint span:first-child::after{content:" (mantén ⏯︎)"}
+body.remoto.tele-en .kmd-hint span:first-child::after{content:" (hold ⏯︎)"}
+/* El control remoto no tiene botones con número: «Siguiente» es ⏯ y se esconden los que no existen. */
+body.remoto .fz-gph span:has(>b+b){display:none}
+body.remoto .fz-gph span>b{font-size:0}
+body.remoto .fz-gph span>b::before{content:"⏯︎";font-size:13px}
+body.remoto #kmdpz .kmd-b .kmd-g{display:none}
+/* En la tele no se toca la pantalla. */
+.ktv-on .fz-cs3d::after{display:none}
+/* La tienda completa cabe en la tele, con el botón de salir a la vista. */
+.ktv-on .tn-shop .fz-it .fz-ico .fz-ii{width:46px;height:46px}
+.ktv-on .tn-shop .fz-cabin{padding-top:18px;padding-bottom:10px;gap:6px}
+.ktv-on .tn-shop .fz-keeper{width:78px}
+.fc-grupo{bottom:calc(50% + 205px)}
+#fzov .fz-sumo-ronda{top:66px}
+.fz-tag.fz-tmid.fz-fair:not(.fz-total) b{color:#ffdc7b!important}
+
+/* Salón de arcade: las medidas relativas a la caja (cqw, cqh), ya resueltas para la tele. */
+.fxa-filo{width:auto!important;height:calc(100% - 12px);max-width:calc(100% - 12px)}
+.fxa-filo canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+/* en la tele no se toca la pantalla */
+.fxa-controles{display:none!important}
+.fz-sitio{font-size:22px!important}.fz-sitio-aro{width:81px!important;height:81px}.fz-sitio strong{max-width:200px!important}

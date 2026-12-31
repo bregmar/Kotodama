@@ -1,0 +1,115 @@
+# Compila la app de Apple TV y la manda a TestFlight. Solo arranca cuando cambia ENVIO.txt en la rama de trabajo o a mano.
+name: Fiesta nativa a TestFlight
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-gmsuw6']
+    paths: ['apple/FiestaNativa/ENVIO.txt']
+permissions: { contents: read }
+concurrency: { group: fiesta-testflight, cancel-in-progress: false }
+jobs:
+  # Rápido y sin Mac: comprueba las llaves, registra el identificador y avisa si falta la ficha de la app.
+  registrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env: { IDENT: jp.kotodama.fiestanativa }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Llave de App Store Connect
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          for v in ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID; do test -n "${!v}" || { echo "::error::Falta el secreto $v"; exit 1; }; done
+          umask 077; printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$RUNNER_TEMP/llave.p8"
+          openssl pkey -in "$RUNNER_TEMP/llave.p8" -noout 2>/dev/null || { echo "::error::ASC_KEY_P8 no es una llave válida: hay que pegar el archivo completo"; exit 1; }
+      - name: Registrar la app
+        id: tienda
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install 'pyjwt[crypto]==2.10.1'
+          ASC_KEY_PATH="$RUNNER_TEMP/llave.p8" "$RUNNER_TEMP/py/bin/python" apple/FiestaNativa/Exportar/tienda.py preparar "$IDENT"
+      - name: Borrar la llave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/llave.p8"
+  enviar:
+    needs: registrar
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app
+      IDENT: jp.kotodama.fiestanativa
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Llave de App Store Connect
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          for v in ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID; do test -n "${!v}" || { echo "::error::Falta el secreto $v"; exit 1; }; done
+          umask 077; printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$RUNNER_TEMP/llave.p8"
+          openssl pkey -in "$RUNNER_TEMP/llave.p8" -noout 2>/dev/null || { echo "::error::ASC_KEY_P8 no es una llave válida: hay que pegar el archivo completo"; exit 1; }
+      - name: Registrar la app
+        id: tienda
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install 'pyjwt[crypto]==2.10.1'
+          ASC_KEY_PATH="$RUNNER_TEMP/llave.p8" "$RUNNER_TEMP/py/bin/python" apple/FiestaNativa/Exportar/tienda.py preparar "$IDENT"
+      - name: Preparar los recursos del juego
+        run: |
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          set -o pipefail
+          bash apple/FiestaNativa/Exportar/todo.sh 2>&1 | grep -v "Couldn't load texture" | tail -40
+      # MOTOR.txt dice con qué motor va el juego: «hermes» lo lleva ya compilado; cualquier otra cosa usa el del sistema.
+      - name: Elegir motor
+        id: motor
+        run: echo "cual=$(head -1 apple/FiestaNativa/MOTOR.txt | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: hermes
+        if: steps.motor.outputs.cual == 'hermes'
+        with: { path: hermes-listo, key: "hermes-${{ hashFiles('apple/FiestaNativa/Hermes/motor.sh') }}" }
+      - name: Compilar el juego para Hermes
+        if: steps.motor.outputs.cual == 'hermes'
+        run: |
+          set -o pipefail
+          [ -x hermes-listo/hermesc ] || bash apple/FiestaNativa/Hermes/motor.sh hermes-listo appletvos
+          D=apple/FiestaNativa/Datos/juego; cp apple/FiestaNativa/App/motor/*.js "$D/"
+          python3 -B apple/FiestaNativa/Exportar/une.py "$D" "$RUNNER_TEMP/todo.js"
+          hermes-listo/hermesc -w -O -Xes6-block-scoping -emit-binary -out "$D/todo.hbc" "$RUNNER_TEMP/todo.js"
+          cp hermes-listo/LICENSE "$D/licencia-hermes.txt"; test -s "$D/todo.hbc"; test -s "$D/licencia-hermes.txt"
+      - name: Compilar
+        run: |
+          set -o pipefail; H="$PWD/hermes-listo"; C=(SWIFT_ACTIVE_COMPILATION_CONDITIONS=TIENDA)
+          if [ "${{ steps.motor.outputs.cual }}" = hermes ]; then
+            C=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=TIENDA HERMES" 'OTHER_SWIFT_FLAGS=-Xcc -DKTV_HERMES=1' 'GCC_PREPROCESSOR_DEFINITIONS=KTV_HERMES=1' "HEADER_SEARCH_PATHS=$H/include" CLANG_CXX_LANGUAGE_STANDARD=gnu++20 "OTHER_LDFLAGS=-framework Accelerate $H/appletvos/libhjs.a")
+          fi
+          xcodebuild -project apple/FiestaNativa/FiestaNativa.xcodeproj -scheme FiestaNativa -configuration Release -destination 'generic/platform=tvOS' \
+            MARKETING_VERSION=0.1.0 CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" "${C[@]}" CODE_SIGNING_ALLOWED=NO \
+            -archivePath "$RUNNER_TEMP/F.xcarchive" archive 2>&1 | grep -E 'error:|ARCHIVE' | sort -u
+      - name: Firmar y enviar a TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          EQUIPO: ${{ steps.tienda.outputs.equipo }}
+        run: |
+          O="$RUNNER_TEMP/o.plist"; plutil -create xml1 "$O"
+          plutil -insert method -string app-store-connect "$O"
+          plutil -insert destination -string upload "$O"
+          plutil -insert signingStyle -string automatic "$O"
+          plutil -insert teamID -string "$EQUIPO" "$O"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$O"
+          plutil -insert testFlightInternalTestingOnly -bool true "$O"
+          set -o pipefail
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/F.xcarchive" -exportPath "$RUNNER_TEMP/salida" -exportOptionsPlist "$O" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/llave.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | grep -vE '^\s*$' | tail -40
+      - name: Borrar la llave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/llave.p8"
