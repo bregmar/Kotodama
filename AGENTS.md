@@ -42,7 +42,7 @@ Es un bundle recortado. Solo existe lo que aparece en `window.THREE={...}` al fi
 - Pixel art del RPG: canvas 2D con píxeles nítidos (`imageSmoothingEnabled=false`), escala entera.
 
 ### Publicación y caché
-- `version.json` (`{"v": N}`) y `const C = 'kotodama-vN'` en `sw.js` deben coincidir. **Los sube solo quien publica (no en tu PR)**.
+- `version.json` (`{"v": N}`) y `const C = 'kotodama-vN'` en `sw.js` deben coincidir. **Los sube solo quien publica**.
 - `sw.js` lee los scripts de `index.html` solo; un script nuevo solo se agrega a `index.html`. **El archivo debe existir en el mismo commit antes de listarlo** en index.html (si no, el service worker falla al instalar y la app se rompe sin internet).
 - Imágenes, modelos y sonidos van a la caché `kotodama-media`, que no se borra entre versiones. Si cambias un archivo de media, cámbiale el nombre (p. ej. `-v2`) para que los aparatos lo bajen de nuevo.
 - No quites `latest()`, `bust`, `inject` ni `codeSameVer` de sw.js.
@@ -92,8 +92,8 @@ python3 -m http.server 8000
 
 Claude trabaja en paralelo en muchas ramas `claude/*`. Para no pisarse:
 
-1. **Nunca hagas push a `main`.** Trabaja en una rama propia (p. ej. `codex/<tema>`) y abre un Pull Request **sin unirlo**. Mario o Claude lo revisan y publican.
-2. **No subas la versión** (`version.json`, `const C` en `sw.js`): la sube quien publica.
+1. **Nunca hagas push a `main`.** Trabaja en una rama propia (p. ej. `codex/<tema>`) y abre un Pull Request **sin unirlo**. Mario o Claude lo revisan y publican. Excepción: si Mario te pide publicar en la sesión, une tú el PR siguiendo «Publicar la web».
+2. **No subas la versión** (`version.json`, `const C` en `sw.js`) salvo que publiques tú: la sube quien publica.
 3. **Antes de empezar, mira los PR abiertos** (`gh pr list` o la pestaña Pull requests) y **no toques los mismos archivos que un PR abierto de Claude**. Si necesitas cambiar un archivo que otro PR toca, hazlo en un archivo nuevo que se cargue después (patrón usado en todo el repo: `fiesta-<tema>.js` que envuelve o extiende funciones de `G`/`K`) o espera a que se una.
 4. Prefiere **archivos nuevos y ganchos** a reescribir archivos grandes compartidos (`fiesta.js`, `app.js`, `rpg-pixel-pelea.js`). Cambios mínimos en archivos compartidos.
 5. Un script nuevo: créalo, y en el mismo commit agrégalo a `index.html` en el lugar correcto del orden (después de lo que usa). Nunca listes un archivo que no existe.
@@ -102,6 +102,19 @@ Claude trabaja en paralelo en muchas ramas `claude/*`. Para no pisarse:
 8. PR en español: qué cambia, qué archivos, cómo se probó, capturas antes/después.
 9. No borres ni renombres funciones globales existentes (`G.FZ_*`, `K.*`): otros archivos dependen de ellas.
 10. No agregues dependencias externas, CDNs nuevos ni servicios de pago.
+
+## Publicar la web
+
+Vale para Claude y para Codex, este último solo cuando Mario se lo pide. Una publicación a la vez:
+
+1. `git fetch origin main` y une `main` a tu rama. Si hay un PR abierto que ya sube la versión, espera a que se una.
+2. Corre las pruebas de lo que cambiaste en `tools/`. Si tocaste la Fiesta, también `bash apple/FiestaNativa/Exportar/revisa.sh`, que debe terminar en «BIEN». Comprueba que el juego abre sin errores en la consola.
+3. Sube la versión: el número de `version.json` en `main` más uno, y el mismo en `const C = 'kotodama-vN'` de `sw.js`.
+4. Abre el PR contra `main`. Justo antes de unirlo, vuelve a mirar `main`: si otro publicó entretanto, une `main` otra vez y toma el número siguiente. Nunca `push --force` ni push directo a `main`.
+5. Une el PR y comprueba que termina bien «pages build and deployment».
+6. Anota en `CODEX-LOG.md` la versión, los archivos, lo probado y lo que no se probó. Si algo salió mal, publica una versión nueva que lo revierta con `git revert`.
+
+Publicar la web no actualiza el Apple TV: ese envío va aparte.
 
 ## Apple TV
 
