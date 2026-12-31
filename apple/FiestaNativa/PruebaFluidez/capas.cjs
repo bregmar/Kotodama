@@ -10,6 +10,9 @@ const juego=leer('fiesta'), dib=leer('dibujo');
 usa('var etapa={s:{},cam:{},r:{domElement:{width:1920,height:1080,isConnected:true}},'+
     juego.slice(juego.indexOf('  cubierto(now) {'),juego.indexOf('  loop(now) { if (this.dead)'))+'};');
 usa('var PANTALLA={vivas:[etapa.r]},MED=[],HUL=[],G={_fz:()=>({st:etapa})},MOV=[],nReloj=()=>0,aire=()=>{},vigila=()=>{},tomaDe=()=>pedidos++,LIBERA={cuadro(){}},ENTIBIA=0,CUA=0,TF=0,TU=0,MEDN=10000,pedidos=0,explicito=false; etapa.keep=new Set([etapa.s]); function pulso(dt){AHORA+=dt*1000;etapa.r._dio=explicito}');
+// La prueba simula una capa sin posprocesado, pero usa el búfer del motor.
+usa(dib.slice(dib.indexOf('var AIRE='),dib.indexOf(';',dib.indexOf('var AIRE='))+1));
+assert.equal(h.AIRE.length,36);
 usa(dib.slice(dib.indexOf('function cuadro(dt)'),dib.indexOf('// Foto de un lienzo')));
 const S=h.etapa, frame=()=>h.cuadro(1/60);
 for(const cls of ['fz-mpov','kc-vs','fq-ov','ru-ov']){

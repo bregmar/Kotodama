@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1056](https://github.com/bregmar/Kotodama/pull/1056) · Apple TV · Pruebas de capas y catálogo
+
+- El doble del motor toma AIRE del código real. El ensayo en Node incluye Fútbol del Cometa, 89 pruebas y 20 configuraciones de equipo.
+- Pasaron capas, 90 000 cuadros de reloj y ambos lotes sobre los dos orígenes.
+- Quedan la validación de Metal y la fluidez física.
+
 ## 2026-12-31 · [PR #1055](https://github.com/bregmar/Kotodama/pull/1055) · Apple TV · Fútbol del Cometa
 
 - Juego nuevo de tres contra uno con cuatro tiros, camisetas, jugadas simultáneas y símbolos por mando. El catálogo de tvOS pasa a 89 pruebas y conserva 35 arcades.
