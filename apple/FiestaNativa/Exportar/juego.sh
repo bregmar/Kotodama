@@ -88,6 +88,9 @@ for m in re.finditer(r'<style>(.*?)</style>|<link rel="stylesheet" href="(?!http
 open(sys.argv[1]+'/pagina.css','w').write('\n'.join(r))
 P
 mkdir -p "$D/ui/img/tele" && cp apple/FiestaNativa/Exportar/arte/tren.png "$D/ui/img/tele/" && find "$D/ui" -name '*.heic' -delete; rsync -a --include='*/' --include='*.webp' --include='*.png' --include='*.svg' --include='*.jpg' --include='*.mp4' --exclude='*' --exclude='pj3d' img/fiesta img/inicio img/titulo img/lugares "$D/ui/img/" && rm -rf "$D/ui/img/fiesta/pj3d" && cp img/*.png img/*.webp "$D/ui/img/" 2>/dev/null; du -sh "$D/ui"
+# El retrato antiguo de Kodama recorta la hoja y conserva un suelo blanco.
+# También los lectores antiguos de la silueta deben recibir el cuerpo completo.
+cp "$D/ui/img/fiesta/pj-cut/kodama-luz.webp" "$D/ui/img/fiesta/pj-cut/kodama.webp" || exit 1
 # tvOS no siempre abre WebP: pasan a HEIC con transparencia
 heic() { sips -s format heic -s formatOptions 85 "$1" --out "${1%.webp}.heic" > /dev/null 2>&1 && rm "$1"; }; export -f heic
 swift apple/FiestaNativa/Exportar/fotos.swift img/fiesta/clips "$D/ui/img/fiesta/fotos" && cp apple/FiestaNativa/Exportar/fotos/*.jpg "$D/ui/img/fiesta/fotos/" # fotos de la lista: de los videos y, los juegos sin video, de la pantalla

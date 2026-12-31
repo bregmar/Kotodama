@@ -25,8 +25,29 @@ for(let i=0;i<4;i++){
 pasa(s,2.2);
 for(let i=0;i<3;i++){
  M.orientar(s,3,i===0?-1:i===2?1:0,-(i===1));M.accion(s,3,true);
- if(i<2){pasa(s,4.23);assert(s.ps[i].fuera)}
+ if(i<2){pasa(s,8.65);assert(s.ps[i].fuera)}
 }
-assert.equal(s.reloj,1.75);pasa(s,1.2);M.orientar(s,2,0,1);M.accion(s,2,true);pasa(s,.65);
+assert(s.reloj>6);
+for(const demora of [0,.05,.18,.60,1,1.22]){
+ const copia=JSON.parse(JSON.stringify(s));copia.evento=()=>{};copia.azar=Math.random;
+ pasa(copia,demora);M.orientar(copia,2,0,1);M.accion(copia,2,true);pasa(copia,7.1);
+ assert.equal(copia.win,Number(demora<.1||demora>1.15));
+}
+pasa(s,.40);M.orientar(s,2,0,1);M.accion(s,2,true);pasa(s,7);
 assert.equal(s.win,0);
 console.log('BIEN · Reparto privado en 15 configuraciones, aviso, caducidad, liberación, acusación final.');
+// Ventana mínima con distintas fases entre el botón y el fotograma.
+const fs=require('node:fs');
+const fuente=fs.readFileSync(path.resolve(process.argv[2],'fiesta-eq-mascaras.js'),'utf8');
+const ritmo=new Function(fuente.slice(fuente.indexOf('function ritmoTV'),fuente.indexOf('function rostro('))+';return ritmoTV;')();
+const duracion=+fuente.match(/ritmoTV\(esta,(\.\d+)\)/)[1];
+for(const hz of [30,60]){
+ for(let offset=0;offset<100;offset++){
+  const cierre=Array.from({length:hz},(_,i)=>ritmo((i+offset/100)/hz,duracion));
+  const n=cierre.filter(x=>x===1).length;
+  assert(hz===30?n>=3&&n<=4:n>=7&&n<=8);
+  assert(cierre.every(x=>x>=0&&x<=1));
+ }
+}
+assert(fuente.includes("k==='hakuryu'?'-frente489':'-luz'"));
+console.log('BIEN · Guiño de 290 ms con 100 desfases a 30 y 60 Hz.');

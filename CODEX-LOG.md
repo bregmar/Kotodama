@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1073](https://github.com/bregmar/Kotodama/pull/1073) · Apple TV · El guiño secreto en las cuatro esquinas
+
+Ajusté los párpados de los 19 retratos, el recorte de Kodama y la apertura de los dos monjes. El guiño dura 290 ms, sin pista de cabeza ni de reloj. El duelo final pide reflejos. Pasaron 15 combinaciones, 100 desfases a 30 y 60 Hz y 1800 partidas CPU. La imagen prueba-antigua reproduce el retrato heredado. Falta medir percepción en familia.
+
 ## 2026-12-31 · [PR #1072](https://github.com/bregmar/Kotodama/pull/1072) · Apple TV · La postal de los seis sellos de Katsuō-ji
 
 Antes no había postal. Ahora cuesta seis fichas y seis estaciones distintas dibujan un daruma y dan un goshuin al completar la hoja. La captura reúne las seis fases del juego. Pasaron doce rutas, dos sentidos, dos vueltas y restauraciones. Queda probarlo en televisor.
