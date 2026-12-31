@@ -40,6 +40,7 @@ N.insert(N.index('fiesta-japon'),'diamante')
 N.insert(N.index('fiesta-japon'),'farol')
 N.insert(N.index('fiesta-japon'),'postal')
 N.insert(N.index('fiesta-japon'),'retos')
+N.insert(N.index('fiesta-japon'),'balizas')
 N.insert(N.index('fiesta-japon'),'huellas')
 N.insert(N.index('fiesta-japon'),'practica')
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
@@ -66,6 +67,7 @@ python3 apple/FiestaNativa/Exportar/esperas.py "$D"
 python3 apple/FiestaNativa/Exportar/huellas.py "$D"
 python3 apple/FiestaNativa/Exportar/carrera.py "$D"
 python3 apple/FiestaNativa/Exportar/retos.py "$D"
+python3 apple/FiestaNativa/Exportar/balizas.py "$D"
 python3 apple/FiestaNativa/Exportar/continuidad.py "$D"
 # voces: solo grabaciones y a su velocidad; sin sílabas ni murmullos fabricados
 python3 - "$D" <<'P'

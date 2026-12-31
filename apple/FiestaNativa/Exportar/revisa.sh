@@ -17,4 +17,5 @@ touch "$T/juego/pagina.css"; python3 -B apple/FiestaNativa/Exportar/portada.py "
 for f in "$T"/juego/*.js; do node --check "$f"; done
 node apple/FiestaNativa/PruebaGuardado/daruma.cjs "$T/juego"
 node apple/FiestaNativa/PruebaGuardado/retos.cjs
+node apple/FiestaNativa/PruebaGuardado/balizas.cjs "$T/juego"
 echo "BIEN: $(ls "$T"/juego/*.js | wc -l) guiones; horno $(sed "s/.*'\(.*\)'.*/\1/" "$T/juego/horno-version.js")"
