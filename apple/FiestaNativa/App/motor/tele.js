@@ -25,7 +25,7 @@ window.barraTele=()=>{ const t=performance.now(); if(t-vista<160||!K.games.FZ_GP
 // En el minijuego: los botones de cada jugador con los símbolos de su mando, cada uno en su lugar físico; el que se pulsa se hunde.
 const CAJA={U:[50,0],L:[0,46],R:[100,46],D:[50,92],'*':[50,46],B:[118,46]}; let grupos=null, gf='';
 const mandosEnJuego=()=>{ const G=K.games,GP=G.GP,V=G.FZ_GPSVG; if(!grupos){grupos=document.createElement('div');grupos.id='tvmando';grupos.setAttribute('aria-hidden','true');document.body.appendChild(grupos)}
-  if(!GP||!G.FZ_CURM||document.querySelector('.fz-mi,#kmdpz,.fzr,.fq-cargando')){ if(gf){gf='';grupos.hidden=true} return }
+  if(!GP||!G.FZ_CURM||document.querySelector('.fz-mi,#kmdpz,.fzr,.fc-pads,.fq-cargando')){ if(gf){gf='';grupos.hidden=true} return }
   const P=[...navigator.getGamepads()].filter(Boolean), L=[];
   P.forEach((gp,k)=>{ let i=null,T=null; try{i=GP.playerOf(k);T=i!=null?GP.targetsOf(i):null}catch(e){} if(!T||!T.controls.length||!T.controls.some(c=>c.classList.contains('ktv-physical')))return;
     const f=GP.famOf(gp), lug=T.pos&&f==='sr'?GP.srCod(T.pos,!!T.stick):T.pos, b=[]; if(T.stick)b.push(['s',T.stick]); if(T.btns.length<=4)T.btns.forEach((x,q)=>{const c=lug?lug[q]:null;if(c&&CAJA[c])b.push([c,x])}); for(const d in T.arw)if(!b.some(z=>z[1]===T.arw[d]))b.push(['a'+d,T.arw[d]]);

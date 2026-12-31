@@ -3,7 +3,10 @@
 set -eu
 d=$1
 grep -q 'RULETAS FIN' "$d/ruletas.txt"
-grep -q 'REPASO FIN 44 de 44' "$d/repaso.txt"
+# El simulador alterna el catálogo de 89 pruebas entre los dos lotes.
+n=$(sed -n 's/.*REPASO 89 juegos, lote de \([0-9]*\).*/\1/p' "$d/repaso.txt" | tail -1)
+[[ "$n" == 45 || "$n" == 44 ]]
+grep -Eq "REPASO FIN $n de $n( |$)" "$d/repaso.txt"
 grep -q 'REPASO ARCADE 35 de 35' "$d/repaso.txt"
 if grep -E 'REPASO ROTO|RULETA ROTA|RULETA [0-9]+ TIEMPO|KTV JS ' "$d/repaso.txt" "$d/ruletas.txt"; then
   echo 'Falló la simulación de Fiesta' >&2
