@@ -256,8 +256,11 @@ function escena(cv,demo=false,ligero=false){
   const g=cv.getContext('2d',{alpha:false}),fondo=dojo(),objetivos=[abanico(false),abanico(true)];
   const {texto,oval,caja,forma,raya}=pincel(g);
   const calma=ligero||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // Preguntar el tamaño rehace la página: basta uno de cada ocho cuadros.
+  let turno=0,w=0,h=0;
   function ver(s,cuenta=0){
-    const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+    if(!w||!h||!(++turno%8)){w=cv.clientWidth;h=cv.clientHeight;}
+    if(!w||!h)return;
     const k=Math.min(devicePixelRatio||1,ligero?1:1.7,1540/w,1540/h);
     const W=Math.round(w*k),H=Math.round(h*k);
     if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}

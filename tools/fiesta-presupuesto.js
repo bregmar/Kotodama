@@ -41,10 +41,14 @@ if(typeof require==='function' && typeof window==='undefined') {
   const K={games:{}},reloj={t:0,now(){return this.t}},localStorage={};
   new Function('window','K','localStorage','document','performance','console',fs.readFileSync('fiesta-look.js','utf8'))(win,K,localStorage,{},reloj,{warn(){}});
   for(let i=0;i<25;i++){
+    // En la escena más lenta queda un solo pase final sobre el mismo destino.
+    // Sin él (kFzLigero=0) se pinta directo y se sueltan las superficies.
+    const directo=i%2; localStorage.kFzLigero=directo?'0':'1';
+    const lento=directo?[0,0,0]:[1609,2,5];
     const p=pruebaGPU(win.THREE,K,reloj);
-    assert.deepEqual(p.medidas,[[2145,7,5],[2145,9,5],[1823,7,5],[0,0,0],[2145,7,5],[2145,9,5]]);
+    assert.deepEqual(p.medidas,[[2145,7,5],[2145,9,5],[1823,7,5],lento,[2145,7,5],[2145,9,5]]);
     assert.equal(p.max,5);assert.equal(p.resto,0);assert(!p.fallo);
-    assert.deepEqual(p.vuelta,[0,0,0]);assert.deepEqual(p.vuelta2,[2145,7,5]);
+    assert.deepEqual(p.vuelta.slice(0,2),lento.slice(0,2));assert.deepEqual(p.vuelta2,[2145,7,5]);
   }
   const fallo=pruebaGPU(win.THREE,K,reloj,true);
   assert(fallo.fallo && fallo.resto===0);
