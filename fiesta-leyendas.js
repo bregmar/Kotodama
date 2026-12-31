@@ -318,8 +318,10 @@ async function reto(A,f,tipo,i){
 async function ronda(A,mid){
   const s=A.S;
   if(!s.mec||s.test||s.rounds<5||s.pl.length<2||localStorage.kFzLeyendas==='0')return;
+  // Pedido de Mario (2026-12-30): nada de preguntas al azar a mitad de la
+  // partida. Solo quedan las estaciones del jardín, que no preguntan.
   const id=eventos[G.FZ_BOARDS[s.bi]?.id];
-  if(!id)return;
+  if(id!=='jardin')return;
   const f=s.mec.relatos ||= {dia:fecha(s,id==='isla')};
   if(f.r===s.round){
     if(!capas.has(s)&&(f.par||f.tipo===4||f.tipo!=null&&f.tipo<4))ambiente(s,f.tipo,f.par);

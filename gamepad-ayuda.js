@@ -92,6 +92,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
     'g:omikuji': { b: ['Atrapa solo el 大吉'] },
     'g:ojos': { s: 'Mueve el pincel (también la cruceta)', b: ['Mantén para pintar'] },
     'd:hata': { b: ['Bandera roja', 'Bandera blanca'], a: 'Izquierda = bandera roja · derecha = bandera blanca' },
+    'd:janken': { b: ['Piedra', 'Papel', 'Tijera'], p: ['L', 'D', 'R'] },
     'd:mame': { b: ['Ventana del centro', 'Ventana de la derecha', 'Ventana de la izquierda'], p: ['D', 'R', 'L'], o: [2, 0, 1] },
     'd:karuta': { b: ['Carta de arriba a la izquierda', 'Carta de arriba a la derecha', 'Carta de abajo a la izquierda', 'Carta de abajo a la derecha'], p: ['L', 'U', 'D', 'R'] },
     'd:maneki': { t: 'Toca el distinto' },
@@ -146,7 +147,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
       // de los botones para enviar toques, incluso con los controles girados.
       if (K.tv?.hidePads) for (const el of T.controls) {
         // Conservamos las opciones que forman parte del tablero (p. ej., cartas).
-        if (el.matches('.fz-pad,.fz-pad2,.fzv-pad,.stick') && !el.matches('.hn-pad') &&
+        if (el.matches('.fz-pad,.fz-pad2,.fzv-pad,.stick') && !el.matches('.hn-pad,.jk-pad') &&
             !el.querySelector('[data-rd],canvas')) {
           hidden.add(el);
           if (!el.classList.contains('ktv-physical')) el.classList.add('ktv-physical');

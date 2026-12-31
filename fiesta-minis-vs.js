@@ -132,7 +132,7 @@ const planos = {
   // Elevación, desplazamiento hacia el objeto de juego (en alturas).
   avion: [.19, .16], mame: [.28, 0], tronco: [.39, 0],
   sushi: [.43, .24], koma: [.36, .29], kaze: [.23, .32],
-  zen: [.18, 0], oni: [.56, 0], maneki: [.26, 0], hata: [.34, .12]
+  zen: [.18, 0], oni: [.56, 0], maneki: [.26, 0], hata: [.34, .12], janken: [.24, 0]
 };
 // Cada remate conserva la duración del juego. El movimiento de la cámara
 // acompaña la trayectoria de la jugada, con una pausa final para leerla.
@@ -148,6 +148,7 @@ const perfiles = {
   oni:    ['#a7352d',-.20, .17, .86, 'La gran fuga'],
   maneki: ['#c0445e', .14, .28, .90, 'Ojo de gato'],
   hata:   ['#c32941',-.10, .20, .88, 'Banderas'],
+  janken: ['#b8323c', .13, .24, .90, '¡Jan, ken, pon!'],
   kendo:  ['#334990',-.13, .14, .83, '¡Men!'],
   cuerda: ['#8c4231', .16, .25, .92, 'Tira y afloja'],
   karuta: ['#187859',-.17, .26, .92, 'Cartas de karuta'],

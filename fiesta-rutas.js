@@ -1194,8 +1194,7 @@ async function ligero(p,S,i,A){
       quieto:true,listo:vivo,rotulo(){},mover(ms,fn){if(!vivo())return false;fn(1);return true;},
       elegir(h,t,botones,des,auto){
         if(!vivo())return -1;
-        if(!A.human(i))return auto;
-        return Promise.race([cierre,A.ask('<h3>'+h+'</h3><p>'+t+'</p>',botones,des,'fz-encuentro fz-viaje-elige')]);
+        return auto;
       }
     });
   }finally{
