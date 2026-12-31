@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1082](https://github.com/bregmar/Kotodama/pull/1082) · Apple TV · Torneos de precisión en los mundos secretos
+
+Sobre #1081. Nara, Yasaka, Katsuō-ji, Kasuga y Zōjō-ji puntúan cada etapa. En la aldea, acertar despierta ojos del paisaje y el séptimo ya no cancela los intentos de los demás. El espejo del lago tiene una manga al entrar. Miyajima, Sora y el taller de la estrella ofrecen un reto opcional de marca personal por dos fichas. Siguen los torneos arcade de Shibuya y el jardín de color. Ensayados 81 torneos simulados, empates, reanudación, salida y pausa. Pasaron 227 guiones. La captura anterior muestra la vista de la aldea compacta y las nuevas muestran las capas de puntería y puntuación aisladas en Chromium. Falta probar el mando y el ritmo en la tele.
+
 ## 2026-12-31 · [PR #1081](https://github.com/bregmar/Kotodama/pull/1081) · Apple TV · Carrera por las seis estampas de Katsuō-ji
 
 En las partidas nuevas, las seis paradas físicas 2, 7, 11, 16, 21 y 25 aceptan cualquier orden y no cuestan fichas. Se retiran el goshuin, su portal y el tope de rondas. La tinta aparece al contacto con el sello. El sexto guarda el podio y gana de inmediato, sin premios capaces de cambiar al ganador. Las partidas anteriores conservan las reglas anteriores. Probados 84 recorridos dirigidos sin saldo, guardado de tinta, duplicados, ronda 101 y 226 guiones. Capturas de la postal con el código exportado en Chromium. Faltan una carrera física y la prueba de mandos.
