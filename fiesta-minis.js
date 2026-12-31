@@ -719,12 +719,12 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   const place = (cam, vp) => {
     if (box.style.display === 'none') { box.style.display = ''; medidas = null; }
     const rect = X().localRect;
-    if (!medidas || ++edad >= 12 || performance.now() - medidas.t > 250 || medidas.w !== innerWidth || medidas.h !== innerHeight) {
+    if (!medidas || ++edad >= 12 || Date.now() - medidas.t > 250 || medidas.w !== innerWidth || medidas.h !== innerHeight) {
       // Medir primero, pintar al final. El reloj cambia con la orientación,
       // el área segura y algunas pruebas que lo colocan en el centro.
       const frame = K.tv?.frame() || null;
       const dial = rect(box.parentElement?.querySelector('.fz-clock'), frame);
-      medidas = { t: performance.now(), w: innerWidth, h: innerHeight, frame, r: rect(st.r.domElement, frame), reloj: dial?.width ? dial : null };
+      medidas = { t: Date.now(), w: innerWidth, h: innerHeight, frame, r: rect(st.r.domElement, frame), reloj: dial?.width ? dial : null };
       medidas.cabecera = medidas.reloj && rect(box.parentElement.querySelector('.fz-top'), frame);
       edad = 0; tallas.length = 0;
     }
