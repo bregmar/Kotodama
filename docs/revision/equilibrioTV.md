@@ -7,7 +7,7 @@ Porcentaje de victorias de la persona que juega sola. La primera columna usa 400
 | estatuas | 65,2 % | 49,8 % | 48,5 % | 47,8 % |
 | esquinas | 53,2 % | 53,7 % | 53,7 % | 53,7 % |
 | temari | 58,5 % | 48,2 % | 50,3 % | 46,5 % |
-| guino | 48,5 % | 49,2 % | 48,8 % | 48,7 % |
+| guino | 48,5 % | 51,7 % | 51,2 % | 51,2 % |
 | ninja | 36,0 % | 46,0 % | 49,8 % | 48,8 % |
 | kanabo | 41,0 % | 47,2 % | 51,7 % | 50,8 % |
 | mamoru | 44,5 % | 46,5 % | 50,3 % | 50,2 % |

@@ -60,11 +60,11 @@ v('fiesta-eq-oni.js',
     if(!s.reloj){s.ver=false;cambiar(s,'ocultar',1.65);}
     return;
   }"""),
- ("s.m>1?.85:Math.min", "s.m>1?1.75:Math.min"),
+
  ("const textos=[","const tv=(a,b)=>window.KFJ?.en?b:a;\nconst textos=["),
  ("'Solo mira tu papel. Los demás apartan la vista.','Elige a alguien con la palanca y pulsa para guiñar o acusar.','Un ojo cerrado delata al oni. Cada detective tiene una acusación.'",
   """tv('En tu turno, mira tu papel a solas.','Look at your role when your turn comes.'),
-   tv('Oni, señala una cara y confirma para dormirla. Duerme a todos para ganar.','Oni, point at a face and confirm to put it to sleep. Put everyone to sleep to win.'),
+   tv('Oni, elige y confirma antes de los últimos 2 s. Duerme a todos para ganar.','Oni, choose a face and confirm before the last 2 seconds. Put everyone to sleep to win.'),
    tv('Detectives, acusen al que cierra un solo ojo. Un voto por persona. Basta un acierto.','Detectives, accuse the one who closes just one eye. One vote each. One correct vote wins.')"""),
  ("'Evita el farol del oni.','Elige una dirección en secreto.','ELEGIR','Confirma antes de que suene la campana.'",
   """tv('Escóndete del oni durante 5 noches.','Hide from the oni for 5 nights.'),tv('Señala un farol en secreto.','Point at a lantern in secret.'),tv('ELEGIR','PICK'),tv('Confirma a tiempo o el oni te atrapa.','Confirm in time or the oni catches you.')"""),
@@ -128,3 +128,59 @@ v('fiesta-eq-mascaras.js',
  ("h*.216:centro", "h*.223:centro"),
  ("const radio=d*(guino?v?.147:.144:v?.103:.111);","const radio=d*(guino?v?.147:.139:v?.103:.102);"),
  ("if(!guino)actor(rey,w/2,centro+d*.093,d*.19,true);","if(!guino)actor(rey,w/2,centro+d*.095,d*.18,true);"))
+# Guiño. Cada párpado se calibró sobre una toma concreta. No heredar un
+# recorte de la tienda o de selección, aunque se cambie allí en el futuro.
+v('fiesta-eq-mascaras.js',
+ ('foto.src=m===3&&k==="hakuryu"?"img/fiesta/pj-cut/hakuryu-frente489.webp":G.FZK?.pjCut?.(k)||\'img/fiesta/pj-cut/\'+k+\'.webp\';',
+  """foto.src=m===3&&ojos[k]?'img/fiesta/pj-cut/'+k+(k==='hakuryu'?'-frente489':'-luz')+'.webp':
+      G.FZK?.pjCut?.(k)||'img/fiesta/pj-cut/'+k+'-luz.webp';"""),
+ ("const pos=[[.18,.50]", """// El icono queda hacia el interior. La posición de cada dirección
+// nunca se reasigna al quedarse dormido un detective.
+const rincones=[[.148,.264],[.82,.264],[.852,.736],[.18,.736]];
+const pos=[[.18,.50]"""),
+ ("const x=w/2+(pos[i][0]-.5)*escalaX*(guino?1:1.22);",
+  """const separado=guino&&w>=h*1.45;
+        const x=separado?w*rincones[i][0]:w/2+(pos[i][0]-.5)*escalaX*(guino?1:1.22);"""),
+ ("const y=guino?centro+", """const y=separado?h*(s.ps.length===4?rincones[i][1]:s.ps.length===2?.5:i===1?.25:.66):guino?centro+"""),
+ ("if(i%2===0)flecha(g,x,y,radio,ang,tono);",
+  """if(separado&&i%2){
+            const lado=i===1?-1:1;
+            flecha(g,x+lado*radio*1.55,y+lado*radio*1.375,radio,ang,tono);
+          }else if(i%2===0)flecha(g,x,y,radio,ang,tono);"""),
+ ("-gui*.068",""),
+ ("nota=window.KFJ?.en?'Point at a face and confirm. One vote each.':'Señala una cara y confirma. Un voto por detective.';", """const duelo=s.ps.filter(p=>!p.fuera).length===2;
+      nota=duelo?(window.KFJ?.en?'Final duel. Confirm as soon as you see the wink. Just one try!':'Duelo final. Confirma en cuanto veas el guiño. ¡Solo un intento!'):
+        (window.KFJ?.en?'Point at a face and confirm. One vote each.':'Señala una cara y confirma. Un voto por detective.');
+      if(s.reloj<=2)aviso=window.KFJ?.en?'Last votes':'Últimos votos';"""),
+
+
+ ("const cerrar=(t,d)=>t<0||t>=d?0:Math.min(1,t/.065,(d-t)/.075);","const cerrar=ritmoTV;"),
+ ("cerrar(esta,.49)","ritmoTV(esta,.29)"),
+ ("const par=dormido?1:juego&&!gui?cerrar(s.t-s.cambio-p.parpadeo,.212):0;",
+  """const tiempo=s.t-s.cambio-p.parpadeo;
+          const par=dormido?1:juego&&!gui?Math.max(cerrar(tiempo,.214),cerrar(tiempo-(p.intervalo??3),.23)):0;"""),
+ ("if(eligeTV)etiqueta(cuenta+' s',w*.855,h*.067,cuenta<=2?rojo:oro,fs*1.05,w*.126);",
+  """if(eligeTV)etiqueta(cuenta+' s',w*(m===3?.5:.855),h*(m===3?.50:.067),cuenta<=2?rojo:oro,fs*1.05,w*.126);"""))
+v('fiesta-eq-oni.js',
+ ("p.parpadeo=.9+s.azar()*3.2;", """p.parpadeo=.42+s.azar()*2.05;
+      p.intervalo=2.15+s.azar()*1.33;
+      if(p.i===s.oni)p.espera=.38+s.azar()*3.39;"""),
+ ("if(s.modo===3&&!solo&&vecinos(s).length===1&&s.m>1&&s.guino<0)return;", """if(s.modo===3){
+      // Reloj público idéntico. Cinco segundos para guiñar, dos más para votar.
+      if(solo&&s.reloj<=2)return;
+      if(!solo&&vecinos(s).length===1&&p.voto&&destino===s.oni){
+        const demora=s.t-s.guino;
+        if(s.guino<0||demora<.10||demora>1.15){p.voto=false;return}
+      }
+    }"""),
+ ("s.modo===3?6.6:s.limite", "s.modo===3?7:s.limite"),
+ ("s.reloj=vecinos(s).length===1&&s.m>1?.85:Math.min(2.6,Math.max(1.7,s.reloj));",""))
+# El material se lee una sola vez. Sin lectura de píxeles ni superficies
+# nuevas durante el juego, incluso al cerrar los dos ojos de los cuatro.
+trazo=caras[caras.index('    if(a[9]===1){'):caras.index('    g.restore();',caras.index('    if(a[9]===1){'))]
+v('fiesta-eq-mascaras.js',
+ ('function rostro(g,',Path(__file__).with_name('parpados.js').read_text()+'\nfunction rostro(g,'),
+ (trazo,'    parpadoTV(g,pj,j,u);\n'),
+ ('ry=a[5],tono=j&&a[10]?9:7;','ry=a[5];'),
+ ('monje:[103,56,132,58,10,7,94,','monje:[103,56,132,57,10,7,94,'),
+ ('buda:[80,73,120,73,10,7,112,','buda:[80.5,73,120.5,73,10,7,112,'))
