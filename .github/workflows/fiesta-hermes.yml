@@ -7,11 +7,18 @@ on:
         description: Medir dados y desplazamiento en los diez tableros en lugar de minijuegos
         type: boolean
         default: false
+      lote:
+        description: Tableros a medir si se activan los recorridos
+        type: choice
+        options: [todos, pares, impares]
+        default: todos
   push:
     branches: ['claude/project-thread-gmsuw6']
     paths: ['apple/FiestaNativa/Hermes/**', 'apple/FiestaNativa/App/Motor.swift', 'apple/FiestaNativa/Exportar/une.py', 'apple/FiestaNativa/Exportar/hornea.sh', '.github/workflows/fiesta-hermes.yml']
 permissions: { contents: read }
-concurrency: { group: "fiesta-hermes${{ inputs.recorridos && '-recorridos' || '' }}", cancel-in-progress: true }
+concurrency:
+  group: fiesta-hermes${{ inputs.recorridos && format('-recorridos-{0}', inputs.lote) || '' }}
+  cancel-in-progress: ${{ !inputs.recorridos }}
 jobs:
   # Terrenos, pasto y posturas ya calculados: se graban en el simulador y quedan guardados con la versión de los guiones para la entrega a TestFlight.
   hornear:
@@ -48,7 +55,11 @@ jobs:
   comparar:
     needs: hornear
     runs-on: macos-26
-    strategy: { fail-fast: false, matrix: { motor: [h], parte: [0, 1] } }
+    strategy:
+      fail-fast: false
+      matrix:
+        motor: [h]
+        parte: ${{ fromJSON(inputs.recorridos && inputs.lote == 'impares' && '[1]' || inputs.recorridos && inputs.lote == 'pares' && '[0]' || '[0,1]') }}
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app
