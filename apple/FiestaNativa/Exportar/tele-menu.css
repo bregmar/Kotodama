@@ -40,7 +40,7 @@
 .modos h1{position:absolute;left:0;right:0;top:34px;margin:0;text-align:center;font:800 50px/1 'Baloo 2',system-ui,sans-serif}
 .modos button{font-family:'Baloo 2',system-ui,sans-serif;border:0;background:none;padding:0;color:#27304a}
 .modos .mo{position:absolute;top:112px;width:320px;height:350px}
-.modos .mo0{left:116px}.modos .mo1{left:480px}.modos .mo2{left:844px}
+.modos .mo0{left:284px}.modos .mo1{left:676px}
 .modos .mo img{position:absolute;left:20px;top:8px;width:280px;height:280px;border-radius:50%;border:13px solid #fff;box-shadow:0 8px 22px #1a3a5a2e;transform:scale(.75);transform-origin:50% 100%;transition:transform .16s ease-out}
 .modos .mo b{position:absolute;left:-20px;right:-20px;top:304px;text-align:center;font-size:40px;font-weight:800;line-height:1;transform:scale(.775);transition:transform .16s ease-out}
 .modos .mo.on img,.modos .mo.on b{transform:none}.modos .mo.on b{color:#e2402f}

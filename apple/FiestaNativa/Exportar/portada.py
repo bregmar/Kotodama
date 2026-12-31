@@ -63,3 +63,7 @@ v('fiesta.js',
     try { await G.FZ_ESTAMPAS.revelar(estampa); } catch(e) { console.warn('Mostrar estampa',e); }
     if(S!==partida)return;
   }'''))
+
+# El álbum de minijuegos trabaja con las fichas ya preparadas para la tele.
+import subprocess
+subprocess.run([sys.executable,os.path.join(os.path.dirname(__file__),'sorteo.py'),D],check=True)

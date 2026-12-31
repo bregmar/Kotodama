@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1102](https://github.com/bregmar/Kotodama/pull/1102) · Apple TV · Reunir los minijuegos y descubrir el ganador de la ruleta
+
+Entrada única a Minijuegos para 92 pruebas y 36 de Arcade. La colección empieza vacía y se comparte en el Apple TV, sin reconstruir partidas antiguas ni borrar las estampas de la familia. Al completar Shibuya se puede incluir Arcade en otros tableros desde la selección de rondas.
+
+Se eligen hasta cinco tarjetas distintas entre las compatibles. Si hay suficientes conocidas se reservan una o dos incógnitas. Solo se descubre la que gana, todas las tarjetas tienen la misma probabilidad y los formatos con pocas pruebas disponibles pueden mostrar menos. Se conserva la práctica y se prepara solo el reverso de las cinco tarjetas durante la carga.
+
+Exportar/revisa.sh terminó en BIEN con 228 guiones. En 50 000 giros las cinco posiciones ganaron entre 9843 y 10 102 veces. Probados apertura del álbum, interruptor, mezcla de equipos y cobro único. Capturas en Chromium de las pantallas exportadas con datos de prueba. Pendiente verificar en el aparato que la familia encuentra los juegos tras reiniciar.
+
 ## 2026-12-31 · [PR #1101](https://github.com/bregmar/Kotodama/pull/1101) · Apple TV · Unificar el fútbol arcade y estrenar el dos contra dos
 
 - Balón de bambú (duelo) y Copa de faroles (parejas) comparten campo, cuerpos sólidos, saques y un minuto de juego. El marcador indica la dirección de ataque. Un gol siempre vale uno. Al empujar la pelota sale despedida, las bandas la devuelven y un grupo en un rincón la suelta hacia el hueco libre.

@@ -1,0 +1,24 @@
+/* El mismo foco dorado del mando. Las casillas no cambian de posición. */
+.kfj-tv .kt-azar{background:linear-gradient(145deg,#33216a,#102146)!important}
+.kfj-tv .kt-caja{width:1200px;text-align:center}
+.kfj-tv .kt-caja h2{font-size:60px;color:#fff;line-height:1.1;margin:0 0 48px}
+.kfj-tv .kt-fila{display:flex;align-items:center;justify-content:center;gap:23px}
+.kfj-tv .kt-naf{display:flex;flex-direction:column;justify-content:center;align-items:center;width:204px;height:237px;padding:10px;box-sizing:border-box;border:5px solid #8f95ff;border-radius:26px;color:#fff;background:linear-gradient(145deg,#6448ae,#34216c);box-shadow:0 8px 0 #140b39}
+.kfj-tv .kt-naf strong{display:block;width:100%;font-size:23px;line-height:1.08;text-align:center}
+.kfj-tv .kt-naf.turno{background:#764bba;border-color:#ffe990;transform:scale(1.08)}
+.kfj-tv .kt-naf.premiada{background:#fff2c7;color:#381b55;border-color:#ffbf3b;box-shadow:0 10px 0 #d87425}
+.kfj-tv .kt-duda{display:block;font-size:107px;line-height:1.25;color:#ffe391}
+.kfj-tv .kt-arte{display:flex;align-items:center;justify-content:center;height:122px;font-size:54px}
+.kfj-tv .kt-arte img{display:block;width:106px;height:106px}
+.kfj-tv .kt-pixel{font-size:38px;background:#19376c;color:#6affd4;padding:6px 17px;border-radius:12px}
+.kfj-tv .kt-hallazgo{font-size:37px;color:#ffe49b;line-height:1.1;margin-top:48px;min-height:82px;font-weight:800}
+.kfj-tv #fz-mezcla{position:absolute;bottom:28px;left:53px;display:flex;gap:22px;align-items:center;padding:0 24px;height:62px;background:#252044;color:#fff;border:3px solid #8673ca;border-radius:31px;font-size:25px}
+.kfj-tv #fz-mezcla span{min-width:66px;padding:3px 10px;background:#605c93;color:white;border-radius:22px;font-weight:800}
+.kfj-tv #fz-mezcla.activo span{background:#75f5da;color:#142949}
+.kfj-tv #fz-mezcla:disabled{opacity:1;color:#ded8ff}
+.kfj-tv #fz-mezcla.gp-focus{outline:5px solid white;border-color:#ffbc42}
+.kfj-tv .fz-test-h h2{font-size:39px}
+.kfj-tv .fz-test-tabs button{font-size:21px;padding:0 5px}
+.kfj-tv .fz-test-c.ta em{background:#6345bd}
+.kfj-tv .kt-por-ver{grid-column:1 / -1;width:100%;box-sizing:border-box;padding:23px 25px;background:#211941;border:2px solid #8065b9;border-radius:19px;font-size:25px;color:#eee9ff;text-align:center;line-height:1.25}
+.kfj-tv .kt-por-ver b{display:block;font-size:32px;color:#ffdb88;margin-bottom:5px}
