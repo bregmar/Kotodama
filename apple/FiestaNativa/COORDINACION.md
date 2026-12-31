@@ -1,6 +1,12 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
-Actualizado el 2026-12-31 (integración web v490, último envío confirmado 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+Actualizado el 2026-12-31 (integración web v491, último envío confirmado 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+
+## Entrega #1075
+
+Mario pidió a Codex integrar y enviar la versión de la tele. No lanzar otro envío en paralelo. Comprobar Hermes, TestFlight y Grupo en Actions para conocer el resultado. Esta tanda amplía #1060 con #1061 a #1074. El catálogo suma 92 pruebas, 11 opciones de tres contra uno, 5 de dos contra dos y 7 de dos contra uno, además de las 35 arcade. El reparto de las rondas prioriza todos contra todos.
+
+La comprobación local dio 226 guiones y horno `64cfaa9e50`. Para las pruebas en casa, mirar las caras del guiño, los faroles en los extremos y la mezcla de mandos en las dos canchas. Las cifras de equilibrio de CPU no predicen cómo votan las personas. Las capturas son de ensayos del código exportado en WebGL y Canvas. Falta medir tiempos y fotogramas en hardware.
 
 ## Integración #1060
 
@@ -62,6 +68,10 @@ Ajusté los párpados de los 19 retratos, el recorte de Kodama y la apertura de 
 
 Cuatro retos de memoria con siete colores y siete dibujos. El oni elige qué cambia o se conserva. Las pruebas cubren los nueve cambios de lugar, 100 000 partidas y 18 000 comprobaciones de superficie a 30 y 60 Hz. Capturas WebGL con las fases del juego. Falta probar en familia en Apple TV.
 
+### PR #1075 · Apple TV · Integrar los juegos de equipo, Shibuya y Katsuō-ji · v491
+
+Integra #1061 a #1074 con el detalle de archivos y pruebas de cada mejora más abajo. Actualicé version.json y sw.js a v491, la coordinación de Apple TV y el vídeo de la red. Pasaron revisa.sh, 226 guiones, los dos lotes sintéticos de 46, la lógica de 35 arcade, mandos, reparto, postales, guiños, Shibuya y las pruebas de los cuatro juegos 3 contra 1. Faltan el simulador con Hermes, el envío a TestFlight y la prueba física.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
@@ -94,7 +104,7 @@ Cuatro retos de memoria con siete colores y siete dibujos. El oni elige qué cam
 1. Codex trabaja en `codex/<tema>` desde `main` y abre el PR sin unirlo, con el resultado de `revisa.sh`.
    Si Mario le pide a Codex que publique, Codex mismo sube la versión y une el PR, con los pasos de «Publicar la web» de `AGENTS.md`.
 2. Si no lo publicó Codex, Claude lo revisa, sube la versión web y lo une a `main`. Después Claude pasa `main` a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
-3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 91 minijuegos en dos lotes de 46 y 45 y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `64cfaa9e50`. Sin horno la app funciona, pero abre más despacio.
+3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 92 minijuegos en dos lotes de 46 y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `64cfaa9e50`. Sin horno la app funciona, pero abre más despacio.
 4. Envío: sumar uno a `ENVIO.txt` y subirlo a esa rama (`fiesta-testflight.yml`). Para ver el estado: sumar uno a `GRUPO.txt` (`fiesta-grupo.yml`). Los siguientes son `ENVIO.txt` = 11 y `GRUPO.txt` = 19.
 
 Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los hace Claude: Codex no cambia `ENVIO.txt`, `GRUPO.txt` ni `MOTOR.txt`, y no sube nada a la rama de Claude. Así no salen dos envíos a la vez.
@@ -151,7 +161,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 - La geometría usa nGuardaMalla. Al abrir con datos antiguos solo se retiran las 39 combinaciones de clave y valor de geometría conocidas. La partida se escribe en serie con revisión, copia comprimida en ajustes y vaciado al suspender. Probar con una partida del envío 10, salir a Inicio y volver. No desinstalar para esa prueba.
 - La previa, el duelo, los equipos y la ruleta opaca dejan de pedir el tablero. Revisar que se destape sin negro y que el primer botón llegue. Medir con sonido y mando sin acelerar. La carga tiene su propia categoría. El recuento de cuadros tardíos respeta el objetivo del momento (60 o 30).
 - En Shibuya, si vuelve la pausa, anotar ronda y última acción. La bitácora distingue «cuadro», «espera» y «reanuda», con casilla, pantalla y animaciones. Una espera sin avance observado no confirma un cuelgue.
-- Probar primero con la caché que se entrega. En cada lote de Hermes comprobar «REPASO FIN 42 de 42», «REPASO ARCADE 35 de 35» y «RULETAS FIN». Los 35 juegos arcade se simulan, los 84 regulares ejecutan la partida. No enviar a TestFlight con un lote interrumpido.
+- Probar primero con la caché que se entrega. En cada lote de Hermes comprobar «REPASO FIN 46 de 46», «REPASO ARCADE 35 de 35» y «RULETAS FIN». Los 35 juegos arcade se simulan, los 92 regulares ejecutan la partida. No enviar a TestFlight con un lote interrumpido.
 - Verificaciones locales desde la raíz: node apple/FiestaNativa/PruebaFluidez/capas.cjs, python3 apple/FiestaNativa/PruebaGuardado/revisa.py, node apple/FiestaNativa/Hermes/repaso-node.cjs. En macOS también bash apple/FiestaNativa/PruebaFluidez/ritmo.sh.
 
 ### Segunda revisión · PR #1039

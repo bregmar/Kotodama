@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1075](https://github.com/bregmar/Kotodama/pull/1075) · Apple TV · Integrar los juegos de equipo, Shibuya y Katsuō-ji · v491
+
+Integra #1061 a #1074 con el detalle de archivos y pruebas de cada mejora más abajo. Actualicé version.json y sw.js a v491, la coordinación de Apple TV y el vídeo de la red. Pasaron revisa.sh, 226 guiones, los dos lotes sintéticos de 46, la lógica de 35 arcade, mandos, reparto, postales, guiños, Shibuya y las pruebas de los cuatro juegos 3 contra 1. Faltan el simulador con Hermes, el envío a TestFlight y la prueba física.
+
 ## 2026-12-31 · [PR #1074](https://github.com/bregmar/Kotodama/pull/1074) · Apple TV · Faroles que se mezclan con el dibujo impreso
 
 Cuatro retos de memoria con siete colores y siete dibujos. El oni elige qué cambia o se conserva. Las pruebas cubren los nueve cambios de lugar, 100 000 partidas y 18 000 comprobaciones de superficie a 30 y 60 Hz. Capturas WebGL con las fases del juego. Falta probar en familia en Apple TV.
