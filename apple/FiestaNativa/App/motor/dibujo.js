@@ -44,9 +44,46 @@ const uniformesTodo=(p,m)=>{const b=NU,U=UNI;let o=b*4;if(b+p.n+2>65536)return 0
 const ponLista=(q,u,v)=>{const U=UNI,n=u.a;if(/^mat/.test(u.t)){const c=+u.t[3];for(let k=0;k<n&&k<v.length;k++)pon1(q+k*4*c,v[k]);return}if(typeof v[0]==='number'){const w=u.t==='float'?1:+u.t[3];for(let k=0;k<n;k++)for(let i=0;i<w;i++){const x=v[k*w+i];if(x!==undefined)U[q+k*4+i]=x}return}for(let k=0;k<n;k++)pon1(q+k*4,v[k])};
 // Cada 8 cuadros se comparan todos; entre medias se copian de golpe y se tocan solo los que se mueven.
 const pon1=(q,v)=>{const U=UNI;if(v==null)return;if(typeof v==='number')U[q]=v;else if(typeof v==='boolean')U[q]=v?1:0;else if(v.isColor){U[q]=v.r;U[q+1]=v.g;U[q+2]=v.b}else if(v.elements){const n=v.elements.length===9?3:4,e=v.elements;for(let c=0;c<n;c++)for(let r=0;r<n;r++)U[q+c*4+r]=e[c*n+r]}else if(v.x!==undefined){U[q]=v.x;U[q+1]=v.y;if(v.z!==undefined)U[q+2]=v.z;if(v.w!==undefined)U[q+3]=v.w}else if(v.length)for(let i=0;i<4&&i<v.length;i++)U[q+i]=v[i]};
+// Cada renglón tiene una copia propia. No retener vistas del espacio de
+// trabajo, que se rellena de nuevo en cada toma y también en las fotos.
+const copiaTV=(previa,origen,inicio,n)=>{
+  if(!previa||previa.length!==n)return origen.slice(inicio,inicio+n);
+  previa.set(origen.subarray(inicio,inicio+n));
+  return previa;
+};
 const uniformes=(p,m,z)=>{ if(!z)return uniformesTodo(p,m); const largo=Math.max(p.n,p.tex.length)+1; if(z.u&&z.up===p&&z.um===m&&CUA<z.uf&&z.us===SUCIO&&NU+largo+2<=65536){ const b=NU;UNI.set(z.u,b*4);TUS.set(z.t,b);TUS.set(z.t2,b+65536);const V=z.uv;for(let i=0;i<V.length;i++){const u=V[i],x=m.uniforms[u.n];if(x){if(u.a)ponLista(b*4+u.sl*4,u,x.value);else pon1(b*4+u.sl*4,x.value)}}for(let k=0;k<z.tv.length;k++){const x=m.uniforms[p.tex[z.tv[k]]]?.value;if(x)TUS[b+z.tv[k]]=tex(x)}NU+=largo;return b}
-  const b=uniformesTodo(p,m); if(!b&&NU!==largo)return b; const n=UNI.slice(b*4,(b+largo)*4); if(z.u&&z.up===p&&z.um===m){const V=[];for(const u of p.uni){if(z.uv.includes(u)){V.push(u);continue}const o=u.sl*4,f=o+(u.a?0:/mat4/.test(u.t)?16:/mat3/.test(u.t)?12:4);let c=u.a&&u.a>0;if(c){c=false;for(let q=o,h=o+u.a*4*(/^mat/.test(u.t)?+u.t[3]:1);q<h&&q<n.length;q++)if(n[q]!==z.u[q]){c=true;break}}else for(let q=o;q<f&&q<n.length;q++)if(n[q]!==z.u[q]){c=true;break}if(c)V.push(u)}z.uv=V;z.uf=z.siempre?0:CUA+8}else{z.uv=[];z.tv=[];z.uf=0;z.siempre=false;for(let k=0;k<p.tex.length;k++){const x=m.uniforms[p.tex[k]]?.value;if(x&&x.image&&(x.image._c||x.isRenderTargetTexture))z.tv.push(k)}}
-  z.us=SUCIO;z.u=n;z.t=TUS.slice(b,b+largo);z.t2=TUS.slice(b+65536,b+65536+largo);z.up=p;z.um=m;return b };
+  const b=uniformesTodo(p,m); if(!b&&NU!==largo)return b; const offset=b*4;
+  if(z.u&&z.up===p&&z.um===m){
+    // Comparar antes de escribir. Las entradas ya móviles no vuelven a ser
+    // estáticas. Conservar su orden original, incluso al añadir una nueva.
+    const V=z.uv;let nuevos=false;
+    for(let i=0;i<p.uni.length;i++){
+      const u=p.uni[i];
+      if(V.includes(u))continue;
+      const o=u.sl*4;
+      const fin=o+(u.a?u.a*4*(/^mat/.test(u.t)?+u.t[3]:1):u.t==='mat4'?16:u.t==='mat3'?12:4);
+      for(let j=o;j<fin&&j<z.u.length;j++){
+        if(UNI[offset+j]!==z.u[j]){
+          V.push(u);nuevos=true;
+          break;
+        }
+      }
+    }
+    if(nuevos&&V.length>1)V.sort((a,b)=>a.sl-b.sl);
+    z.uf=z.siempre?0:CUA+8;
+  }else{
+    z.uv=[];z.tv=[];z.uf=0;z.siempre=false;
+    for(let k=0;k<p.tex.length;k++){
+      const x=m.uniforms[p.tex[k]]?.value;
+      if(x&&x.image&&(x.image._c||x.isRenderTargetTexture))z.tv.push(k);
+    }
+  }
+  z.us=SUCIO;z.up=p;z.um=m;
+  z.u=copiaTV(z.u,UNI,offset,largo*4);
+  z.t=copiaTV(z.t,TUS,b,largo);
+  z.t2=copiaTV(z.t2,TUS,b+65536,largo);
+  return b;
+};
 const atributos=(p,g,e)=>{if(!p.atr.length)return;let z=ATR.get(g);if(!z)ATR.set(g,z={});p.atr.forEach(([n,c],k)=>{const a=g.attributes[n];if(!a)return;const v=ver(a)+1,q=p.id+'-'+k;if(z[q]===v)return;z[q]=v;nAtr(e.id,p.id,k,f32(a))})};
 const piel=(g,e,o)=>{if(PIEL.get(g))return;PIEL.set(g,1);const A=g.attributes,M=o.morphTargetInfluences&&g.morphAttributes.position||[];nPiel(e.id,A.position.count,f32(A.skinIndex),f32(A.skinWeight),M.map(f32))};
 const HUL=new Float32Array(4*512);
@@ -76,12 +113,24 @@ const copiasDe=o=>{
   }
   return z.id;
 };
+// Al revisar un objeto, los 16 valores de posición se actualizan aparte.
+// La plaza de los uniformes es estable solo en la lista fija.
+const cambioFilaTV=(fila,b,fija)=>{
+  const v=fila.L;
+  let cambia=!v;
+  if(v)for(let i=0;i<PASO;i++){
+    if(i>=8&&i<24)continue;
+    if(LISTA[b+i]!==v[i]&&(fija||i!==39)&&!(i===24&&fila.p)){cambia=true;break}
+  }
+  fila.L=copiaTV(v,LISTA,b,PASO);
+  return cambia;
+};
 // Camino corto: si nada de su material cambió en la última revisión, se copia su renglón y solo se pone la matriz.
  const RENG=new WeakMap();
 const mete=(o,m,e,ini,n,tipo)=>{ if(NL>=9000||!m||m.visible===false||n<=0)return; let z=RENG.get(o);if(z===undefined){z=[];RENG.set(o,z)} let g=null;for(let i=0;i<z.length;i++)if(z[i].m===m&&z[i].ini===ini){g=z[i];break}
   if(g===null){g={m,ini,n,e,L:null,f:0,p:null,w:null,u:null,uf:0,uv:null,tv:null};if(z.length>12)z.length=0;z.push(g)}
   const b=NL*PASO; if(g.L!==null&&CUA<g.f&&g.n===n&&g.e===e&&g.s===SUCIO){ LISTA.set(g.L,b);LISTA.set(o.matrixWorld.elements,b+8);NL++; if(g.c)tex(g.c); if(o.isInstancedMesh){LISTA[b+7]=copiasDe(o);LISTA[b+37]=o.count} if(g.p){OBJ=o;const un=uniformes(g.p,g.w,g);atributos(g.p,o.geometry,e);LISTA[b+39]=un;if(o.isSkinnedMesh)LISTA[b+24]=huesos(o)}else if(g.x){const a=NU;NU+=2;TUS[a]=g.x[0];TUS[a+1]=g.x[1];LISTA[b+39]=a} return }
-  const a0=NL; meteTodo(o,m,e,ini,n,tipo,g); if(NL===a0)return; const L=LISTA.slice(b,b+PASO),v=g.L; let c=v===null; if(!c)for(let i=0;i<PASO;i++)if(L[i]!==v[i]&&(i<8||i>23)&&i!==39&&!(i===24&&g.p)){c=true;break} g.L=L;g.n=n;g.e=e;g.s=SUCIO;g.c=m.map&&m.map.image&&m.map.image._c?m.map:null; if(tipo!==0||c)g.f=CUA+1;else g.f=CUA+6+(o.id&3) };
+  const a0=NL; meteTodo(o,m,e,ini,n,tipo,g); if(NL===a0)return; const c=cambioFilaTV(g,b,false); g.n=n;g.e=e;g.s=SUCIO;g.c=m.map&&m.map.image&&m.map.image._c?m.map:null; if(tipo!==0||c)g.f=CUA+1;else g.f=CUA+6+(o.id&3) };
 const meteTodo=(o,m,e,ini,n,tipo,g)=>{ let prog=0; g.p=null;g.x=null; let vacio_=0,un=0;if(m.isShaderMaterial||tipo===0&&parchado(m,o)){const w=m.isShaderMaterial?m:virtual(m,o),p=w.prog_===undefined?(w.prog_=programa(w)):w.prog_;OBJ=o;if(p){prog=p.id;g.p=p;g.w=w;un=uniformes(p,w,g);if(e)atributos(p,o.geometry,e)}else if(m.isShaderMaterial||o.isSkinnedMesh)return} const L=LISTA,b=NL*PASO,q=m.map?tex(m.map):0,c=m.color,em=m.emissive,k=m.emissiveIntensity||0,w=o.matrixWorld.elements; NL++;
   let f=0;if(m.transparent)f|=1;if(m.blending===2)f|=2;if(m.side===2)f|=4;if(m.side===1)f|=8;if(!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)f|=16;if(!m.depthWrite)f|=32;if(!m.depthTest)f|=64;if(o.castShadow)f|=128;if(o.receiveShadow)f|=256;if(m.vertexColors)f|=512;if(m.fog===false)f|=1024;if(m.alphaTest>0)f|=2048;if(m.map&&m.map.flipY)f|=4096;if(m.map&&m.map.wrapS===1000)f|=8192;if(m.map&&m.map.wrapT===1000)f|=16384;
   L[b]=e?e.id:0;L[b+1]=ini;L[b+2]=n;L[b+3]=tipo;L[b+4]=q;L[b+5]=f;L[b+6]=m.roughness==null?1:m.roughness;L[b+7]=0;for(let i=0;i<16;i++)L[b+8+i]=w[i];L[b+24]=c?c.r:1;L[b+25]=c?c.g:1;L[b+26]=c?c.b:1;L[b+27]=m.opacity;L[b+28]=em?em.r*k:0;L[b+29]=em?em.g*k:0;L[b+30]=em?em.b*k:0;L[b+31]=m.metalness||0;const t=m.map;if(t){L[b+32]=t.repeat.x;L[b+33]=t.repeat.y;L[b+34]=t.offset.x;L[b+35]=t.offset.y}else{L[b+32]=L[b+33]=1;L[b+34]=L[b+35]=0}L[b+36]=o.renderOrder||0;L[b+37]=1;L[b+38]=m.size||0;L[b+39]=un;if(prog){L[b+6]=prog;L[b+4]=0;L[b+38]=-9;if(o.isSkinnedMesh){piel(o.geometry,e,o);L[b+24]=huesos(o);L[b+25]=o.skeleton.bones.length;L[b+26]=o.morphTargetInfluences?1:0}else L[b+25]=0}else if(m.envMap||m.metalnessMap){const a=NU;NU+=2;TUS[a]=m.metalnessMap?tex(m.metalnessMap):0;TUS[a+1]=m.envMap?tex(m.envMap):0;g.x=[TUS[a],TUS[a+1]];L[b+38]=-8;L[b+39]=a;L[b+31]=(m.metalness||0)+(m.envMap?10*Math.round(100*(m.envMapIntensity==null?1:m.envMapIntensity)):0)}
@@ -107,7 +156,10 @@ const llena=(f,i)=>{ const o=f.o,g=o.geometry,l=f.k*PASO; let m=o.material,e=nul
   const nl=NL,nu=NU,ve=e?e.v:0; NL=f.k; NU=f.nu>=0?f.nu:NUF; f.uf=0; const u0=NU; meteTodo(o,m,e,ini,n,tipo,f); const us=NU-u0; NL=nl;
   if(us>0){if(f.nu<0){f.nu=u0;f.nt=us;NUF=u0+us}else if(us>f.nt){NU=nu;f.nu=-1;f.nt=0;if(NUF+us>TU-600){ESC=null;return true}return llena(f,i)}} NU=nu; if(NUF>TU-600)ESC=null;
   if(tipo===1&&!m.isShaderMaterial){LISTA[l+38]=m.rotation||0;LISTA[l+6]=o.center.x;LISTA[l+31]=o.center.y}else if(tipo===1)LISTA[l+38]=m.rotation||0;
-  f.m=m;f.c=m.map&&m.map.image&&m.map.image._c?m.map:null; const L=LISTA.slice(l,l+PASO),v=f.L;f.L=L; let c=!v||f.ve!==ve;f.ve=ve; if(!c)for(let q=0;q<PASO;q++)if(L[q]!==v[q]&&(q<8||q>23)&&!(f.p&&q===24)){c=true;break} return c };
+  f.m=m;f.c=m.map&&m.map.image&&m.map.image._c?m.map:null; const c=cambioFilaTV(f,l,true)||f.ve!==ve;
+  f.ve=ve;
+  return c;
+};
 // Lo que siempre se mira en cada cuadro: copias, huesos, trazos vivos, lienzos y uniformes que se mueven.
 const vivo=f=>f.o.isInstancedMesh||f.o.isSkinnedMesh||f.c||f.uv&&f.uv.length&&f.p||f.tv&&f.tv.length&&f.p||f.siempre||propio(f.o,'onBeforeRender');
 const repone=s=>{ if(repone.v)quitaRama(repone.v);repone.v=s; FILAS=[];LIBRES=[];NF=0;NUF=0;CAL=[];ALTAS=[];BAJAS=[];VISTAS=[];MOV=[];MATS=null;VIV=[];PSU=-1;ESC=s; ponRama(s,true); for(const f of FILAS)if(f&&f.on){const e=f.o.matrixWorld.elements;LISTA.set(e,f.k*PASO+8)} };

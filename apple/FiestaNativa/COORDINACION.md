@@ -124,6 +124,10 @@ Añadí una prueba opcional en dos grupos de cinco mapas, sin cambios en la apli
 
 En la primera visita a Sensō-ji, el simulador registró cuadros de 433 y 299 ms al salir de los dados con Raijin y Ryū. Coincidieron con dos programas ausentes que ocupaban 382 y 251 ms en la lista de dibujo. Regeneré la biblioteca con Exportar/sombras.sh, conservando los 115 programas y 157 combinaciones originales. Ahora se incluyen 117 y 159. Una prueba comprueba código y mezcla de los seis personajes que comparten esos efectos. Pasaron los 226 guiones de la exportación. Capturas de la comprobación local. Falta comparar en frío con el simulador y el aparato. Otro programa común de arranque y la interrupción de Kasuga se investigan por separado.
 
+### PR #1087 · Apple TV · Reutilizar las copias de dibujo del tablero y los minijuegos
+
+Para la misma entrega que #1086. El motor de tvOS reaprovecha las copias de posición, luces y texturas de cada objeto. Conserva la comparación de materiales, los datos móviles y el reemplazo al cambiar de tamaño. Prueba con 64 objetos durante 480 cuadros en las listas fija y temporal. Después de la primera reserva, los bloques de datos de las copias pasaron de 11 375 000 a 42 336 bytes acumulados. Coincidió la huella de todos los datos comparados antes y después. Las capturas muestran los contadores locales. Falta medir en el aparato. Exportación BIEN con 228 guiones, horno 64cfaa9e50.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

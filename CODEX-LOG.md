@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1087](https://github.com/bregmar/Kotodama/pull/1087) · Apple TV · Reutilizar las copias de dibujo del tablero y los minijuegos
+
+Para la misma entrega que #1086. El motor de tvOS reaprovecha las copias de posición, luces y texturas de cada objeto. Conserva la comparación de materiales, los datos móviles y el reemplazo al cambiar de tamaño. Prueba con 64 objetos durante 480 cuadros en las listas fija y temporal. Después de la primera reserva, los bloques de datos de las copias pasaron de 11 375 000 a 42 336 bytes acumulados. Coincidió la huella de todos los datos comparados antes y después. Las capturas muestran los contadores locales. Falta medir en el aparato. Exportación BIEN con 228 guiones, horno 64cfaa9e50.
+
 ## 2026-12-31 · [PR #1086](https://github.com/bregmar/Kotodama/pull/1086) · Apple TV · Integrar ruletas, pasos, estaciones y retos para TestFlight
 
 Integra #1078 a #1085. En las partidas nuevas de Katsuō-ji gana la primera postal completa. Las partidas antiguas conservan sus reglas. Los diez planos muestran puestos y jugadores. La preparación de dados, tarjetas y dos efectos se adelanta o se comparte, y se conserva la imagen anterior si Metal se satura. Pasaron 228 guiones, horno 64cfaa9e50, guardado local, mallas, 81 torneos, 84 rutas y dos lotes de lógica de 46 minijuegos y 35 arcade. Pendientes el ensayo en simulador de tvOS y la comprobación en el aparato. La web conserva su versión.
