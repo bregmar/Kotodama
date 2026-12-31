@@ -153,7 +153,7 @@ G.FZ_AVISO_DUELO = S0 => {
   return (i, text, phase = 'espera') => {
     const a = item[i]; if (!a) return;
     if (a.text !== text) {
-      a.text = text; a.pad.dataset.aviso = text;
+      a.text = text; a.pad.dataset.aviso = window.KFJ?.en ? KFJ.tr(text) : text;
       if (a.label) a.label.textContent = text;
     }
     if (a.phase !== phase) { a.phase = phase; a.pad.dataset.fase = phase; }

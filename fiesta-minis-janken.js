@@ -9,7 +9,6 @@ const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const ov = () => document.getElementById('fzov');
 const sm = u => u * u * (3 - 2 * u), cl = u => Math.max(0, Math.min(1, u));
-const L = (a, b) => window.KFJ && KFJ.en ? b : a;
 
 // 0 piedra, 1 papel, 2 tijera. Papel gana a piedra, tijera a papel y piedra a tijera.
 const NOMBRE = ['Piedra', 'Papel', 'Tijera'], COLOR = ['#e8623a', '#2f8fe0', '#2fb56a'];
@@ -32,6 +31,7 @@ if (!document.getElementById('fzjk-css')) { const s = document.createElement('st
 :is(#fzov,.fzc) .fzv-pad button.jk0{--bc:${COLOR[0]}}:is(#fzov,.fzc) .fzv-pad button.jk1{--bc:${COLOR[1]}}:is(#fzov,.fzc) .fzv-pad button.jk2{--bc:${COLOR[2]}}
 :is(#fzov,.fzc) .fzv-pad button.jk svg{width:60px;height:60px}
 :is(#fzov,.fzc) .fzv-pad button.jk b{font:900 17px/1 system-ui;letter-spacing:0;color:#fff;text-shadow:0 2px 0 #0007}
+:is(#fzov,.fzc) .fzv-pad button.jk::after{display:none}
 /* Nadie debe ver qué botón se hundió: todos miran la misma pantalla. */
 #fzov .fzv-pad.jk-pad button.jk:is(.hit,.hold,.gp-hit,:active){animation:none!important;transform:none!important;filter:none!important}
 #fzov .fzv-pad.jk-pad.ya button.jk{opacity:.42}
