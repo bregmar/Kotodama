@@ -710,15 +710,15 @@ R.jugar=async function(S,id,indices,opciones={}) {
     }
     return true;
   };
+  // Reutilizar las cuatro entradas durante los 60 pasos de cada segundo.
+  const input=grupo.map(()=>({x:0,y:0,a:false}));
   function leer(){
-    const input=[];
-    for(const [j,i] of plazas.entries()){
+    for(let j=0;j<plazas.length;j++){
+      const i=plazas[j],e=input[i];
       const a=tactiles[i], b=manuales[i], [iz,de,ar,ab,pulsa]=mapa[j];
-      input[i]={
-        x:a.x||b.x||Number(teclas.has(de))-Number(teclas.has(iz)),
-        y:a.y||b.y||Number(teclas.has(ab))-Number(teclas.has(ar)),
-        a:a.a||a.toque||b.a||b.toque||teclas.has(pulsa)||retenido.has(pulsa)
-      };
+      e.x=a.x||b.x||Number(teclas.has(de))-Number(teclas.has(iz));
+      e.y=a.y||b.y||Number(teclas.has(ab))-Number(teclas.has(ar));
+      e.a=a.a||a.toque||b.a||b.toque||teclas.has(pulsa)||retenido.has(pulsa);
       red?.leer(i,input[i]);
       b.toque=a.toque=false;
     }
@@ -791,8 +791,9 @@ R.jugar=async function(S,id,indices,opciones={}) {
         c.pts.textContent=puntos;
         c.el.classList.toggle('fxa-resta',q.ultimoCambio<0);
       }
-      c.el.classList.toggle('fxa-brilla',q.destello>.18);
-      c.el.classList.toggle('fxa-lider',jugando&&mayor!==menor&&q.puntos===mayor);
+      const brilla=q.destello>.18,lider=jugando&&mayor!==menor&&q.puntos===mayor;
+      if(c.brilla!==brilla){c.brilla=brilla;c.el.classList.toggle('fxa-brilla',brilla);}
+      if(c.lider!==lider){c.lider=lider;c.el.classList.toggle('fxa-lider',lider);}
     }
   };
   function repetir(){
