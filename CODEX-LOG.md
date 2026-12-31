@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1045](https://github.com/bregmar/Kotodama/pull/1045) · Apple TV · Desplazamientos y selector
+
+- Movimientos de 18 personajes, 11 soportes en mallas y previsualización de 14 cuadros en el selector. Sin alterar el azar ni las recompensas.
+- Pruebas de nubes, altura, encuentro, compás y encuadre. Exportación de 217 guiones validada.
+- Pendiente comparar coste en Metal. Ventajas solo propuestas en DESPLAZAMIENTOS.md.
+
 ## 2026-12-31 · [PR #1044](https://github.com/bregmar/Kotodama/pull/1044) · Apple TV · Dados al centro
 
 - El carrusel de la tele pasa al código compartido. Los dados rotan durante el aterrizaje, se separan en profundidad y se leen en el orden espacial sin intercambiarse al final.
