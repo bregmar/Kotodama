@@ -63,6 +63,13 @@ v('fiesta-arcade-juegos.js',
   ("const tx=((b.vx<0?12:W-12)-b.x)/b.vx,ty", "const tx=((b.vx<0?X0+12:X1-12)-b.x)/b.vx,ty"),
   ("const x=q.vertical?q.lado===2?4:W-10:q.pos", "const x=q.vertical?q.lado===2?X0+4:X1-10:q.pos"),
   ("const d=Math.min((W/2-12)/Math.abs(b.vx),", "const d=Math.min(((X1-X0)/2-12)/Math.abs(b.vx),"))
+# El mismo telón para duelos, premios, grupos y equipos.
+v('fiesta.js',
+  ("      await M.run(S0);", """      await M.run(S0);
+      if(S?.st===S0.st&&!S0.st.dead){
+        tagEl.remove();
+        await G.FZ_FIN_PRACTICA(S0.st,$('#fzov'),()=>sfx.go());
+      }"""))
 # Todos los juegos del salón se pueden practicar. Solo el jugador 1 elige entre practicar y jugar; la práctica no da fichas y se termina con volver.
 v('fiesta-arcade-sala.js',
   ("    const fondo=q.vertical?W:H, pos=q.vertical?b.x:b.y;\n    const dist=hacia>0?fondo-12-pos:pos-12;", "    const borde=q.vertical&&A.id==='cuatro'?(W-H)/2:0, fondo=q.vertical?W-borde:H, pos=q.vertical?b.x:b.y;\n    const dist=hacia>0?fondo-12-pos:pos-12-borde;"),
@@ -81,12 +88,28 @@ v('fiesta-arcade-sala.js',
   };
   const nueva=sem=>{partida=simular(id,R.rivales(ficha,grupo),sem,sonido);partida.reducido=reducido;for(const c of tarjetas)c.antes=undefined;};
   const practicar=()=>{if(fin||modo!=='guia')return;practica=true;nueva(seed+77);cambiar('cuenta');};
-  const acabar=()=>{practica=false;elegido=1;nueva(seed);cambiar('guia');};
+  const acabar=()=>{
+    if(fin||modo==='cierre')return;
+    modo='cierre';root.dataset.m=modo;cuenta.textContent='';ocultar();quitarSitios?.();quitarSitios=null;
+    dibujar(partida);liberar();botones();segundos.textContent=en()?'End':'Fin';
+    G.FZ_FIN_PRACTICA(st,root,()=>suena('fin',.8)).then(()=>{
+      if(fin||st.dead||!root.isConnected)return;
+      practica=false;elegido=1;nueva(seed);cambiar('guia');
+      segundos.textContent='Demo';
+      for(const c of tarjetas){
+        c.cambio.hidden=true;c.pts.textContent='—';c.lider=c.brilla=false;
+        c.el.classList.remove('fxa-lider','fxa-brilla','fxa-resta');
+      }
+      dibujar(vista);
+    });
+  };
   let red;
   const ocultar=()=>{"""),
   ("    ocultar();instruccion();\n    quitarSitios?.()", "    ocultar();instruccion();botones();\n    quitarSitios?.()"),
   ("    if(modo==='guia')cambiar('cuenta');\n", "    if(modo==='guia'){if(elegido===0&&!$('.fxa-practica').hidden)practicar();else cambiar('cuenta');}\n"),
-  ("    if(modo==='pausa')accion();\n    else if(modo!=='resultado')", "    if(practica){acabar();return;}\n    if(modo==='pausa')accion();\n    else if(modo!=='resultado')"),
+  ("      const texto=modo==='guia'?'Demo':", "      if(modo==='cierre'){raf=requestAnimationFrame(bucle);return;}\n      const texto=modo==='guia'?'Demo':"),
+  ("        if(partida.fin)suena('fin',.8);", "        if(partida.fin&&!practica)suena('fin',.8);"),
+  ("    if(modo==='pausa')accion();\n    else if(modo!=='resultado')", "    if(modo==='cierre')return;\n    if(practica){acabar();return;}\n    if(modo==='pausa')accion();\n    else if(modo!=='resultado')"),
   ("    if(modo==='guia'&&e.code==='KeyR')", "    if(modo==='guia'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){elegido=e.code==='ArrowRight'?1:0;botones();return;}\n    if(modo==='guia'&&e.code==='KeyR')"),
   ("    lectores.set(gp.index,{a:datos.a,plus,volver,cambio});\n", "    lectores.set(gp.index,{a:datos.a,plus,volver,cambio,x:Math.sign(datos.x)});\n"),
   ("    if(old){\n      if(modo==='guia'&&cambio", "    if(old){\n      if(modo==='guia'){\n        if(jefe()!=null&&k!==jefe())return true;\n        const lado=Math.sign(datos.x);\n        if(lado&&lado!==old.x&&!$('.fxa-practica').hidden){elegido=lado>0?1:0;botones();window.sonInicio?.('mover',.45);return true;}\n      }\n      if(modo==='guia'&&cambio"),
