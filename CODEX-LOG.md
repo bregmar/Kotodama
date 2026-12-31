@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1084](https://github.com/bregmar/Kotodama/pull/1084) · Apple TV · Medir dados y pasos por separado en los diez tableros
+
+Primera medición en simulador a velocidad normal sobre la base de 11.1. Completados los 12 recorridos de Sensō-ji, Katsuō-ji, Ginkaku-ji y Nara. Dos pausas de más de 250 ms en Sensō-ji coinciden con sombreadores ausentes, tratados en #1085. En Kasuga terminó el proceso sin dar el primer resultado. Se guarda el estado de salida, la traza del fallo si la hay y las traducciones de Metal para repetirlo. Autoprueba con diez arranques simulados y una interrupción inducida.
+
+Añadí una prueba opcional en dos grupos de cinco mapas, sin cambios en la aplicación. Cada recorrido usa uno, dos y tres dados a velocidad normal y exige que los pasos coincidan con el resultado. Se registran mediana, percentil 95, peor cuadro y pausas por fase. La autoprueba local de 60 fases detectó 10 pausas inducidas, pasos incompletos y reloj detenido. Pasaron 226 guiones de exportación. Pendientes el simulador completo y la prueba física.
+
 ## 2026-12-31 · [PR #1077](https://github.com/bregmar/Kotodama/pull/1077) · Apple TV · Devolver el control si se interrumpe una apuesta
 
 La apuesta y los signos terminan si desaparece el panel o se sustituye. Se cancelan los temporizadores y la CPU pendiente. Se descartan las pulsaciones de una ventana anterior y no se decide una apuesta cancelada. El ensayo fallaba antes con la respuesta pendiente. Pasaron 75 interrupciones, una salida antes de que elija la CPU, la pausa, la votación y el mando compartido. Exportación BIEN, 226 guiones. Las capturas muestran el resultado de la prueba. Se integra en la misma entrega que #1076 y queda pendiente la prueba con mandos físicos.
