@@ -184,12 +184,12 @@ const spin = async (i, ctx = {}) => {
       if (!root.isConnected) return null;
       if (human) label.textContent = '¡ALTO!';
       spinning = true; root.classList.add('ask');
-      await waitAction(btn, human ? 9000 : 900 + Math.random() * 1500);
+      await waitAction(btn, human ? 9000 : 350 + Math.random() * 500);
       if (!root.isConnected) return null;
       if (human) label.textContent = 'Frenando…';
       spinning = false; root.classList.remove('ask'); root.classList.add('braked'); SND.stop(); setTimeout(() => root.classList.remove('braked'), 400);
       // ---- frenado: curva fija (1 − u)^3.6 → quien está atento puede aprender a apuntar, pero el gajo dorado es angosto ----
-      const PW = 3.6; let D = (human ? 560 : 430) + (Math.random() * 16 - 8); const fk = ctx.force && ctx.force[round] != null ? SEG.findIndex(q => q.k === ctx.force[round]) : -1; if (fk >= 0) { const tgt = -(SEG[fk].am + (ctx.off || 0)); D = tgt - th; while (D < 480) D += 360; } const T = PW * D / w, a0 = th, tb = performance.now(); let rolled = false, beatAt = 0;
+      const PW = 3.6; let D = (human ? 560 : 330) + (Math.random() * 16 - 8); const fk = ctx.force && ctx.force[round] != null ? SEG.findIndex(q => q.k === ctx.force[round]) : -1; if (fk >= 0) { const tgt = -(SEG[fk].am + (ctx.off || 0)); D = tgt - th; while (D < (human ? 480 : 250)) D += 360; } const T = PW * D / w, a0 = th, tb = performance.now(); let rolled = false, beatAt = 0;
       free = false; last = 0;
       while (true) { if (!root.isConnected) return null; const u = Math.min(1, (performance.now() - tb) / 1000 / T); const e = 1 - Math.pow(1 - u, PW); const thN = a0 + D * e; const dt = Math.min(.05, (performance.now() - (last || performance.now())) / 1000); last = performance.now(); w = (thN - th) / Math.max(dt, 1e-3); th = thN; step(dt || .016);
         const left = D * (1 - e); if (left < 70 && !root.classList.contains('tense')) { root.classList.add('tense'); if (!rolled) { rolled = true; SND.roll(1.4); } }
@@ -233,7 +233,7 @@ const spin = async (i, ctx = {}) => {
         const one = setTimeout(() => left.textContent = '1', 2000);
         await waitAction($('.ru-go'), 3000);
         clearTimeout(two); clearTimeout(one);
-      } else await sleep(2300);
+      } else await sleep(1700);
       break;
     }
   } finally {

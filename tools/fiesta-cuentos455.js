@@ -35,7 +35,8 @@ nodes[1].nx.push(3);assert.deepEqual(c.atajo({nodes},nuevo()),[1]);
   let pulsos=0;
   for(let comida=0;comida<3;comida++)for(let especie=0;especie<3;especie++){
     s={pl:[nuevo(),nuevo()],st:{ahorro:true},bi:2,round:1,rounds:25,who:1,fastCpu:true,mec:{},nodes:nodos()};
-    const A={S:s,esc:()=>'',human:i=>!i,ask:()=>comida,focus(){},act(){},banner(){},sleep(){},hud(){},walk(i,x){assert.equal(x,3);s.pl[i].pos+=x;pulsos++;}};
+    const A={S:s,esc:()=>'',human:i=>!i,ask(){assert.fail('Los cuentos ya no preguntan');},focus(){},act(){},banner(){},sleep(){},hud(){},walk(i,x){assert.equal(x,3);s.pl[i].pos+=x;pulsos++;}};
+    prefs.kFzNidos='0';Math.random=()=>((comida-s.bi+3)%3)/3+.01; // el huevo sale al azar: aquí toca el que se prueba
     await c.ronda(A);
     assert.equal(s.who,1);assert(s.fastCpu);
     const d=s.mec.cuentos;d.dias={tinta:8,tambor:15};
@@ -44,14 +45,13 @@ nodes[1].nx.push(3);assert.deepEqual(c.atajo({nodes},nuevo()),[1]);
     s.pl[0].sx[['mini1','short','blue'][especie]]=2;
     s.round=6;await c.ronda(A);assert.equal(d.nido.tipo,especie);
     assert.equal(d.nido.fase,2);
-    s.round=8;A.ask=()=>1;await c.ronda(A);c.pintar(s,1);c.pintar(s,0);
-    assert.equal(d.sumi.colores.length,2);c.resultado(s,[0],'grupo');
+    s.round=8;await c.ronda(A);assert(!s.mec.cuentos.sumi,'La tormenta de tinta ya no aparece');
+    // Una partida guardada con la tormenta a medias la cierra sin preguntar.
+    s.mec.cuentos.sumi={inicio:8,i:0,reto:0,acierto:false,colores:[]};s.round=9;await c.ronda(A);assert(s.mec.cuentos.sumi.fin);
     s.mec=JSON.parse(JSON.stringify(s.mec));c.restaurar(s);
-    s.round++;A.ask=()=>0;await c.ronda(A);await c.ronda(A);
-    assert.equal(s.pl[0].pos,3);assert(s.mec.cuentos.sumi.fin);
     s.round=15;A.ask=()=>1;await c.ronda(A);assert(s.mec.cuentos.paso);
   }
-  assert.equal(pulsos,9);assert.equal(album.length,18);assert.equal(prefs.kFzNidos,'7');
+  assert.equal(pulsos,0);assert.equal(album.length,9);assert.equal(prefs.kFzNidos,'4');
   const p={tintaEscudo:true,tintaPaso:2};
   assert(c.usar(p,'red')&&!c.usar(p,'red'));
   assert.equal(c.usar(p,'dado').extra,2);assert(!c.usar(p,'dado'));

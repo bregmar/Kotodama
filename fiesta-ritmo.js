@@ -13,10 +13,10 @@ const humIds = (S) => (S && S.pl || []).filter(p => p.kind === 'human' && p.pid)
 const tourDB = () => { try { return JSON.parse(localStorage.kFzTour || '{}'); } catch (e) { return {}; } };
 
 const R = G.FZ_RITMO = {
-  cpuK: .6, // el turno de la compu va a 1.6× (esperas y animaciones del tablero)
+  cpuK: .38, // el turno de la compu va a 2.6× (pausas y animaciones del tablero); los letreros, a 1.6× (leer, en fiesta.js)
   off,
   // los avisos del tablero esperan «Seguir»; en el turno de la compu siguen solos después de este tiempo
-  autoMs() { if (off()) return 0; const S = curS(); return S && S.fastCpu && !G.FZ_CURM && !S.test ? 2600 : 0; },
+  autoMs() { if (off()) return 0; const S = curS(); return S && S.fastCpu && !G.FZ_CURM && !S.test ? 1900 : 0; },
   tourSeen(S) { if (off()) return false; const ids = humIds(S), db = tourDB(), seen = db[S.bi] || []; return ids.length > 0 && ids.every(id => seen.includes(id)); },
   tourMark(S) { const db = tourDB(); db[S.bi] = [...new Set((db[S.bi] || []).concat(humIds(S)))]; try { localStorage.kFzTour = JSON.stringify(db); } catch (e) { } },
   // nivel de ayuda de un jugador: 0 nada, 1 (8-9 años), 2 (7 o menos)

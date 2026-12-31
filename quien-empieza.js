@@ -90,13 +90,13 @@
         cards.forEach((c, i) => { if (res.mins[i] >= 0) c.querySelector('.qe-m b').textContent = Math.round(res.mins[i] * e); }); if (p < 1 && !closed) requestAnimationFrame(f); else r(); }; f(); });
       if (closed) return; await wait(250);
       // empate: la luz salta entre los empatados y se detiene en el elegido
-      if (res.tied.length > 1) { const T = res.tied, land = T.indexOf(first), steps = T.length * 4 + ((land - 0 + T.length) % T.length); let d = 70;
-        for (let s = 0; s <= steps && !closed; s++) { cards.forEach(c => c.classList.remove('hi')); cards[T[s % T.length]].classList.add('hi'); tick(s); await wait(d); d = Math.min(360, d * 1.11); }
+      if (res.tied.length > 1) { const T = res.tied, land = T.indexOf(first), steps = T.length * 2 + ((land - 0 + T.length) % T.length); let d = 70;
+        for (let s = 0; s <= steps && !closed; s++) { cards.forEach(c => c.classList.remove('hi')); cards[T[s % T.length]].classList.add('hi'); tick(s); await wait(d); d = Math.min(300, d * 1.16); }
         cards.forEach(c => c.classList.remove('hi')); }
       if (closed) return;
       cards.forEach((c, i) => c.classList.toggle(i === first ? 'won' : 'lose', true)); o.classList.add('win'); fan();
       const msg = o.querySelector('.qe-msg'); msg.innerHTML = `<b class="qe-big">¡Empieza ${esc(rows[first].name)}!</b><span>${QE.line(rows, res)}</span>`; msg.classList.add('in');
-      await wait(650); if (closed) return;
+      await wait(400); if (closed) return;
       if (opt.all !== false && rows.length > 2) { cards.forEach(c => c.classList.remove('lose')); for (const [k, i] of res.ord.entries()) { const b = cards[i].querySelector('.qe-o'); b.textContent = ORD[k]; b.classList.add('in'); tone(660 + k * 110, 0, .1, 'triangle', .04); await wait(170); } }
       else { const b = cards[first].querySelector('.qe-o'); b.textContent = ORD[0]; b.classList.add('in'); }
       go.classList.add('in'); try { go.focus({ preventScroll: true }); } catch (e) { }

@@ -55,7 +55,7 @@ function tamborRio(A){
   const decir=(q,s,col)=>{q.juicio=s;q.tono=col;q.dicho=A.t;};
   function golpear(q){
     if(q.cd)return;
-    q.golpe=A.t;A.sonar(150);
+    q.golpe=A.t;A.son('taiko',q);
     const y=fila(q);let k=-1,d=.171;
     for(let i=q.sig;i<notas.length&&notas[i].t<A.t+d;i++){const e=Math.abs(notas[i].t-A.t);if(!q.hecho[i]&&e<d){d=e;k=i;}}
     if(k<0){

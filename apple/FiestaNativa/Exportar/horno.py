@@ -3,7 +3,7 @@ import sys,hashlib
 D=sys.argv[1]
 F=['three.js','fiesta-scene.js','fiesta-scene2.js','fiesta-fx.js','fiesta-lindo.js','fiesta-fx2.js','fiesta-rig.js','fiesta-anim.js','fiesta-boards.js','fiesta-nara.js','fiesta-noche.js','fiesta-jizo.js','fiesta-shibuya.js']
 import os
-ver=hashlib.sha1(b''.join(open(D+'/'+f,'rb').read() for f in F if os.path.exists(D+'/'+f))).hexdigest()[:10]
+ver=hashlib.sha1(b''.join(open(D+'/'+f,'rb').read() for f in F if os.path.exists(D+'/'+f))+open(os.path.dirname(os.path.abspath(__file__))+'/../App/motor/horno.js','rb').read()).hexdigest()[:10]
 open(D+'/horno-version.js','w').write("var HORNOV='"+ver+"';\n")
 def v(f,*P):
     p=D+'/'+f; t=open(p).read()
