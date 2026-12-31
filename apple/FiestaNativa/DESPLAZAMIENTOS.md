@@ -14,7 +14,7 @@ Por ahora las diferencias son visuales. Para probar ventajas sin condicionar la 
 | Tengu | Remolinos oscuros | Al elegir en un cruce |
 | Grulla | Plumas plegadas | Al terminar en una casilla libre |
 | Fénix | Estela encendida | Tras perder monedas |
-| Buda | Loto abierto | Al llegar a un templo |
+| Buda | Caminata con ondas de luz y loto dorado | Al llegar a un templo |
 | Geisha | Flor de cerezo | Al comprar un objeto |
 | Kodama | Hojas tiernas | Al tomar un desvío |
 | Monje | Nube dorada | Al sacar uno |

@@ -2,7 +2,7 @@
 import MetalKit
 
 struct Aca { var u = SIMD4<Float>(0.36, 1.12, 0.4, 0); var d = SIMD2<Float>(); var r = SIMD2<Float>() }
-struct Aire { var g = SIMD4<Float>(), foco = SIMD4<Float>(), b = SIMD4<Float>(), bruma = SIMD4<Float>(), claro = SIMD4<Float>(), sol = SIMD4<Float>(), rango = SIMD4<Float>(), uso = SIMD4<Float>(); var cam = simd_float4x4(1); var pr = SIMD4<Float>() }
+struct Aire { var g = SIMD4<Float>(), foco = SIMD4<Float>(), b = SIMD4<Float>(), bruma = SIMD4<Float>(), claro = SIMD4<Float>(), sol = SIMD4<Float>(), rango = SIMD4<Float>(), uso = SIMD4<Float>(); var cam = simd_float4x4(1); var pr = SIMD4<Float>(), loto = SIMD4<Float>() }
 final class Acabado {
   static let color: MTLPixelFormat = .rgba16Float, prof: MTLPixelFormat = .depth32Float; let dev: MTLDevice; var ms: MTLTexture!, pr: MTLTexture!, luz: MTLTexture!, a: MTLTexture!, b: MTLTexture!, brillo, borra, fin, halo, lejos, lejosV, aire: MTLRenderPipelineState!, hondo: MTLTexture!, fa: MTLTexture!, fb: MTLTexture!; var w = 0, h = 0, noche: Float = 0
   init(_ d: MTLDevice, _ lib: MTLLibrary) throws { dev = d; func t(_ f: String, _ x: MTLPixelFormat, _ v: String = "vFondo") throws -> MTLRenderPipelineState { let p = MTLRenderPipelineDescriptor(); p.vertexFunction = lib.makeFunction(name: v); p.fragmentFunction = lib.makeFunction(name: f); p.colorAttachments[0].pixelFormat = x; return try d.makeRenderPipelineState(descriptor: p) }; brillo = try t("fBrillo", .rg11b10Float); borra = try t("fBorra", .rg11b10Float); fin = try t("fAcabado", .bgra8Unorm); halo = try t("fHalo", .rg11b10Float); lejos = try t("fLejos", .rgba16Float); lejosV = try t("fLejosV", .rgba16Float); aire = try t("fAire", .bgra8Unorm, "vAire") }
