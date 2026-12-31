@@ -37,4 +37,4 @@ function mandosEntra(a){ {const z=document.getElementById('app'),v=ocupado();if(
   }
 }
 function enInicio(){ return !document.getElementById('fzov')&&!!document.querySelector('#fjJ')&&!document.querySelector('.fz,.fz-cs,.kt,.ar-ov,.fz-ov,[role=dialog]') }
-function aFondo(si){ kOculta=si; document.dispatchEvent(new Event('visibilitychange')); if(si)window.dispatchEvent(new Event('pagehide')) }
+function aFondo(si){ if(si)window.kCorteTV=(window.kCorteTV||0)+1; kOculta=si; document.dispatchEvent(new Event('visibilitychange')); if(si)window.dispatchEvent(new Event('pagehide')) }

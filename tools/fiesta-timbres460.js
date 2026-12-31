@@ -32,6 +32,29 @@ azar.random=()=>{sorteos++;return .5;};
 montar(K,ventana,doc,reloj,preferencias,()=>{peticiones++;throw Error('No se esperaba la red');},azar);
 const V=K.VOZ, C=K.control;
 assert.equal(V.PJS.length,18);
+const archivo=require('./prueba-voces4.cjs');
+// En ambos idiomas deben existir todas las variantes que sortea el juego.
+// Vaciar cada bolsa como después de reproducir una toma completa.
+const rutas=new Set();
+for(const idioma of ['es','en']){
+  preferencias.kVozLang=idioma;
+  for(const k of V.PJS)for(const e of V.EV){
+    const n=['objeto','goshuin'].includes(e)?2:3;
+    for(let j=0;j<n;j++){
+      const {take,id,bag}=C.choose(k,e);
+      assert.equal(id,idioma+'/'+k+'/'+e+take);
+      const ruta=archivo(idioma,k+'/'+e+take);
+      assert(!rutas.has(ruta),ruta);
+      rutas.add(ruta);
+      bag.left=bag.left.filter(i=>i!==take);
+      bag.last=take;
+      if(j===n-1){ assert.equal(bag.left.length,0); bag.last=0; }
+    }
+  }
+}
+assert.equal(rutas.size,1116);
+console.log('1116 rutas voces4 distintas, 18 personajes y 11 situaciones en español e inglés.');
+preferencias.kVozNatural='0'; // comprobar también la rotación del modo anterior
 let frases=0,gestos=0;
 for(const idioma of ['es','en']){
   preferencias.kVozLang=idioma;
@@ -65,7 +88,7 @@ for(const idioma of ['es','en']){
     assert.notEqual(toma('pierde'),baja);
     for(const exito of [true,false]){
       const ruta=k+'/'+C.breves[k][exito?0:1];
-      assert(fs.existsSync('snd/voces2'+(idioma==='es'?'-es':'')+'/'+ruta+'.mp3'));
+      archivo(idioma,ruta);
       const id=idioma+'/'+ruta;
       const clip=a.createBuffer(1,7200,16000);
       const x=clip.getChannelData(0);
@@ -148,7 +171,7 @@ async function memoriaDeVoz(){
   document.hidden=false;
   V.setLang('es');
   assert.equal(buf.size,0);assert.equal(total(),0);
-  assert.equal((await get('es/ejemplo/1')).id,'snd/voces2-es/ejemplo/1.mp3');
+  assert.equal((await get('es/ejemplo/1')).id,'snd/voces4-es/ejemplo/1.mp3');
   V.setLang('off');assert.equal(buf.size,0);
   console.log('Caché PCM limitada a 16 MiB y 4 MiB en segundo plano. Pausa en plena descarga y cambio de idioma correctos.');
 }

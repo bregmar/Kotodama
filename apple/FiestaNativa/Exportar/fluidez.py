@@ -78,3 +78,32 @@ v('fiesta-rig.js', "const t = g.attributes.tangent, v = new TH.Vector3(); for (l
 v('fiesta.js', "const pjParse = pjParse0;", "let pjTurno = Promise.resolve(); const pjParse = async k => { await pjLoad(k); const p = pjTurno.then(() => pjParse0(k)); pjTurno = p.catch(() => { }).then(pjYield); return p; };")
 # La clave de los pliegues llevaba la caja con todos sus decimales: con cuentas en C++ el último dígito cambia y se repetían.
 v('fiesta-look.js', "const key = k+'/'+n+'/'+box.min.y+'/'+box.max.x;", "const key = k+'/'+n+'/'+box.min.y.toFixed(3)+'/'+box.max.x.toFixed(3);")
+
+# Recortar solo tiempos muertos en las jugadas automáticas de TV. Mantener
+# todos los cruces, dados lentos, pausas de contacto y turnos de las personas.
+v('fiesta-ritmo.js', 'S.fastCpu && !G.FZ_CURM && !S.test ? 1900 : 0',
+  'S.fastCpu && !G.FZ_CURM && !S.test ? 1450 : 0')
+v('fiesta.js', 'await (S.fastCpu ? leer(500) : avisoTurno)',
+  'await (S.fastCpu ? leer(380) : avisoTurno)')
+v('fiesta.js', 'else await sleep(slow ? 700 + ri(2800) : 600 + ri(400));',
+  'else await sleep(slow ? 700 + ri(2800) : (S.fastCpu ? 420 : 600) + ri(400));')
+v('fiesta.js', 'await sleep(220); if (S) S.fastCpu = false;',
+  'if (!S?.fastCpu) await sleep(220); if (S?.pl[i] === p) S.fastCpu = false;')
+# Inicio y fin del turno en el reloj real, por separado de los pasos simulados.
+# Se marcan las interrupciones para excluir del cálculo los turnos pausados.
+v('fiesta.js', 'const turnOf = async (i) => {\n  const partida=S;',
+  'const turnOf = async (i) => {\n  const partida=S, inicioTV=nReloj(), pausaTV=window.kCorteTV||0;')
+v('fiesta.js', 'if(G.FZ_REVES?.terminar(partida,i)&&S===partida)hud();',
+  """if(G.FZ_REVES?.terminar(partida,i)&&S===partida)hud();
+    if(S===partida&&partida.pl[i]?.kind==='cpu'&&!partida.test){
+      nDi('turnoCPU mapa='+partida.bi+' ronda='+partida.round+' plaza='+i+
+          ' ms='+Math.round(nReloj()-inicioTV)+' interrumpido='+(pausaTV===(window.kCorteTV||0)?0:1));
+    }""")
+v('fiesta-dado.js', 'J.waitHit = (txt, peek) => new Promise(res => { const s = S(),',
+  """J.waitHit = (txt, peek) => new Promise(res => { const s = S();
+  if(s && !s._primerDadoTV && window.kAbreTV!=null){
+    s._primerDadoTV=true;
+    nDi('primerDado mapa='+s.bi+' ronda='+s.round+' ms='+Math.round(nReloj()-window.kAbreTV)+
+        ' horno='+HORNO.usados+' sinCache='+HORNO.faltan.length);
+  }
+  const """)

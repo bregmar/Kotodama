@@ -1,6 +1,6 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
-Actualizado el 2026-12-31 (web v486, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+Actualizado el 2026-12-31 (web v487, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
 
 ## Lo que hay que saber primero
 
@@ -27,7 +27,7 @@ Actualizado el 2026-12-31 (web v486, envío 10 de TestFlight). Quien cambie algo
 1. Codex trabaja en `codex/<tema>` desde `main` y abre el PR sin unirlo, con el resultado de `revisa.sh`.
    Si Mario le pide a Codex que publique, Codex mismo sube la versión y une el PR, con los pasos de «Publicar la web» de `AGENTS.md`.
 2. Si no lo publicó Codex, Claude lo revisa, sube la versión web y lo une a `main`. Después Claude pasa `main` a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
-3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 84 minijuegos en dos lotes y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `1423249901`. Sin horno la app funciona, pero abre más despacio.
+3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 84 minijuegos en dos lotes y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `b4ffc1c6cd`. Sin horno la app funciona, pero abre más despacio.
 4. Envío: sumar uno a `ENVIO.txt` y subirlo a esa rama (`fiesta-testflight.yml`). Para ver el estado: sumar uno a `GRUPO.txt` (`fiesta-grupo.yml`). Los siguientes son `ENVIO.txt` = 11 y `GRUPO.txt` = 19.
 
 Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los hace Claude: Codex no cambia `ENVIO.txt`, `GRUPO.txt` ni `MOTOR.txt`, y no sube nada a la rama de Claude. Así no salen dos envíos a la vez.
@@ -68,6 +68,12 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 - Probar primero con la caché que se entrega. En cada lote de Hermes comprobar «REPASO FIN 42 de 42», «REPASO ARCADE 35 de 35» y «RULETAS FIN». Los 35 juegos arcade se simulan, los 84 regulares ejecutan la partida. No enviar a TestFlight con un lote interrumpido.
 - Verificaciones locales desde la raíz: node apple/FiestaNativa/PruebaFluidez/capas.cjs, python3 apple/FiestaNativa/PruebaGuardado/revisa.py, node apple/FiestaNativa/Hermes/repaso-node.cjs. En macOS también bash apple/FiestaNativa/PruebaFluidez/ritmo.sh.
 
+### Segunda revisión · PR #1039
+
+- Rehacer el horno `b4ffc1c6cd` en la rama de entrega al incorporar main. Cambió el golpe de Kitsune en fiesta-anim.js. La caché de otra rama puede no estar disponible.
+- Mantener las grabaciones de voces4 en ambos idiomas. Los gestos cortos usan solo audio ya preparado. Probar en partida con narración, acierto, sorpresa, fallo y pausa. Comprobar la katana con dos controles distintos y tras cambiar los botones. Pruebas desde la raíz con `node tools/fiesta-tv-mandos.js` y `node tools/fiesta-kitsune.js`.
+- En una sesión a velocidad normal ejecutar `python3 apple/FiestaNativa/PruebaFluidez/resumen.py medidas.txt` sobre la bitácora local. Los intervalos se agrupan por pantalla cada cinco segundos. «A tiempo» admite hasta 20 ms a 60 Hz y 40 ms a 30 Hz. «A 60 Hz» solo cuenta el primer grupo sobre el total. Comparar el peor intervalo, los saltos de más de 250 ms y el p95 de los turnos de la CPU sin interrupción. Revisar también tableroListo y el primer dado. Conservar por separado la carga y las partidas aceleradas.
+
 ## Estado y pendientes
 
 Hecho en los envíos 8, 9 y 10: motor Hermes, tableros que abren antes, esperas y ruletas más cortas, gestos nuevos, minijuegos con más peso, 35 juegos del arcade revisados y 76 de 76 minijuegos terminados en el simulador.
@@ -77,5 +83,5 @@ Pendiente:
 1. **Medir el envío 10 en el Apple TV real.** Todo lo anterior se comprobó en el simulador.
 2. Shibuya se quedó unos 20 segundos congelado una vez en la ronda 2. No se ha podido repetir y no se sabe la causa.
 3. En el simulador se tarda unos 8 segundos por turno de una compu; conviene bajarlo más.
-4. Animación: algunos golpes casi no se notan de lejos (la kitsune, de frente).
+4. Verificar a distancia el golpe frontal de Kitsune. La pata se eleva más y avanza más. Desde el lado opuesto el cuerpo aún puede ocultar parte del gesto.
 5. Más adelante: la estatua de Hachikō como casilla de Shibuya, con personaje desbloqueable; y visionOS.

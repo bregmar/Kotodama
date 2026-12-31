@@ -97,9 +97,30 @@ const visible_=o=>{while(o){if(o===ESC)return true;o=o.parent}return false};
 const mueve=o=>{if(o._fi!==null)MOV.push(o);const h=o.children;for(let i=0;i<h.length;i++)mueve(h[i])};
 // Un cuadro: relojes, animaciones y la escena que el juego mandó a su pantalla.
 var MOVIDO=0; /* Tras un tirón el juego sigue donde estaba: un cuadro nunca adelanta más de 0,1 s, así un giro o una animación no se salta (ruleta, 2026-12-30). Cargando sí corre el tiempo real. */
-function pulso(dt){ const n=AHORA+Math.min(dt,window.CARGANDO?3:.1)*1000; for(let q=0;q<3;q++){const v=TMO.filter(x=>x.t<=n);if(!v.length)break;v.sort((a,b)=>a.t-b.t);const s=new Set(v);TMO=TMO.filter(x=>!s.has(x));for(const x of v){AHORA=Math.max(AHORA,x.t);try{x.f(...x.a)}catch(e){console.error(e)}}}
-  AHORA=n;const r=RAF;RAF=[];for(const f of r)try{f(AHORA)}catch(e){console.error(e)} }
-// Con la cortina puesta (TAPADO), una escena nueva se prepara poco a poco: mallas, dibujos y sombreados, unos 24 ms por cuadro. Hacerlo todo en el primero paraba la imagen medio segundo.
+function pulso(dt){
+  const n=AHORA+Math.min(dt,window.CARGANDO?3:.1)*1000;
+  // Sin crear listas ni conjuntos cada cuadro. Conservar orden y el límite
+  // de tres tandas para que un temporizador de 0 ms no acapare el juego.
+  for(let q=0;q<3&&SIGUIENTE_TV<=n;q++){
+    let vivos=0;SIGUIENTE_TV=Infinity;
+    for(let i=0;i<TMO.length;i++){
+      const x=TMO[i];
+      if(x.t<=n)LISTOS_TV.push(x);
+      else {TMO[vivos++]=x;if(x.t<SIGUIENTE_TV)SIGUIENTE_TV=x.t}
+    }
+    TMO.length=vivos;
+    if(LISTOS_TV.length>1)LISTOS_TV.sort((a,b)=>a.t-b.t||a.id-b.id);
+    for(let i=0;i<LISTOS_TV.length;i++){
+      const x=LISTOS_TV[i];if(!x.f)continue;
+      AHORA=Math.max(AHORA,x.t);
+      try{x.f(...x.a)}catch(e){console.error(e)}
+    }
+    LISTOS_TV.length=0;
+  }
+  AHORA=n;
+  if(RAF.length){const r=RAF;RAF=[];for(const f of r)try{f(AHORA)}catch(e){console.error(e)}}
+}
+// Con la cortina puesta (TAPADO), una escena nueva se prepara poco a poco: mallas, dibujos y sombreados, unos 12 ms por cuadro. Hacerlo todo en el primero paraba la imagen medio segundo.
 const TIBIO=new WeakSet(),TIBIAS=new WeakMap(); var ENTIBIA=0;
 const tibia=s=>{ if(!window.TAPADO||TIBIO.has(s))return false; let z=TIBIAS.get(s);if(!z)TIBIAS.set(s,z={ya:new WeakSet(),cua:-1}); ENTIBIA=CUA; if(z.cua===CUA)return true; z.cua=CUA; const t0=nReloj(); let falta=false;
   const da=(x,f)=>{if(!x||falta||z.ya.has(x))return;if(nReloj()-t0>12){falta=true;return}z.ya.add(x);try{f(x)}catch(e){}}, dibujo=t=>{if(t&&t.isTexture)da(t,tex)};
@@ -127,7 +148,7 @@ function vigNota(tipo,S,dato){
       ' cortina='+(window.TAPADO?1:0)+' previa='+(S.st.tapa?1:0));
 }
 function vigila(S){ const n=nReloj(); if(!S||!S.st||S.st.dead){if(VIG.viva)vigGuarda();VIG.s=null;VIG.viva=false;VIG.t=0;return} if(VIG.s!==S){VIG.s=S;VIG.viva=false;VIG.a=VIG.b=null;VIG.t=0;VIG.d=n;VIG.k=''}
-  if(window.kOculta||window.kPause&&kPause.paused){VIG.t=0;VIG.d=n;return}
+  if(window.kOculta||window.kPause&&kPause.paused){if(VIG.t)window.kCorteTV=(window.kCorteTV||0)+1;VIG.t=0;VIG.d=n;return}
   if(VIG.t){const g=n-VIG.t;if(g>250&&g<120000&&g>(VIG.a?VIG.a.ms:0)){VIG.a=vigDato(S,g);vigNota('cuadro',S,VIG.a);vigGuarda()}} VIG.t=n;VIG.p=MED[3]; if(CUA%10)return;
   const d=document,k=[S.round,S.cur,VIG.p,G.FZ_CURM?1:0,S.st.s===S.board?1:0,d.querySelectorAll('.kc-wipe,.fz-ban,.fz-rd,.fzr-ov').length,S.pl.map(p=>p.pos+','+p.f+','+p.lan).join(';')].join('|');
   if(k!==VIG.k||VIG.p===2||VIG.p===6||VIG.p===5&&S.st._fzGo||d.querySelector('.fz-roll,.fz-hitbox,.fz-host,.fxa')){if(VIG.viva){VIG.viva=false;vigNota('reanuda',S,VIG.b);vigGuarda()}VIG.k=k;VIG.d=n;return}

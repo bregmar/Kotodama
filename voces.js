@@ -1535,12 +1535,62 @@
     ecoPrevio.set(k,usar?id:matiz);
     play(k,'gesto',{matiz,responde,toma:usar?clip:null,evento,vol:usar?vol*1.27:vol},selection,t).catch(()=>{});
   }
+  // Tomas completas y cortas del reparto actual en ambos idiomas. Por orden:
+  // alegría, proeza, sobresalto, contratiempo. Sin decir que la partida terminó.
+  const respuestaCorta={
+    kitsune:['feliz3','festeja3','auch2','auch3'], komaa:['feliz1','feliz1','auch2','auch2'],
+    komaun:['feliz1','festeja2','wow1','auch3'], kappa:['feliz3','festeja1','wow3','auch2'],
+    tengu:['feliz1','feliz3','wow3','auch2'], raijin:['feliz3','festeja1','wow3','auch3'],
+    neko:['feliz3','festeja1','wow2','auch1'], ryu:['feliz1','feliz3','wow2','auch3'],
+    inoshishi:['feliz2','feliz3','wow2','auch1'], zumian:['feliz2','feliz3','wow3','auch2'],
+    samurai:['feliz1','festeja2','wow3','auch2'], geisha:['feliz1','feliz2','wow2','auch3'],
+    grulla:['feliz2','festeja1','wow1','auch1'], fenix:['feliz1','feliz2','wow2','auch3'],
+    kodama:['feliz1','festeja1','auch2','enojo3'], buda:['feliz1','feliz3','wow1','auch3'],
+    monje:['feliz1','festeja2','wow2','auch2'], hakuryu:['feliz3','feliz2','wow2','auch1']
+  };
+  const brevesEs={
+    kitsune:['feliz3','festeja1','auch2','auch3'],
+    kappa:['feliz3','feliz3','wow3','auch2'],
+    monje:['feliz1','feliz2','wow2','auch2']
+  };
+  const cortasDe=k=>(lang()==='es'&&brevesEs[k])||respuestaCorta[k];
+  let ultimaReplica=-Infinity;
+  function grabacionBreve(k,papel,t){
+    if(t-ultimaReplica<2.8 || detenido() || ac().currentTime<quietUntil || pareja || viaje || narrando)return false;
+    const lista=cortasDe(k), prefijo=lang()+'/'+k+'/';
+    if(!lista)return false;
+    // Una pista ocupada o una toma ausente dan paso al efecto del juego.
+    // Si solo hay una apropiada se admite de nuevo al cabo de diez segundos.
+    const llave=prefijo+papel, anterior=ecoPrevio.get(k), turno=siguienteGesto.get(llave)||0;
+    const opciones=papel<2?[lista[papel],lista[1-papel],'feliz3','feliz1','feliz2']:
+      papel===2?[lista[2],'wow3','wow1','wow2']:[lista[3],'auch2','auch3','auch1'];
+    let elegida=null;
+    for(let n=0;n<opciones.length;n++){
+      const archivo=opciones[(n+turno)%opciones.length],id=prefijo+archivo,b=buf.get(id);
+      if(!b||b.duration>1.26||last[k]?.id===id&&t-last[k].t<8)continue;
+      if(anterior===id){
+        if(t-ultimaReplica>=10)elegida=archivo;
+        continue;
+      }
+      elegida=archivo;
+      siguienteGesto.set(llave,(n+turno+1)%opciones.length);
+      break;
+    }
+    if(!elegida)return false;
+    const id=prefijo+elegida;
+    ecoPrevio.set(k,id);ultimaReplica=t;
+    play(k,'gesto',{toma:buf.get(id),evento:elegida.slice(0,-1),responde:papel===3,
+      vol:papel===2?.48:.56},selection,t).catch(()=>{});
+    return true;
+  }
   function gestoBreve(k,responde,matiz){
     const t=now();
     // Un vistazo no se encola, no consume una toma ni retrasa una frase.
     if (!PJS.includes(k) || off() || t<reservadoHasta || hablando() || oculta() ||
         window.kPause?.paused || live.length || Object.keys(pend).length ||
         ac()?.state!=='running') return false;
+    if(NAT())return grabacionBreve(k,matiz==='sorpresa'||matiz==='pasmo'?2:
+      responde||matiz==='frustracion'||matiz==='fallo'?3:matiz==='risa'?0:1,t);
     replica(k,responde,matiz,t,conTimbre(k)?reaccionesDe.indexOf(matiz):-1,matiz ? .38 : .45);
     return true;
   }
@@ -1570,13 +1620,17 @@
   let ultimaJugada=-Infinity;
   function jugada(k,acierto,saldo=0,gesto){
     const t=now();
-    if(!PJS.includes(k) || off() || !conTimbre(k) || t-ultimaJugada<6 ||
+    if(!PJS.includes(k) || off() || (!NAT() && !conTimbre(k)) || t-ultimaJugada<6 ||
         t<reservadoHasta || document.hidden || window.kPause?.paused ||
         hablando() || live.length || Object.keys(pend).length || ac()?.state!=='running')return false;
     // Un susto no es un fallo. El marcador sólo presta su historial si
     // la jugada tiene resultado. La remontada empieza soltando el aire.
     const corte=acierto?saldo<0:saldo>0;
     const papel=gesto==='susto'?2:!acierto?3:gesto==='triunfo'||saldo>=2?1:0;
+    if(NAT()){
+      if(!grabacionBreve(k,papel,t))return false;
+      ultimaJugada=t;return true;
+    }
     const clave=lang()+k+papel, n=siguienteGesto.get(clave)||0;
     siguienteGesto.set(clave,(n+1)%4);
     ultimaJugada=t;
@@ -1904,7 +1958,7 @@
         localStorage.kVoces = silencio ? '0' : '1';
       } catch (e) { return; }
       abandonar();
-      cola.clear(); ecoPrevio.clear(); siguienteGesto.clear(); ultimaJugada=-Infinity;
+      cola.clear(); ecoPrevio.clear(); siguienteGesto.clear(); ultimaJugada=-Infinity; ultimaReplica=-Infinity;
       for(const [id,b] of buf)if(id!=='arena' && (silencio || id.slice(0,2)!==next)){
         total-=bytes(b);buf.delete(id);
       }
@@ -1916,6 +1970,7 @@
     // precarga: primero lo que suena enseguida (elegir, turno, ganar/perder), luego lo demás
     pre: (k) => {
       if (off() || !PJS.includes(k)) return;
+      if(NAT())for(const t of cortasDe(k)||[])preparar(lang()+'/'+k+'/'+t,0);
       for(const t of [...salto[k],...breves[k],...reacciones[k],saludoCorto[k],...escenaCorta[k]]) preparar(lang()+'/'+k+'/'+t,0);
       const ord = ['elige', 'turno', 'gana', 'pierde', 'feliz', 'festeja', 'auch', 'wow', 'enojo', 'objeto', 'goshuin'];
       ord.forEach((e,j)=>{ for(let v=1; v<=(NV[e]||3); v++) preparar(lang()+'/'+k+'/'+e+v,j+1); });

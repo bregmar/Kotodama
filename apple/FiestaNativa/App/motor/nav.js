@@ -3,7 +3,19 @@ var window=globalThis, self=globalThis, RAF=[], TMO=[], AHORA=0, tid=0, FALTA={}
 if(typeof URLSearchParams==='undefined')URLSearchParams=class{constructor(s){this.m=new Map(String(s||'').replace(/^\?/,'').split('&').filter(Boolean).map(x=>x.split('=').map(decodeURIComponent)))}get(k){return this.m.get(k)??null}has(k){return this.m.has(k)}set(k,v){this.m.set(k,v)}delete(k){this.m.delete(k)}toString(){return [...this.m].map(x=>x.join('=')).join('&')}};
 window.addEventListener=window.removeEventListener=()=>{}; window.devicePixelRatio=1; window.innerWidth=1920; window.innerHeight=1080;
 performance={now:()=>AHORA}; requestAnimationFrame=f=>{RAF.push(f);return ++tid}; cancelAnimationFrame=()=>{};
-setTimeout=(f,ms=0,...a)=>{TMO.push({t:AHORA+ms,f,a,id:++tid});return tid}; clearTimeout=i=>{TMO=TMO.filter(x=>x.id!==i)}; setInterval=()=>++tid; clearInterval=()=>{};
+var LISTOS_TV=[], SIGUIENTE_TV=Infinity;
+setTimeout=(f,ms=0,...a)=>{
+  const t=AHORA+Math.max(0,Number(ms)||0);
+  TMO.push({t,f,a,id:++tid});
+  if(t<SIGUIENTE_TV)SIGUIENTE_TV=t;
+  return tid;
+};
+clearTimeout=i=>{
+  // Un temporizador puede cancelar otro con la misma fecha de ejecución.
+  for(let k=0;k<LISTOS_TV.length;k++)if(LISTOS_TV[k].id===i){LISTOS_TV[k].f=null;return}
+  for(let k=0;k<TMO.length;k++)if(TMO[k].id===i){TMO.splice(k,1);return}
+};
+setInterval=()=>++tid; clearInterval=()=>{};
 localStorage=new Proxy({},{get:(o,k)=>k==='getItem'?q=>o[q]??null:k==='setItem'?(q,v)=>{o[q]=v}:o[k]}); matchMedia=()=>({matches:false,addEventListener(){}}); navigator={userAgent:'tv',maxTouchPoints:0,language:'es'}; location={search:'',href:'',hash:'',pathname:''};
 screen={width:1920,height:1080,orientation:{type:'landscape-primary',addEventListener(){}}};
 // Lienzo 2D: anota las órdenes y la app las pinta de una vez con CoreGraphics
