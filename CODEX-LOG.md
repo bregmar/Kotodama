@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1079](https://github.com/bregmar/Kotodama/pull/1079) · Apple TV · Evitar escrituras repetidas en la ruleta de minijuegos
+
+La tira mantiene el ganador, la selección de hasta once alternativas, todas las tarjetas y el tiempo original. Se omiten las escrituras de escala y opacidad cuando el valor ya coincide. En 80 ensayos de 24 a 120 Hz con 1, 4, 16 y 43 juegos, los 3.432 cuadros tuvieron los mismos estilos y bajaron de 121.792 a 27.848 escrituras. Se comprobaron sonidos del giro, pausas, movimiento reducido y cambio de tamaño. Exportación BIEN con 226 guiones. Las capturas son de los contadores. Pendiente medir FPS. Rama separada de la 11.1.
+
 ## 2026-12-31 · [PR #1077](https://github.com/bregmar/Kotodama/pull/1077) · Apple TV · Devolver el control si se interrumpe una apuesta
 
 La apuesta y los signos terminan si desaparece el panel o se sustituye. Se cancelan los temporizadores y la CPU pendiente. Se descartan las pulsaciones de una ventana anterior y no se decide una apuesta cancelada. El ensayo fallaba antes con la respuesta pendiente. Pasaron 75 interrupciones, una salida antes de que elija la CPU, la pausa, la votación y el mando compartido. Exportación BIEN, 226 guiones. Las capturas muestran el resultado de la prueba. Se integra en la misma entrega que #1076 y queda pendiente la prueba con mandos físicos.
