@@ -206,6 +206,7 @@ const icoTex = (k, hex) => { if (ICO[k]) return ICO[k]; const cv = document.crea
     evt: () => word('?', 230, W, '#c9ffe0', 142),
     vs: () => { emb(() => { g.beginPath(); g.moveTo(178, 4); g.lineTo(62, 140); g.lineTo(122, 140); g.lineTo(80, 252); g.lineTo(204, 106); g.lineTo(144, 106); g.closePath(); }, GO, '#ff9a1a', 14); word('VS', 132, W, '#ffe0e6', 134, .18); },
     shop: () => { emb(() => { g.beginPath(); g.moveTo(28, 104); g.lineTo(128, 40); g.lineTo(228, 104); g.closePath(); rr(58, 112, 140, 100, 10); }, CR, '#ffd9a0', 16); g.fillStyle = dk; g.font = `800 82px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('店', 128, 166); },
+    solo: () => { emb(() => { g.beginPath(); g.moveTo(28, 104); g.lineTo(128, 40); g.lineTo(228, 104); g.closePath(); rr(58, 112, 140, 100, 10); }, CR, '#ffcf4a', 16); g.fillStyle = dk; g.font = `800 82px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('秘', 128, 166); },
     item: () => { emb(() => { g.beginPath(); rr(46, 104, 164, 110, 16); rr(36, 74, 184, 42, 12); }, CR, '#f2d0ff', 16); emb(() => { g.beginPath(); rr(114, 74, 28, 140, 6); g.moveTo(128, 74); g.bezierCurveTo(70, 10, 50, 80, 128, 74); g.moveTo(128, 74); g.bezierCurveTo(186, 10, 206, 80, 128, 74); }, GO, '#ff9a1a', 10); },
     prz: () => { emb(() => { g.beginPath(); g.moveTo(66, 50); g.lineTo(190, 50); g.bezierCurveTo(190, 150, 150, 160, 140, 168); g.lineTo(140, 196); g.lineTo(176, 196); g.lineTo(176, 222); g.lineTo(80, 222); g.lineTo(80, 196); g.lineTo(116, 196); g.lineTo(116, 168); g.bezierCurveTo(106, 160, 66, 150, 66, 50); g.closePath(); }, '#fff6b0', '#ffb31a', 16); g.fillStyle = dk; g.font = `800 60px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('賞', 128, 104); },
     bev: () => { emb(() => star(128, 134, 104, 46), '#fff9c4', '#ffb21a', 18); g.fillStyle = 'rgba(255,255,255,.9)'; star(96, 104, 14, 5, 4, 0); g.fill(); },
@@ -262,7 +263,7 @@ const tiles = (st, S) => {
     if (esmaltar) esmaltar(m, false);
     // La ficha apoya a .30 de altura. El centro del esmalte alcanza .335.
     t.alza = .035;
-    const icm = g.children.find(c => c !== base && c !== top && c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry'); if (icm) { icm.position.y = .345; icm.renderOrder = 2; if (!G.FZ_PUL_NOICO) { const tx = icoTex(n.k, hex); if (tx) { icm.material.map = tx; icm.material.needsUpdate = true; icm.scale.setScalar(1); } } }
+    const icm = g.children.find(c => c !== base && c !== top && c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry'); if (icm) { icm.position.y = .345; icm.renderOrder = 2; if (!G.FZ_PUL_NOICO) { const tx = icoTex(n.exclusiva ? 'solo' : n.k, hex); if (tx) { icm.material.map = tx; icm.material.needsUpdate = true; icm.scale.setScalar(1); } } }
     if (['evt', 'bev', 'shop', 'item', 'prz', 'vs', 'shrine', 'start', 'fox', 'flip', 'rev', 'senbei'].includes(n.k) && icm) live.push([icm, i * .7, n.k === 'bev' || n.k === 'shrine' ? .09 : .05]); });
   // casillas especiales: el ícono respira
   st.upd.push((t) => { for (const [o, ph, a] of live) { const k = 1 + Math.sin(t * 2.4 + ph) * a; o.scale.set(k, k, 1); } });

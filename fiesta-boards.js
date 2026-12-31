@@ -44,15 +44,15 @@ const reserva = (s,p) => G.FZ_BOARDS[s.bi]?.feed && p.senbei ? 0 : precio(s);
 // de un cruce del plano. El regalo va por el trayecto menos ventajoso, no
 // por su letra. Cuando cambia el sentido se comparan de nuevo los caminos.
 const senderos = {
-  sensoji:  {1:['Faroles','Mercado'],17:['Pórtico','Puestos']},
+  sensoji:  {1:['Faroles','Nakamise'],17:['Pórtico','Puestos']},
   chureito: {3:['Lago','Escalera'],18:['Cerezos','Pinar'],23:['Orilla','Mirador']},
-  katsuoji: {3:['Terrazas','Bosque'],7:['Tienda','Montaña'],17:['Arces','Estanque'],25:['Darumas','Puente']},
-  kinkakuji:{5:['Tienda','Puente rojo'],10:['Arboleda','Estanque'],15:['Bosque','Cascada'],25:['Arces','Orilla'],29:['Pabellón','Mirador']},
-  ginkakuji:{3:['Jardín','Arena'],8:['Tiendas','Piedras'],11:['Ladera','Musgo'],17:['Pinar','Costa'],24:['Orilla','Cima'],28:['Sendero','Cascada']},
-  yasaka:   {2:['Ladera','Puerta'],5:['Paseo','Torii'],7:['Colina','Terraza'],9:['Cuesta','Faroles'],11:['Jardín','Mirador'],14:['Cima','Bajada'],20:['Tienda','Atajo'],23:['Bosque','Puente']},
-  nara:     {2:['Parque','Pradera'],7:['Tienda','Galletas'],21:['Sendero','Puente'],33:['Venados','Estanque']},
-  shibuya:  {6:['Avenida','Tiendas'],27:['Barrio','Estación'],39:['Templo','Cruce'],48:['Sur','Este']},
-  kasuga:   {3:['Bosque','Linternas'],8:['Tienda','Prado'],32:['Faroles','Cedros']},
+  katsuoji: {3:['Terrazas','Bosque'],7:['Cedros','Montaña'],17:['Arces','Estanque'],25:['Darumas','Puente']},
+  kinkakuji:{5:['Jardín','Puente rojo'],10:['Arboleda','Estanque'],15:['Bosque','Cascada'],25:['Arces','Orilla'],29:['Pabellón','Mirador']},
+  ginkakuji:{3:['Jardín','Arena'],8:['Paseo','Piedras'],11:['Ladera','Musgo'],17:['Pinar','Costa'],24:['Orilla','Cima'],28:['Sendero','Cascada']},
+  yasaka:   {2:['Ladera','Puerta'],5:['Paseo','Torii'],7:['Colina','Terraza'],9:['Cuesta','Faroles'],11:['Jardín','Mirador'],14:['Cima','Bajada'],20:['Ladera','Atajo'],23:['Bosque','Puente']},
+  nara:     {2:['Parque','Pradera'],7:['Paseo','Galletas'],21:['Sendero','Puente'],33:['Venados','Estanque']},
+  shibuya:  {6:['Avenida','Callejón'],27:['Barrio','Estación'],39:['Templo','Cruce'],48:['Sur','Este']},
+  kasuga:   {3:['Bosque','Linternas'],8:['Paseo','Prado'],32:['Faroles','Cedros']},
   zojoji:   {0:['Paseo','Atajo'],13:['Templo','Jardín'],32:['Entrada','Bosque']}
 };
 const donesRuta = {
@@ -89,10 +89,12 @@ G.FZ_SENDAS = {
         if(entradas.length>1||tramo.includes(b))break;
         tramo.push(b);
       }
+      const solo=s.nodes.some(n=>n.exclusiva)&&tramo.findIndex(k=>s.nodes[k].exclusiva)+1;
       const foco=tramo.find(k=>['shrine','senbei','shop','bev','item','prz','vs','mec'].includes(s.nodes[k].k));
       const lugar={shrine:id==='nara'?'Venado':'Templo',senbei:'Galletas',shop:'Tienda',bev:'Estrella',item:'Artículo',prz:'Premio',vs:'Duelo',mec:'Especial'};
       const alto=G.FZ_PASAJES?.esPuente(s,at,o.b);
       o.senda={nombre:alto?'Cerezos en flor':!s.rev&&normales?.[j]||'Ruta '+String.fromCharCode(65+j), detalle:''};
+      if(solo&&s.round<s.rounds)o.senda.solo='Portal del monje a '+solo+(solo===1?' paso':' pasos');
       if(foco!=null){
         const n=1+tramo.indexOf(foco);
         const tipo=s.nodes[foco].k;
