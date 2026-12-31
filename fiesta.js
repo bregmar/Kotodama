@@ -2098,6 +2098,12 @@ class Stage {
     }
     for (let i = hasta; i < this.tw.length; i++) this.tw[pendientes++] = this.tw[i];
     this.tw.length = pendientes;
+    // Un panel opaco cubre el tablero (la ruleta): conservar las promesas de
+    // arriba y dejar respirar el fondo uno de cada cinco cuadros.
+    if (this.tapado && !this.free) {
+      if (!this.tapado.isConnected) this.tapado = null;
+      else if ((this.turnoTapado = (this.turnoTapado | 0) + 1) % 5) return;
+    }
     // Las chispas que nacen en la actualización de otro efecto empiezan
     // en el cuadro siguiente. filter perdía esas altas y dejaba objetos sin retirar.
     const limite = this.fx.length;

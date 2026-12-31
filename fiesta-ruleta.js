@@ -172,6 +172,7 @@ const spin = async (i, ctx = {}) => {
     SND.burst(); root.classList.add('burst'); await sleep(260);
     SND.slam(); root.classList.add('title'); await sleep(420);
     root.classList.add('drop'); await sleep(640); root.classList.replace('drop', 'dropped'); taiko(0, .2);
+    if (S.st && localStorage.kFzTapado !== '0') S.st.tapado = root; // el tablero queda detrás: menos cuadros para él, todos para la rueda
     for (let k = 0; k < NB; k += 2) { SND.bulb(k / 2); await sleep(26); } root.classList.add('lit');
     raf = requestAnimationFrame(loop);
     for (let round = 0; round < 4; round++) {
@@ -236,6 +237,7 @@ const spin = async (i, ctx = {}) => {
       break;
     }
   } finally {
+    if (S.st?.tapado === root) S.st.tapado = null;
     alive = false; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('kotodama-pad', showPad);
     if (root.isConnected) { root.classList.add('out'); await sleep(400); root.remove(); }
