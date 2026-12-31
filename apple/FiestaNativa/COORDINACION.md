@@ -15,6 +15,7 @@ Actualizado el 2026-12-31 (web v489, envío 10 de TestFlight). Quien cambie algo
 
 | Guion | Para qué |
 |---|---|
+| `apoyos.py` | calibración del esqueleto y de la huella de Fénix y Kitsune antes del horno |
 | `vestuario.py` y `App/motor/vestuario.js` | ropa temporal de prueba, pañuelos de retratos y sprites de arcade |
 | `horno.py` | cuentas largas de tableros y personajes que se leen ya hechas |
 | `fluidez.py`, `esperas.py`, `carga.py` | tirones, cortinas, pantalla de carga, modelos preparados mientras se leen las instrucciones |
@@ -63,6 +64,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 
 ## Para Claude · Preparado desde main, después del envío 10
 
+- Apple TV, PR #1051 sobre #1050. Recalibré patas, alas y apoyo en gestos y caídas, ajusté la ropa al cuerpo y regeneré el selector para Fénix y Kitsune. Pendiente revisar el movimiento en Metal con las prendas de prueba. Sólo tvOS.
 - Apple TV, PR #1050 sobre #1049. Catorce familias de ropa compartidas por las 88 pruebas y 35 arcades. Gran Sumo conserva a Zumian, la ropa del tablero vuelve sin tocar el perfil. Sólo tvOS. Integrar en orden #1042 a #1050, medir en Metal y comparar con kFzUniformes a 0 antes de TestFlight.
 - Apple TV, PR #1049 sobre #1048. Hakuryū guiña al celebrar y cierra ambos ojos al perder en los modelos vivos de tablero y pruebas. Respeta las cejas y los accesorios. Pendiente comprobar detalle de los párpados en Metal.
 - Apple TV, PR #1048 sobre #1047. Puntuación junto al jugador, mando con pulsaciones breves y señales de apuntado, precisión y giro por familia de juegos. Pendiente comprobar latencia y tamaño en Metal con mandos reales.

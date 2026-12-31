@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1051](https://github.com/bregmar/Kotodama/pull/1051) · Apple TV · Ajuste de Fénix y Kitsune
+
+- Recalibré patas, alas y apoyo en gestos y caídas, ajusté la ropa al cuerpo y regeneré el selector para Fénix y Kitsune.
+- Probé 13 poses y 6 transiciones por modelo, vuelo, aterrizaje, 1583 montajes sintéticos, 100 viajes y la exportación de 219 guiones.
+- Pendiente revisar el movimiento en Metal con las prendas de prueba. Sólo tvOS.
+
 ## 2026-12-31 · [PR #1050](https://github.com/bregmar/Kotodama/pull/1050) · Apple TV · Vestuario por minijuego
 
 - Catorce familias de ropa compartidas por las 88 pruebas y 35 arcades. Gran Sumo conserva a Zumian, la ropa del tablero vuelve sin tocar el perfil. Sólo tvOS.
