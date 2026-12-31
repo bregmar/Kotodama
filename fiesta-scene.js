@@ -7,12 +7,19 @@ G.FZ_SCENE = G.FZ_SCENE || {};
 const rng = (seed) => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 let R = rng(1); const rr = (a, b) => a + R() * (b - a); const pick = (a) => a[Math.floor(R() * a.length)];
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
-const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf); const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+// El ruido solo depende de las esquinas enteras: cada una se calcula una vez y se guarda (mismos números, sin repetir el seno).
+const RUIDO = new Float64Array(65536).fill(NaN);
+const esquina = (x, z) => { if (x < -128 || x > 127 || z < -128 || z > 127) return hash(x, z); const k = (z + 128) * 256 + x + 128, h = RUIDO[k]; return h === h ? h : RUIDO[k] = hash(x, z); };
+const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+  let a, b, c, d; if (xi >= -128 && xi < 127 && zi >= -128 && zi < 127) { const k = (zi + 128) * 256 + xi + 128; a = RUIDO[k]; b = RUIDO[k + 1]; c = RUIDO[k + 256]; d = RUIDO[k + 257]; }
+  if (!(a + b + c + d >= 0)) { a = esquina(xi, zi); b = esquina(xi + 1, zi); c = esquina(xi, zi + 1); d = esquina(xi + 1, zi + 1); }
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 const fbm = (x, z) => vnoise(x, z) * .5 + vnoise(x * 2.1 + 5, z * 2.1) * .25 + vnoise(x * 4.3, z * 4.3 + 9) * .125;
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2)); return [Math.hypot(px - ax - dx * t, pz - az - dz * t), t]; };
-const polyD = (px, pz, P) => { let best = 1e9; for (let i = 0; i < P.length - 1; i++) { const [d] = segD(px, pz, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (d < best) best = d; } return best; };
+// Distancia a una línea quebrada. La raíz solo se saca para los tramos que pueden ser el más cercano.
+const polyD = (px, pz, P) => { let best = 1e9, b2 = Infinity; for (let i = 0; i < P.length - 1; i++) { const A = P[i], B = P[i + 1], ax = A[0], az = A[1], dx = B[0] - ax, dz = B[1] - az, L2 = dx * dx + dz * dz || 1; let t = ((px - ax) * dx + (pz - az) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - ax - dx * t, ez = pz - az - dz * t, q = ex * ex + ez * ez; if (q > b2) continue; const d = Math.hypot(ex, ez); if (d < best) { best = d; b2 = q * 1.000000001; } } return best; };
 const M = (c, o = {}) => new (T().MeshStandardMaterial)(Object.assign({ color: c, roughness: .6 }, o));
 const tex = (w, h, draw, rep) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping ?? 1000; } t.anisotropy = 4; return t; };
 const shade = (hex, k) => { const c = new (T().Color)(hex); c.offsetHSL(0, 0, k); return '#' + c.getHexString(); };
@@ -59,12 +66,19 @@ const layout = (spec) => { const N = []; const add = (x, z, k) => { N.push({ x, 
 
 // ---------- terreno ----------
 // def: { rx, rz, wl (nivel del agua), base, hills:[{x,z,rx,rz,h,e(borde 0-1),rot}], rivers:[{p:[[x,z]..],w,d}], pools:[{x,z,rx,rz,y}], col:{g1,g2,dirt,rock,sand,bed} , path, stair, bridgeCol }
-const makeH = (def) => (x, z) => { const r = Math.hypot(x / def.rx, z / def.rz) + (fbm(x * .12, z * .12) - .5) * .12; const isl = 1 - ss(.9, 1.06, r);
-  let h = (def.base || 0) + (fbm(x * .09 + 3, z * .09) - .4) * (def.bump == null ? .6 : def.bump);
-  (def.hills || []).forEach(p => { const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0), dx = x - p.x, dz = z - p.z, lx = dx * c + dz * s, lz = -dx * s + dz * c; const q = Math.hypot(lx / p.rx, lz / p.rz) + (fbm(x * .3 + p.x, z * .3) - .5) * (p.n == null ? .15 : p.n); const e = p.e == null ? .35 : p.e; const m = 1 - ss(1 - e, 1, q); const top = p.h + (p.dome ? (1 - Math.min(1, q)) * p.dome : 0); if (top * m > h) h = Math.max(h, lerp(h, top, m)); });
-  (def.rivers || []).forEach(rv => { const d = polyD(x, z, rv.p); const m = 1 - ss(rv.w * .45, rv.w, d); h = lerp(h, Math.min(h, def.wl - (rv.d || .7)), m); });
-  (def.pools || []).forEach(p => { const q = Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz); const m = 1 - ss(.75, 1.05, q); h = lerp(h, Math.min(h, p.y - .55), m); });
-  return lerp(def.wl - 3.2, h, isl); };
+// Lejos de una colina, río o poza su peso es cero exacto: se descarta antes de hacer las cuentas caras.
+const makeH = (def) => {
+  const fondo = def.wl - 3.2, bump = def.bump == null ? .6 : def.bump;
+  const colinas = (def.hills || []).map(p => { const n = p.n == null ? .15 : p.n; return { x: p.x, z: p.z, rx: p.rx, rz: p.rz, h: p.h, dome: p.dome, c: Math.cos(p.rot || 0), s: Math.sin(p.rot || 0), n, e: p.e == null ? .35 : p.e, lejos: (1.001 + Math.abs(n) * .5) ** 2 }; });
+  const rios = (def.rivers || []).map(rv => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; rv.p.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }); const m = rv.w * 1.001; return { p: rv.p, w: rv.w, y: def.wl - (rv.d || .7), x0: x0 - m, x1: x1 + m, z0: z0 - m, z1: z1 + m }; });
+  const pozas = def.pools || [];
+  return (x, z) => { const r = Math.hypot(x / def.rx, z / def.rz) + (fbm(x * .12, z * .12) - .5) * .12; const isl = 1 - ss(.9, 1.06, r); if (isl === 0) return fondo;
+    let h = (def.base || 0) + (fbm(x * .09 + 3, z * .09) - .4) * bump;
+    for (let i = 0; i < colinas.length; i++) { const p = colinas[i], dx = x - p.x, dz = z - p.z, u = (dx * p.c + dz * p.s) / p.rx, v = (-dx * p.s + dz * p.c) / p.rz; if (u * u + v * v > p.lejos) continue;
+      const q = Math.hypot(u, v) + (fbm(x * .3 + p.x, z * .3) - .5) * p.n; const m = 1 - ss(1 - p.e, 1, q); const top = p.h + (p.dome ? (1 - Math.min(1, q)) * p.dome : 0); if (top * m > h) h = Math.max(h, lerp(h, top, m)); }
+    for (let i = 0; i < rios.length; i++) { const rv = rios[i]; if (x < rv.x0 || x > rv.x1 || z < rv.z0 || z > rv.z1) continue; const d = polyD(x, z, rv.p); const m = 1 - ss(rv.w * .45, rv.w, d); h = lerp(h, Math.min(h, rv.y), m); }
+    for (let i = 0; i < pozas.length; i++) { const p = pozas[i]; const q = Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz); const m = 1 - ss(.75, 1.05, q); h = lerp(h, Math.min(h, p.y - .55), m); }
+    return lerp(fondo, h, isl); }; };
 
 const TK = G.FZ_TK = { rng, fbm, ss, lerp, M, tex, layout, makeH, PATH_TEX, pathTex };
 
@@ -162,9 +176,14 @@ TK.ground = (st, S, B, def) => {
     const stairs = !wet && Math.abs(b.y - a.y) / len > (def.stairSlope || .28); E.push({ a, b, len, wet, stairs }); }));
   S.scn.E = E;
   // suelo final = terreno + aplanado bajo casillas y caminos
-  const ground = (x, z) => { let h = H(x, z);
-    for (const e of E) { if (e.wet) continue; const [d, t] = segD(x, z, e.a.x, e.a.z, e.b.x, e.b.z); if (d > 2.2) continue; const w = 1 - ss(.75, 2.2, d), tgt = lerp(e.a.y, e.b.y, t) - .06; h = lerp(h, tgt, w * (h > tgt ? (e.stairs ? 1 : .9) : 1)); }
-    for (const n of N) { if (n.br) continue; const d = Math.hypot(x - n.x, z - n.z); if (d < 2.1) h = lerp(h, n.y - .04, 1 - ss(1.2, 2.1, d)); }
+  // Cada punto solo mira los caminos y casillas de su cuadro (2 × 2), en el mismo orden de siempre.
+  const LADO = 2, cuadros = new Map(), pon = (cual, k, x0, x1, z0, z1, m) => { for (let a = Math.floor((x0 - m) / LADO); a <= Math.floor((x1 + m) / LADO); a++) for (let b = Math.floor((z0 - m) / LADO); b <= Math.floor((z1 + m) / LADO); b++) { const c = a * 4096 + b; let q = cuadros.get(c); if (!q) cuadros.set(c, q = [[], []]); q[cual].push(k); } };
+  E.forEach(e => { if (!e.wet) pon(0, e, Math.min(e.a.x, e.b.x), Math.max(e.a.x, e.b.x), Math.min(e.a.z, e.b.z), Math.max(e.a.z, e.b.z), 2.21); }); N.forEach(n => pon(1, n, n.x, n.x, n.z, n.z, 2.11));
+  const cerca = (x, z) => cuadros.get(Math.floor(x / LADO) * 4096 + Math.floor(z / LADO));
+  const ground = (x, z) => { let h = H(x, z); const q = cerca(x, z); if (!q) return h; const L = q[0], M = q[1];
+    for (let i = 0; i < L.length; i++) { const e = L[i], a = e.a, b = e.b, ax = a.x, az = a.z, dx = b.x - ax, dz = b.z - az, L2 = dx * dx + dz * dz || 1; let t = ((x - ax) * dx + (z - az) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = x - ax - dx * t, ez = z - az - dz * t; if (ex * ex + ez * ez > 4.85) continue;
+      const d = Math.hypot(ex, ez); if (d > 2.2) continue; const w = 1 - ss(.75, 2.2, d), tgt = lerp(a.y, b.y, t) - .06; h = lerp(h, tgt, w * (h > tgt ? (e.stairs ? 1 : .9) : 1)); }
+    for (let i = 0; i < M.length; i++) { const n = M[i]; if (n.br) continue; const ex = x - n.x, ez = z - n.z; if (ex * ex + ez * ez > 4.42) continue; const d = Math.hypot(ex, ez); if (d < 2.1) h = lerp(h, n.y - .04, 1 - ss(1.2, 2.1, d)); }
     return h; };
   S.scn.ground = ground;
   // malla del terreno con colores por vértice (pasto con manchas, tierra, roca en los acantilados, arena junto al agua)
@@ -189,11 +208,12 @@ TK.ground = (st, S, B, def) => {
       if (hs[i] > y) { hs[i] = y; P.setY(i,y); }
     }
   }
-  for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), h = hs[i], ix = i % (sx + 1), iz = (i / (sx + 1)) | 0;
+  const PA = P.array, PN = P.count;
+  for (let i = 0; i < PN; i++) { const x = PA[i * 3], z = PA[i * 3 + 2], h = hs[i], ix = i % (sx + 1), iz = (i / (sx + 1)) | 0;
     const hx = hs[Math.min(sx, ix + 1) + iz * (sx + 1)] - hs[Math.max(0, ix - 1) + iz * (sx + 1)], hz = hs[ix + Math.min(sz, iz + 1) * (sx + 1)] - hs[ix + Math.max(0, iz - 1) * (sx + 1)]; const slope = Math.hypot(hx, hz) / (2 * W / sx);
     const nz = fbm(x * .35, z * .35); tmp.copy(cg1).lerp(cg2, ss(.35, .65, nz)); tmp.lerp(cdi, ss(.62, .8, fbm(x * .2 + 7, z * .2)) * .55);
-    tmp.lerp(cro, ss(.55, 1.1, slope)); const rd = h - H(x, z); if (rd < -.05 || rd > .05) { } // aplanado = tierra apisonada
-    let near = 9; for (const e of E) { if (e.wet) continue; const [d] = segD(x, z, e.a.x, e.a.z, e.b.x, e.b.z); if (d < near) near = d; } tmp.lerp(cdi, (1 - ss(.6, 1.25, near)) * .7);
+    tmp.lerp(cro, ss(.55, 1.1, slope));
+    const q = cerca(x, z); if (q) { let near = 9, n2 = 1.6; const L = q[0]; for (let k = 0; k < L.length; k++) { const a = L[k].a, b = L[k].b, ax = a.x, az = a.z, dx = b.x - ax, dz = b.z - az, L2 = dx * dx + dz * dz || 1; let t = ((x - ax) * dx + (z - az) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = x - ax - dx * t, ez = z - az - dz * t, e2 = ex * ex + ez * ez; if (e2 > n2) continue; const d = Math.hypot(ex, ez); if (d < near) { near = d; n2 = e2 * 1.000000001; } } if (near < 1.25) tmp.lerp(cdi, (1 - ss(.6, 1.25, near)) * .7); }
     tmp.lerp(csa, 1 - ss(wl + .15, wl + .65, h)); tmp.lerp(cbe, 1 - ss(wl - 1.2, wl - .1, h));
     cols[i * 3] = tmp.r; cols[i * 3 + 1] = tmp.g; cols[i * 3 + 2] = tmp.b; }
   geo.setAttribute('color', new TH.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();

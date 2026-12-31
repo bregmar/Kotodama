@@ -793,7 +793,7 @@ const post = (r, movil = false) => { const TH = T(); if (!TH.WebGLRenderTarget |
     r.toneMapping = tm;
     try { pass(P.comp, null, cam); } finally { U.uBloom.value = brillo; }
   };
-  P.render = (s, cam) => { P.size(); const tm = r.toneMapping; r.setRenderTarget(P.main); r.render(s, cam);
+  P.render = (s, cam) => { P.size(); const tm = r.toneMapping; r.setRenderTarget(P.main); G.FZ_ESTRENO?.(r, s, cam); r.render(s, cam);
     if (P.ligero) { ligero(s, cam, tm); return; }
     P.bright.uniforms.tC.value = P.main.texture; pass(P.bright, P.a, cam);
     const filtro = s.userData.look ? P.halo : P.blur;

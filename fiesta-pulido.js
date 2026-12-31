@@ -172,11 +172,21 @@ const topGeo = (hex, big) => { const id = 't' + hex + '_' + big; if (GC[id]) ret
 // ---------- sombreado suave con ángulo de pliegue (copas, arbustos, rocas, columnas; las cajas quedan con aristas) ----------
 const done = new WeakSet();
 const crease = (g, deg = 52) => { if (done.has(g) || g.index) return; done.add(g); const P = g.attributes.position, n = P.count; if (!n || n > 900000) return;
-  const fn = new Float32Array(n * 3); for (let i = 0; i < n; i += 3) { const ax = P.getX(i), ay = P.getY(i), az = P.getZ(i), ux = P.getX(i + 1) - ax, uy = P.getY(i + 1) - ay, uz = P.getZ(i + 1) - az, vx = P.getX(i + 2) - ax, vy = P.getY(i + 2) - ay, vz = P.getZ(i + 2) - az;
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L; for (let k = 0; k < 3; k++) { fn[(i + k) * 3] = nx; fn[(i + k) * 3 + 1] = ny; fn[(i + k) * 3 + 2] = nz; } }
-  const map = new Map(), q = (v) => Math.round(v * 2000); for (let i = 0; i < n; i++) { const key = q(P.getX(i)) + ',' + q(P.getY(i)) + ',' + q(P.getZ(i)); let l = map.get(key); if (!l) map.set(key, l = []); l.push(i); }
-  const cs = Math.cos(deg * Math.PI / 180), out = new Float32Array(n * 3);
-  map.forEach(l => { for (const i of l) { let x = 0, y = 0, z = 0; const ax = fn[i * 3], ay = fn[i * 3 + 1], az = fn[i * 3 + 2]; for (const j of l) { const bx = fn[j * 3], by = fn[j * 3 + 1], bz = fn[j * 3 + 2]; if (ax * bx + ay * by + az * bz >= cs) { x += bx; y += by; z += bz; } } const L = Math.hypot(x, y, z) || 1; out[i * 3] = x / L; out[i * 3 + 1] = y / L; out[i * 3 + 2] = z / L; } });
+  // posiciones seguidas (x, y, z); si la malla las guarda de otra forma, se copian
+  let A = P.array; if (!A || P.isInterleavedBufferAttribute || P.normalized || P.itemSize !== 3) { A = new Float64Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = P.getX(i); A[i * 3 + 1] = P.getY(i); A[i * 3 + 2] = P.getZ(i); } }
+  const fn = new Float32Array(n * 3); for (let i = 0; i + 2 < n; i += 3) { const q = i * 3, ax = A[q], ay = A[q + 1], az = A[q + 2], ux = A[q + 3] - ax, uy = A[q + 4] - ay, uz = A[q + 5] - az, vx = A[q + 6] - ax, vy = A[q + 7] - ay, vz = A[q + 8] - az;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L; fn[q] = fn[q + 3] = fn[q + 6] = nx; fn[q + 1] = fn[q + 4] = fn[q + 7] = ny; fn[q + 2] = fn[q + 5] = fn[q + 8] = nz; }
+  // vértices en el mismo lugar (a media milésima): tabla de enteros en vez de un texto y una lista por vértice
+  let tam = 16; while (tam < n * 2) tam *= 2; const tabla = new Int32Array(tam), Q = new Int32Array(n * 3), sig = new Int32Array(n), ult = new Int32Array(n), lugares = []; // tabla guarda índice + 1
+  for (let i = 0, k = 0; i < n; i++, k += 3) { const x = Q[k] = Math.round(A[k] * 2000), y = Q[k + 1] = Math.round(A[k + 1] * 2000), z = Q[k + 2] = Math.round(A[k + 2] * 2000);
+    let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791); h = (h ^ h >>> 15) & tam - 1;
+    for (;;) { const p = tabla[h] - 1; if (p < 0) { tabla[h] = i + 1; ult[i] = i; lugares.push(i); break; } const m = p * 3; if (Q[m] === x && Q[m + 1] === y && Q[m + 2] === z) { sig[ult[p]] = i; ult[p] = i; break; } h = h + 1 & tam - 1; } }
+  const cs = Math.cos(deg * Math.PI / 180), out = new Float32Array(n * 3), l = [];
+  for (let g0 = 0; g0 < lugares.length; g0++) { let m = 0; for (let i = lugares[g0]; ; i = sig[i]) { l[m++] = i * 3; if (!sig[i]) break; }
+    for (let a = 0; a < m; a++) { const i = l[a], ax = fn[i], ay = fn[i + 1], az = fn[i + 2];
+      if (a) { const p = l[a - 1]; if (fn[p] === ax && fn[p + 1] === ay && fn[p + 2] === az) { out[i] = out[p]; out[i + 1] = out[p + 1]; out[i + 2] = out[p + 2]; continue; } } // misma cara plana: mismo resultado
+      let x = 0, y = 0, z = 0; for (let b = 0; b < m; b++) { const j = l[b], bx = fn[j], by = fn[j + 1], bz = fn[j + 2]; if (ax * bx + ay * by + az * bz >= cs) { x += bx; y += by; z += bz; } }
+      const L = Math.hypot(x, y, z) || 1; out[i] = x / L; out[i + 1] = y / L; out[i + 2] = z / L; } }
   g.setAttribute('normal', new (T().Float32BufferAttribute)(out, 3)); };
 const flatM = new WeakSet(), isFlat = (m) => m && (m.flatShading || flatM.has(m));
 const smoothAll = (root) => { let k = 0; root.traverse(o => { if (!o.isMesh || o.userData.fzKeepFlat) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (!ms.some(isFlat)) return; ms.forEach(m => { if (m && m.flatShading) flatM.add(m); });
