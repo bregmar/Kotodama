@@ -77,6 +77,8 @@ const VOCES = {
   nieve: [.2, u => 78 + 60 * ex(-u * 6), (t, u, r, f) => .55 * sen(f) * ex(-u * 5) + .62 * r * (.45 + .55 * Math.abs(Math.sin(t * 250))) * ex(-u * 4)],
   metal: [.26, u => 1320, (t, u, r, f) => .3 * sen(f) * ex(-t * 20) + .2 * sen(1.593 * f) * ex(-t * 27) + .12 * sen(2.41 * f) * ex(-t * 38) + .5 * sen(t * 150) * ex(-t * 38) + .2 * r * ex(-t * 260)],
   chispa: [.34, u => 1760, (t, u, r, f) => .3 * sen(f) * ex(-t * 13) + (t > .05 ? .26 * sen(1.4983 * f) * ex(-(t - .05) * 12) : 0)],
+  acierto: [.42, u => 523.25, (t, u, r, f) => (.62 * sen(f) * ex(-t * 9) + .2 * sen(3.98 * f) * ex(-t * 26) + .07 * sen(9.2 * f) * ex(-t * 60) + .12 * r * ex(-t * 240)) * Math.min(1, t / .002)],
+  fallo: [.3, u => 300 - 150 * u + 26 * Math.sin(u * 13), (t, u, r, f) => (.6 * sen(f) + .12 * sen(2 * f)) * Math.min(1, u * 16) * (1 - u) * (1 - u)],
   mareo: [.5, u => 860 - 560 * u + 38 * Math.sin(u * 38), (t, u, r, f) => (.5 * sen(f) + .1 * sen(2 * f)) * Math.min(1, u * 14) * (1 - u) ]
 }, t2 = 44;
 let banco = {}, bancoAc = null; const SR = 22050;
@@ -88,8 +90,8 @@ const NOMBRES = Object.keys(VOCES), ULT = {}; let rafaga = 0, tRafaga = 0, tJueg
 const son = (n, vol, fz = .5, tono = 1, pausa = 70) => { if (!J.st || FIRMES.has(J.clave)) return; const F = G.FZK, now = performance.now(); if (now - (ULT[n] ?? -1e9) < pausa) return;
   if (now - tRafaga > 130) { tRafaga = now; rafaga = 0; } if (rafaga >= 4) return; // nunca más de cuatro voces a la vez en un mismo choque
   try { if (!K.sfx.on || document.hidden) return; const a = F.ac(); if (!a || a.state !== 'running') return; const m = graba(a, n); ULT[n] = now; rafaga++; J.cuenta.sonidos++;
-    const s = a.createBufferSource(), g = a.createGain(); s.buffer = m; s.playbackRate.value = tono * (1.14 - .22 * lim(fz, 0, 1.3)) * rnd(.95, 1.05); g.gain.value = vol; s.connect(g).connect(F.fxOut(a)); s.start(); } catch (_) { } };
-const J = G.FZ_JUGO = { st: null, actores: [], bolas: [], tinte: 0xf6ead2, cuenta: { saltos: 0, caidas: 0, golpes: 0, botes: 0, sonidos: 0 }, son,
+    const s = a.createBufferSource(), g = a.createGain(); s.buffer = m; s.playbackRate.value = n === 'acierto' ? tono : tono * (1.14 - .22 * lim(fz, 0, 1.3)) * rnd(.95, 1.05); g.gain.value = vol; s.connect(g).connect(F.fxOut(a)); s.start(); } catch (_) { } };
+const J = G.FZ_JUGO = { st: null, actores: [], bolas: [], tinte: 0xf6ead2, cuenta: { saltos: 0, caidas: 0, golpes: 0, botes: 0, sonidos: 0, aciertos: 0, fallos: 0 }, son,
   // nubecitas que salen a ras del piso y un aro que se abre
   piso(p, f = .5, col = J.tinte, r = .5, mudo) { if (!J.st) return; if (!mudo) son(MATERIA[J.clave] === 'nieve' ? 'nieve' : f > .95 ? 'plaf' : 'cae', .12 + .2 * f, f); f = lim(f, .15, 1.4); const n = J.poco ? 3 : Math.round(4 + 5 * f), a0 = rnd(0, 6.28);
     for (let k = 0; k < n; k++) { const a = a0 + k * 6.283 / n, c = Math.cos(a), s = Math.sin(a), v = (1.6 + 2.6 * f) * rnd(.75, 1.2); pon(POLVO, p.x + c * r * .5, p.y + .08, p.z + s * r * .5, c * v, rnd(.5, 1.1) * (.6 + f), s * v, 0, .16 + .12 * f, (.42 + .42 * f) * rnd(.8, 1.2), .86, rnd(.38, .58), col, 0, rnd(-2, 2)); }
@@ -98,16 +100,17 @@ const J = G.FZ_JUGO = { st: null, actores: [], bolas: [], tinte: 0xf6ead2, cuent
   golpe(p, f = .7, col = 0xffd85a, mudo) { if (!J.st) return; f = lim(f, .2, 1.5);
     const n = performance.now(); if (n - U0.t < 130 && Math.abs(p.x - U0.x) + Math.abs(p.y - U0.y) + Math.abs(p.z - U0.z) < 1.8) return; // un choque, un destello
     U0.t = n; U0.x = p.x; U0.y = p.y; U0.z = p.z; J.cuenta.golpes++; if (!mudo) { son(MATERIA[J.clave] || 'pum', .12 + .17 * f, f); if (f > .85) son('chispa', .05 + .03 * f, f, 1, 160); }
-    pon(ESTRELLA, p.x, p.y, p.z, 0, 0, 0, 0, .45 * f, 1.3 * f + .25, .92, .17 + .05 * f, 0xffffff, 0, 3); pon(ARO, p.x, p.y, p.z, 0, 0, 0, 0, .3, 1.7 * f + .4, .85, .26, col);
-    for (let k = J.poco ? 3 : Math.round(4 + 4 * f); k--;) { const a = rnd(0, 6.28), v = rnd(2.2, 4.6) * (.6 + .6 * f); pon(LUZ, p.x, p.y, p.z, Math.cos(a) * v, rnd(1, 4) * (.5 + f * .5), Math.sin(a) * v, 9, .34 * (.7 + f * .4), .04, 1, rnd(.28, .5), k & 1 ? col : 0xffffff); } },
+    const e = J.st.cam.matrixWorld.elements, z = lim(Math.hypot(e[12] - p.x, e[13] - p.y, e[14] - p.z) / 11, 1, 1.8); // con la cámara lejos, el destello crece
+    pon(ESTRELLA, p.x, p.y, p.z, 0, 0, 0, 0, .45 * f * z, (1.3 * f + .25) * z, .92, .17 + .05 * f, 0xffffff, 0, 3); pon(ARO, p.x, p.y, p.z, 0, 0, 0, 0, .3, (1.7 * f + .4) * z, .85, .26, col);
+    for (let k = J.poco ? 3 : Math.round(4 + 4 * f); k--;) { const a = rnd(0, 6.28), v = rnd(2.2, 4.6) * (.6 + .6 * f); pon(LUZ, p.x, p.y, p.z, Math.cos(a) * v, rnd(1, 4) * (.5 + f * .5), Math.sin(a) * v, 9, .34 * (.7 + f * .4) * z, .04, 1, rnd(.28, .5), k & 1 ? col : 0xffffff); } },
   chispa(x, y, z, s, col, vida = .3) { if (J.st) pon(LUZ, x, y, z, 0, 0, 0, 0, s, s * .25, .7, vida, col); },
   bola(o, op = {}) { if (!J.st || !o || J.bolas.some(b => b.o === o)) return o; const b = { o, r: op.r || .3, estela: op.estela ?? 0xffffff, duro: op.duro || 1, polvo: op.polvo !== false, corre: op.corre || 7, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, listo: 0, ax: 0, ay: 1, az: 0, k: 0, v: 0, est: 0, paso: 0, pausa: 0, ps: null }; b.d = deforma(o); J.bolas.push(b); return o; },
   // pausa de un parpadeo en el choque (el reloj del juego casi se detiene): da peso sin mover la cámara
   freno(ms = 55) { const n = performance.now(); if (!J.st || calma?.matches || FIRMES.has(J.clave) || n < J.hasta + 350) return; J.hasta = n + Math.min(ms, 90); },
   hasta: 0, ritmo: () => J.st && performance.now() < J.hasta ? .1 : 1,
   aplasta(o, f = .6, x = 0, y = 1, z = 0) { if (!J.st || !o || calma?.matches) return; let b = null; for (const q of J.bolas) if (q.o === o) b = q; if (!b) { J.bola(o, { estela: 0, polvo: false, corre: 1e9 }); b = J.bolas[J.bolas.length - 1]; b.fijo = 1; } const l = Math.hypot(x, y, z) || 1; b.ax = x / l; b.ay = y / l; b.az = z / l; b.v -= 9 * lim(f, .1, 1.2); },
-  actor(g) { if (!J.st || !g || !g.userData || J.actores.some(a => a.g === g)) return; const pv = g.children.find(c => c.isGroup); if (!pv) return;
-    J.actores.push({ g, pv, s0: pv.scale.clone(), listo: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, quieto: 0, aire: 0, alto: 0, cae: 0, k: 0, v: 0, suelta: 0, der: 0, tocado: 0 }); }
+  actor(g, c) { if (!J.st || !g || !g.userData || J.actores.some(a => a.g === g)) return; const pv = g.children.find(c => c.isGroup); if (!pv) return;
+    J.actores.push({ g, c, pv, s0: pv.scale.clone(), listo: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, quieto: 0, aire: 0, alto: 0, cae: 0, k: 0, v: 0, suelta: 0, der: 0, tocado: 0 }); }
 };
 // Estira o aplasta a lo largo de un eje sin cambiar la jerarquía ni la escala que pone cada juego.
 const deforma = o => { if (o.userData.jugoD) return o.userData.jugoD; const d = o.userData.jugoD = { x: 0, y: 1, z: 0, k: 1 }, base = o.updateMatrix;
@@ -155,10 +158,30 @@ const pasoBola = (b, dt) => { const o = b.o; if (!o.parent) return false; const 
   let q = dt; const meta = b.pausa < 0 ? b.est : 0; while (q > 1e-5) { const t = Math.min(q, .012); b.v += ((meta - b.k) * 520 - b.v * 19) * t; b.k = lim(b.k + b.v * t, -.36, .22); q -= t; }
   const d = b.d; if (calma?.matches) { d.k = 1; return true; } d.x = b.ax; d.y = b.ay; d.z = b.az; d.k = 1 + b.k; return true; };
 
+// Acierto y fallo de cada jugador: lo avisa el propio juego con st.grada.dar(i, gesto). Los aciertos seguidos suben
+// una escala de marimba y encienden más luces; el fallo suelta tres nubecitas grises y corta la racha.
+const ESCALA = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2], MARCAS = []; let tDar = -1e9;
+const acento = (i, gesto) => { const bien = gesto === 'alegria' || gesto === 'triunfo'; if (!J.st || (!bien && gesto !== 'pena' && gesto !== 'susto')) return;
+  const m = MARCAS[i] || (MARCAS[i] = { t: -1e9, ef: -1e9, prom: 2000, racha: 0, bien: true }), now = performance.now(), d = Math.min(3000, now - m.t); m.t = now; m.prom = m.prom * .6 + d * .4;
+  // en los juegos de tocar muy rápido el aviso llega en cada toque: se marca solo de vez en cuando
+  if (gesto === 'susto' && m.prom < 480) return; // ir perdiendo mientras se toca rápido no es un fallo
+  if (now - m.ef < (m.prom < 480 ? 1300 : 260) && bien === m.bien) return; m.ef = now; m.bien = bien; m.racha = bien ? m.racha + 1 : 0; J.cuenta[bien ? 'aciertos' : 'fallos']++;
+  const n = m.racha, gran = gesto === 'triunfo'; let a = null; for (const q of J.actores) if (q.c === m.c && q.g.visible && q.g.parent) { a = q; break; }
+  if (bien) { son('acierto', eco(gran ? .17 : .13), .5, ESCALA[Math.min(n - 1, ESCALA.length - 1)], 60); if (n >= 3 && n % 3 === 0) son('chispa', eco(.06), .5, 1, 200); } else son('fallo', eco(.13), .5, 1, 120);
+  if (!a) return; const U = a.g.userData; a.g.getWorldPosition(W); const h = (U.h || 1.3) * Math.abs(a.g.scale.y || 1), x = W.x, y = W.y, z = W.z; if (!U.sq) a.v += bien ? (gran ? 3 : 2) : -2.6;
+  if (!bien) { for (let k = 0; k < 3; k++) pon(POLVO, x + (k - 1) * h * .26, y + h * 1.02, z, (k - 1) * .5, rnd(.3, .7), 0, 0, h * .14, h * rnd(.34, .46), .85, rnd(.55, .75), 0x8d93a8, 0, rnd(-1, 1)); return; }
+  const e = J.st.cam.matrixWorld.elements, lejos = Math.hypot(e[12] - x, e[13] - y, e[14] - z), tam = Math.max(h * .34, lejos * .042); // que se note también con la cámara lejos
+  const col = m.col, c = J.poco ? 3 : Math.min(9, 3 + n + (gran ? 2 : 0));
+  for (let k = 0; k < c; k++) { const g = k * 6.283 / c + rnd(-.3, .3); pon(k & 1 || J.poco ? LUZ : ESTRELLA, x + Math.cos(g) * h * .3, y + h * rnd(.45, .8), z + Math.sin(g) * h * .3, Math.cos(g) * rnd(.4, 1), rnd(1.5, 2.6), Math.sin(g) * rnd(.4, 1), 1.6, tam * .45, tam * rnd(.75, 1.15), 1, rnd(.5, .8), k % 3 ? 0xffdf7a : col, 0, rnd(-3, 3)); }
+  if (gran || n >= 5) { pon(ARO, x, y + .06, z, 0, 0, 0, 0, h * .4, h * (n >= 5 ? 2.1 : 1.5), .9, .42, n >= 5 ? 0xffd24a : col, 1); } };
+const escucha = (st, pl) => { MARCAS.length = 0; (pl || []).forEach((p, i) => { MARCAS[i] = { t: -1e9, ef: -1e9, prom: 2000, racha: 0, bien: true, c: p.c, col: G.FZK.COLS[i] }; });
+  const g = st.grada; if (!g || g.jugo) return; const da = g.dar; g.jugo = 1; g.dar = (i, x) => { tDar = performance.now(); try { acento(i, x); } catch (_) { } return da(i, x); }; };
+J.acento = acento;
+
 // Lo llama minOn (fiesta.js) al entrar y al salir de cada minijuego.
-J.entra = (st, M) => { J.sale(); if (off() || !T()) return; if (!C) { C = new (T().Color)(); W = new (T().Vector3)(); }
+J.entra = (st, M, pl) => { J.sale(); if (off() || !T()) return; if (!C) { C = new (T().Color)(); W = new (T().Vector3)(); }
   let k = ''; for (const L of [G.FZ_MINI, G.FZ_DUEL, G.FZ_SOLO, G.FZ_TEAM]) for (const n in L || {}) if (L[n] === M) k = n;
-  J.st = st; J.clave = k; J.listo = J.frio = J.graba = 0; J.tinte = TINTE[k] ?? 0xf6ead2; J.poco = !!(st.ahorro || st.rescate); malla(st);
+  J.st = st; J.clave = k; J.listo = J.frio = J.graba = 0; J.tinte = TINTE[k] ?? 0xf6ead2; J.poco = !!(st.ahorro || st.rescate); malla(st); escucha(st, pl);
   st.upd.push((t, dt) => { if (J.st !== st || !(dt > 0) || st.keep.has(st.s)) return;
     if (J.graba < NOMBRES.length) try { const a = G.FZK.ac(); if (a) graba(a, NOMBRES[J.graba]); J.graba++; } catch (_) { J.graba = 99; } // una muestra por cuadro, durante la entrada
     for (const a of J.actores) pasoActor(a, dt, st);
@@ -168,6 +191,7 @@ J.sale = () => { for (const a of J.actores) if (a.suelta) a.pv.scale.copy(a.s0);
 
 // Todos los minijuegos piden sus personajes por aquí: se registran solos y sus caídas y golpes se notan.
 const F = G.FZK; if (F?.tone) { const suena = F.tone; F.tone = (...x) => { tJuego = performance.now(); return suena(...x); }; }
-if (F?.makeMon) { const hace = F.makeMon; F.makeMon = async function (...x) { const st = J.st, g = await hace.apply(this, x); if (g && st && J.st === st) { J.actor(g); toque(g); } return g; }; }
-const toque = g => { const U = g.userData, act = U.act; if (!act || U.jugoA) return; U.jugoA = 1; U.act = (n, s) => { if (J.st && (n === 'hurt' || n === 'fall' || n === 'dizzy')) for (const a of J.actores) if (a.g === g && a.tocado <= 0 && g.visible) { a.tocado = .5; a.v -= 4; g.getWorldPosition(W); W.y += (U.h || 1.3) * .62; J.golpe(W, n === 'hurt' ? .55 : .75, 0xffc94a); if (n !== 'hurt') son('mareo', .075, .4, 1, 700); } return act(n, s); }; };
+if (F?.makeMon) { const hace = F.makeMon; F.makeMon = async function (...x) { const st = J.st, g = await hace.apply(this, x); if (g && st && J.st === st) { J.actor(g, x[0]); toque(g); } return g; }; }
+const toque = g => { const U = g.userData, act = U.act; if (!act || U.jugoA) return; U.jugoA = 1; U.act = (n, s) => { if (J.st && (n === 'hurt' || n === 'fall' || n === 'dizzy')) for (const a of J.actores) if (a.g === g && a.tocado <= 0 && g.visible) { a.tocado = .5; a.v -= 4; g.getWorldPosition(W); W.y += (U.h || 1.3) * .62; J.golpe(W, n === 'hurt' ? .55 : .75, 0xffc94a); if (n !== 'hurt') son('mareo', .075, .4, 1, 700); } if (J.st && n === 'cheer' && performance.now() - tDar > 700) for (const a of J.actores) if (a.g === g) for (let i = 0; i < MARCAS.length; i++) if (MARCAS[i] && MARCAS[i].c === a.c) { acento(i, 'alegria'); break; }
+  return act(n, s); }; };
 })();

@@ -770,7 +770,7 @@ Alterna ◀ ▶ · Salta al ver la señal verde	Alternate ◀ ▶ · Jump at the
 ¡Salta!	Jump!
 Prepárate	Get ready
 Lluvia de Linternas	Lantern Rain
-Caen linternas del cielo: atrápalas con tu palanca. Las doradas valen 3 y caen juntas al final. ¡Cuidado con las nubes de lluvia, te dejan mojado y lento!	Lanterns fall from the sky: catch them with your stick. Golden ones are worth 3 and fall together at the end. Watch out for rain clouds, they leave you wet and slow!
+Caen linternas del cielo: atrápalas con tu palanca. Las doradas valen 3 y caen juntas al final. ¡Cuidado con las nubes de lluvia, te dejan mojado y lento! Si embistes a alguien a la carrera, lo mandas rodando lejos de su linterna.	Lanterns fall from the sky: catch them with your stick. Golden ones are worth 3 and fall together at the end. Watch out for rain clouds, they leave you wet and slow! Run into someone at full speed to knock them away from their lantern.
 🕹️ Muévete	🕹️ Move
 Lento	Slow
 Farolitos Gemelos	Twin Lanterns
@@ -1171,7 +1171,7 @@ Sin golpe	No strike
 Punto ·	Point ·
 Salida anticipada	False start
 El rival gana un punto	The rival gets a point
-Jalen la cuerda del festival. Toca lo más rápido que puedas para traer la cinta roja a tu lado. 12 segundos.	Pull the festival rope. Tap as fast as you can to bring the red ribbon to your side. 12 seconds.
+Jalen la cuerda del festival. Toca lo más rápido que puedas para traer la cinta roja a tu lado. Cuando se lea «¡Aguanta!», suelta el botón: quien tire resbala. Al ver «¡AHORA!», el primero en tirar da un gran jalón. 12 segundos.	Pull the festival rope. Tap as fast as you can to bring the red ribbon to your side. When you read “Hold!”, let go of the button: whoever pulls slips. On “NOW!”, the first to pull gets a huge tug. 12 seconds.
 Tirones	Pulls
 ¡Tirón doble!	Double pull!
 ¡Casi en la meta!	Almost there!
@@ -1902,7 +1902,7 @@ Mantén el centro	Stay in the center
 En equilibrio	Balanced
 Té restante §% · Recuperado §%	Tea left §% · Recovered §%
 Rastrillo Zen	Zen Rake
-En el jardín zen del templo, cada quien tiene un rastrillo de su color. Muévete con tu palanca: donde pasas, la arena se pinta de tu color. ¡Puedes pintar encima del color de los demás! Gana quien tenga más arena al final. 25 segundos.	In the temple's zen garden, everyone has a rake of their color. Move with your stick: wherever you go, the sand turns your color. You can paint over other people's color! The most sand at the end wins. 25 seconds.
+En el jardín zen del templo, cada quien tiene un rastrillo de su color. Muévete con tu palanca: donde pasas, la arena se pinta de tu color. ¡Puedes pintar encima del color de los demás! Si rodeas un trozo con tu color, se llena todo por dentro. Gana quien tenga más arena al final. 25 segundos.	In the temple's zen garden, everyone has a rake of their color. Move with your stick: wherever you go, the sand turns your color. You can paint over other people's color! Surround a patch with your color and everything inside fills in. The most sand at the end wins. 25 seconds.
 🕹️ Muévete con la palanca	🕹️ Move with the stick
 · 1.º con +	· 1st with +
 ¡Alto! Veamos el jardín…	Stop! Let's see the garden…
@@ -5813,3 +5813,15 @@ Jan…	Rock…
 Ken…	Paper…
 ¡Pon!	Shoot!
 ¡Punto de partida!	Match point!
+Corre contra un rival para apartarlo de su linterna.	Run into a rival to knock them away from their lantern.
+Rodea un trozo con tu color y se llena todo por dentro.	Surround a patch with your color and everything inside fills in.
+Al leer «¡Aguanta!», suelta el botón. Si tiras, resbalas.	When you read “Hold!”, let go of the button. If you pull, you slip.
+En «¡AHORA!», el primero que tira da un gran jalón.	On “NOW!”, the first to pull gets a huge tug.
+Embiste a la carrera para quitarle el sitio a un rival.	Charge at full speed to take a rival's spot.
+Cierra un cuadro con tu color y te quedas con todo lo de dentro.	Close a loop with your color and you keep everything inside.
+Para en «¡Aguanta!» y tira el primero en «¡AHORA!».	Stop on “Hold!” and be the first to pull on “NOW!”.
+Rodea para llenar	Surround to fill
+Para en «¡Aguanta!»	Stop on “Hold!”
+¡Aguanta!	Hold!
+¡Resbalas!	You slip!
+¡Gran jalón! +4	Huge tug! +4

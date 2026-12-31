@@ -365,7 +365,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '', get noDress() { return S3on(); }, d: 'El vo
         }
         else {
           const l = to;
-          P[1-l].pts++; G.FZ_OIDO?.marcador?.(P, 'pts'); P[l].ink++; rally = 0; C.sfx.lose(); trail.forEach(s => s.visible = false);
+          P[1-l].pts++; G.FZ_OIDO?.marcador?.(P, 'pts'); P[l].ink++; G.FZ_JUGO?.acento(1-l,'alegria'); G.FZ_JUGO?.acento(l,'pena'); rally = 0; C.sfx.lose(); trail.forEach(s => s.visible = false);
           hud.indica(1-l, 'punto'); hud.indica(l, golpe || 'tarde');
           P.forEach(p => { p.carga = 0; });
           // el volante cae al tapete junto al que falló

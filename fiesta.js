@@ -4454,7 +4454,7 @@ const minOn = (on, M, practica=false) => {
     st.toma = !practica && G.FZ_TOMA ? G.FZ_TOMA(st,M,G.FZ_CURPL) : null;
     G.FZ_CURM = M;
     G.FZ_GRADERIA?.(st,M,G.FZ_CURPL||S.pl);
-    try { G.FZ_JUGO?.entra(st, M); } catch (e) { loopErr(e); } // polvo, rebotes y golpes (fiesta-jugo.js)
+    try { G.FZ_JUGO?.entra(st, M, G.FZ_CURPL||S.pl); } catch (e) { loopErr(e); } // polvo, rebotes y golpes (fiesta-jugo.js)
     loadEnd();
     st.pace = PACE;
     // La cámara de puntería de premios de un jugador se respeta.
