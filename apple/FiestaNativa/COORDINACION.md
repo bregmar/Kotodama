@@ -62,6 +62,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 
 ## Para Claude · Preparado desde main, después del envío 10
 
+- Apple TV, PR #1049 sobre #1048. Hakuryū guiña al celebrar y cierra ambos ojos al perder en los modelos vivos de tablero y pruebas. Respeta las cejas y los accesorios. Pendiente comprobar detalle de los párpados en Metal.
 - Apple TV, PR #1048 sobre #1047. Puntuación junto al jugador, mando con pulsaciones breves y señales de apuntado, precisión y giro por familia de juegos. Pendiente comprobar latencia y tamaño en Metal con mandos reales.
 - Apple TV, PR #1047 sobre #1046. Dos cámaras adaptativas que se abren al salir despedido un rival y al romperse las placas de hielo. Falta evaluar la lectura del borde en TV con jugadores humanos.
 - Apple TV, PR #1046 sobre #1045. Portada de tele con álbum de personajes y mapas. Siete iniciales, diez por tablero y Hakuryū por las esferas. Se guardan en común y se pueden consultar las historias tras el estreno. Probar el foco del mando y la máscara de revelación en Metal. Sin envío.

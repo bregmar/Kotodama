@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1049](https://github.com/bregmar/Kotodama/pull/1049) · Apple TV · La mirada del dragón en movimiento
+
+- Hakuryū guiña al celebrar y cierra ambos ojos al perder en los modelos vivos de tablero y pruebas. Respeta las cejas y los accesorios.
+- Revisión del modelo 3D desde tres ángulos en Chromium.
+- Pendiente comprobar detalle de los párpados en Metal.
+
 ## 2026-12-31 · [PR #1048](https://github.com/bregmar/Kotodama/pull/1048) · Apple TV · Arcade, control y lectura de las 35 pruebas
 
 - Puntuación junto al jugador, mando con pulsaciones breves y señales de apuntado, precisión y giro por familia de juegos.
