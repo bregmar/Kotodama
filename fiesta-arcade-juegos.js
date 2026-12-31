@@ -15,7 +15,8 @@ function paletas(A){
   const {p,id,rango}=A, equipo=id==='parejas',todos=id==='cuatro';
   const b={}, largo=equipo?57:todos?48:62;
   // El farol flotante alarga siete segundos la pala de quien lo golpea.
-  const largoDe=q=>q.largo>0?largo*1.4:largo;
+  // Cada toque del peloteo encoge un poco las palas: ningún punto se eterniza.
+  const largoDe=q=>(q.largo>0?largo*1.4:largo)*Math.max(.62,1-.045*(b.toques||0));
   const farol={x:160,y:94,t:6.5,vivo:false};
   A.farol=farol;
   A.pelota=b;
@@ -38,7 +39,7 @@ function paletas(A){
   function saque(lado) {
     b.autor=null;
     const a=rango(-.5,.5)+[Math.PI*.5,-Math.PI*.5,Math.PI,0][lado];
-    Object.assign(b,{x:160,y:94,vx:Math.cos(a),vy:Math.sin(a),v:108,espera:1.05});
+    Object.assign(b,{x:160,y:94,vx:Math.cos(a),vy:Math.sin(a),v:132,espera:.85,toques:0});
   }
   saque(A.dado(todos?4:2));
   p.forEach((q,i)=>{
@@ -67,6 +68,8 @@ function paletas(A){
       A.efecto(b.x,b.y,coral,'corte',25);
       const perdedores=p.filter(x=>x.lado===lado);
       for(const x of perdedores)A.sumar(x,-1,vertical?b.x:x.pos,vertical?x.pos:b.y,b.x,b.y);
+      // Con cuatro orillas, quien la tocó el último se lleva el gol.
+      if(todos&&b.autor&&b.autor.lado!==lado)A.sumar(b.autor,1);
       if(perdedores[0].puntos<=0)A.fin=true;
       saque(todos?A.dado(4):lado);
       return false;
@@ -87,6 +90,7 @@ function paletas(A){
       }
       b[u]=L(impulso,-.84,.84);
       b[v]=signo*Math.sqrt(1-b[u]**2);b.v=Math.min(283,b.v*1.086);
+      b.toques++;
       q.error=rango(-22,22)*(1.2-q.nivel*.19);q.golpe=.14;
       A.chispas(b.x,b.y,q.color,4);
       b.color=q.color;b.toque=A.t;b.autor=q;
@@ -272,7 +276,7 @@ function paletas(A){
 }
 juego('palas','Rayo del puerto','Defiende tu lado. Cada gol te quita un punto. Dale al farol con la pelota y tu pala crece.','Mueve la pala','puerto',32,paletas,'duelo');
 juego('parejas','Pareja relámpago','Proteged juntos vuestra portería. Cada pala cubre media pista. Dale al farol con la pelota y las dos palas crecen.','Mueve la pala','alba',32,paletas,'equipos');
-juego('cuatro','Cuatro orillas','Cada cual defiende un borde. Dale al farol con la pelota y tu pala crece. Conserva más puntos que los demás.','Sigue la pelota','noche',32,paletas,'todos',4);
+juego('cuatro','Cuatro orillas','Cada cual defiende un borde. Si la pelota entra pierdes uno y lo gana quien la tocó. Dale al farol y tu pala crece.','Sigue la pelota','noche',32,paletas,'todos',4);
 
 function naves(A){
   const {p,n,dado,rango,azar}=A,rocas=A.id==='astros',tiros=[],piedras=[];
@@ -520,7 +524,9 @@ function patio(A){
   const rival=q=>cerca(q,p.filter(b=>b!==q));
   const balon={x:160,y:94,vx:0,vy:0};
   if(id==='coronas')p[guia].escudo=1.4;
-  if(id==='bomba')for(const q of p)q.puntos=8;
+  if(id==='bomba')for(const q of p)q.puntos=16;
+  const ALCANCE=36;
+  if(id==='foco')A.agrupa=true;
   if(id==='futbol'){
     A.balon=balon;
     for(const q of p)q.y=94;
@@ -581,7 +587,7 @@ function patio(A){
   }
   A.ai=q=>{
     const d=meta(q);
-    return {...ir(q,d.x+rango(-5,5),d.y+rango(-5,5)),a:dist(q,d)<26};
+    return {...ir(q,d.x+rango(-5,5),d.y+rango(-5,5)),a:dist(q,d)<26||id==='futbol'&&dist(q,d)>70&&azar()<.35};
   };
   // Decidir todos los contactos sobre el mismo instante. Cada uno elige
   // un solo blanco. En un empate exacto éste queda libre hasta separarse.
@@ -611,11 +617,11 @@ function patio(A){
     return true;
   }
   // Los cuerpos ocupan sitio: a empujones se gana el centro de la luz.
-  function empujar(){
+  function empujar(m=15){
     for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
       const a=p[i],b=p[j],d=dist(a,b);
-      if(d>=15||d<1e-6)continue;
-      const x=(b.x-a.x)/d*(15-d)/2,y=(b.y-a.y)/d*(15-d)/2;
+      if(d>=m||d<1e-6)continue;
+      const x=(b.x-a.x)/d*(m-d)/2,y=(b.y-a.y)/d*(m-d)/2;
       a.x=L(a.x-x,10,W-10);a.y=L(a.y-y,10,H-10);b.x=L(b.x+x,10,W-10);b.y=L(b.y+y,10,H-10);
     }
   }
@@ -633,6 +639,15 @@ function patio(A){
     }
     if(id==='foco'){
       foco.x=luzX(A.t);foco.y=luzY(A.t);
+      for(const q of p){
+        // Entrar en la luz y llegar a su corazón suenan distinto.
+        const d=dist(q,foco),k=d<13?2:d<29?1:0;
+        if(k>(q.zona||0)&&A.t-(q.entrada??-1)>.7){
+          q.entrada=A.t;A.son(k>1?'campana':'viento',q,k>1?1.8:1.2,k>1?.35:.5);
+          if(k>1)A.efecto(q.x,q.y,oro,'onda',18);
+        }
+        q.zona=k;
+      }
     }
     if(id==='futbol'){
       const b=balon;
@@ -652,16 +667,31 @@ function patio(A){
     if(id==='bomba'&&cuenta<1e-6){
       A.efecto(p[guia].x,p[guia].y,coral,'luz',34);A.efecto(p[guia].x,p[guia].y,oro,'onda',40);
       A.chispas(p[guia].x,p[guia].y,oro,24);A.tiembla(6);A.pausa(.12);
-      A.sumar(p[guia],-1);guia=(guia+1)%n;p[guia].escudo=.6;cuenta=3;
+      // Quien se quedó cerca también se chamusca. Se mira a todos antes de restar.
+      const centro=p[guia],cercanos=p.filter(q=>q!==centro&&dist(q,centro)<ALCANCE);
+      A.sumar(centro,-2);
+      for(const q of cercanos)A.sumar(q,-1);
+      // Quien pasó el tambor a tiempo y escapó gana uno.
+      const astuto=p[anterior];
+      if(astuto&&astuto!==centro&&!cercanos.includes(astuto))A.sumar(astuto,1);
+      guia=(guia+1)%n;p[guia].escudo=.6;cuenta=3;
       // El nuevo portador también necesita ver su periodo de respiro.
       ultimoPase=A.t;anterior=-1;
     }
     for(const q of p){
       q.escudo-=dt;
-      mover(q,dt,q.carga?90-13*q.carga:(id==='coronas'&&q.i===guia||id==='bomba'&&q.i!==guia)?69:90,10);
+      if(id==='futbol'){
+        // Lejos del balón, el mismo botón da una carrera corta.
+        q.aliento=Math.max(0,(q.aliento||0)-dt);q.sprint=Math.max(0,(q.sprint||0)-dt);
+        if(q.pulso&&!q.aliento&&dist(q,balon)>=26&&(q.dx||q.dy)){
+          q.sprint=.24;q.aliento=.95;A.son('viento',q,1.2,.7);A.chispas(q.x,q.y+8,'#d9f5c0',6);
+        }
+      }
+      mover(q,dt,q.sprint>0?205:q.carga?90-13*q.carga:(id==='coronas'&&q.i===guia||id==='bomba'&&q.i!==guia)?69:90,10);
       if(disputado)reclamar(q);
     }
     if(id==='foco')empujar();
+    else if(id==='bomba'||id==='paquetes')empujar(12);
     for(const q of p){
       if(id==='murales'){
         if(bote.vivo&&dist(q,bote)<14&&cerca(bote,p)===q){
@@ -903,7 +933,10 @@ function patio(A){
       }
       if(id==='bomba'){
         const x=L(q.x+10,10,309),y=L(q.y-8,11,177);
-        if(cuenta<1)aro(q.x,q.y,16+Math.sin(t*11)*2,coral);
+        if(cuenta<1.2){
+          // Círculo de peligro: es exactamente el alcance de la explosión.
+          disco(q.x,q.y,ALCANCE,Math.sin(t*18)>0?'#ff40554d':'#ff405526');aro(q.x,q.y,ALCANCE,coral,2);
+        }
         if(q.escudo>0)g.arco(q.x,q.y,14,q.escudo/(anterior<0 ? .6:.77),aqua);
         else{
           const b=rival(q),d=dist(q,b);
@@ -941,9 +974,9 @@ function patio(A){
 }
 juego('murales','Mural de las mareas','Pisa las baldosas para pintarlas de tu color. El bote de pintura mancha nueve de golpe. Gana quien tenga más.','Muévete','jade',22,patio);
 juego('coronas','El tesoro del ciervo','Toca al portador para quitarle la gema. Cada medio segundo que la conserves ganas un punto.','Persigue','bosque',22,patio);
-juego('bomba','Paquete de truenos','Pasa el tambor al tocar a un rival. Mientras veas el aro azul, espera. Al llegar a cero pierdes un punto.','Pásalo','alba',24,patio);
+juego('bomba','Paquete de truenos','Pasa el tambor al tocar a un rival. Mientras veas el aro azul, espera. Al estallar pierdes dos y quien esté cerca, uno. Si lo pasaste tú y escapas, ganas uno.','Pásalo','alba',24,patio);
 juego('paquetes','Correo del bosque','Lleva hasta tres gemas juntas a tu casa: valen 3, 7 o 12 puntos. Con más peso vas más lento.','Reparte','bosque',26,patio);
 juego('foco','El claro de la luna','Quédate dentro de la luz para sumar. En el centro dorado sumas el doble. Empuja a tus rivales.','Sigue la luz','noche',20,patio);
 juego('estanques','Pesca con red','Cuando tu aro sea dorado, lanza la red. Perla uno, carpa dorada tres. Si fallas tardas más.','Pesca','jade',23,patio);
-juego('futbol','Balón de bambú','Lleva la pelota a la portería rival. Al ver tu aro, apunta arriba o abajo y chuta. Dos tiros iguales se bloquean.','Chuta','bosque',28,patio,'duelo');
+juego('futbol','Balón de bambú','Lleva la pelota a la portería rival. Junto a ella, el botón chuta y la palanca apunta. Lejos de ella, el botón te da una carrera.','Chuta','bosque',28,patio,'duelo');
 })(K.games.FZ_ARCADE);

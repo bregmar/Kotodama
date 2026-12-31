@@ -8,8 +8,12 @@ const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)
 const blob = (cx, cz, rx, rz, amp = .12, ph = 0) => ({ cx, cz, rx, rz, amp, ph });
 const bR = (b, a) => 1 + b.amp * (Math.sin(3 * a + b.ph) * .55 + Math.sin(5 * a + b.ph * 2.3) * .3 + Math.sin(8 * a + b.ph * 1.7) * .15);
 const bD = (b, x, z) => { const u = (x - b.cx) / b.rx, v = (z - b.cz) / b.rz, r = Math.hypot(u, v), a = Math.atan2(v, u); return (bR(b, a) - r) * Math.min(b.rx, b.rz); };
+// La misma medida cuando solo importa entre lo y hi: lejos de la orilla la onda no cambia la respuesta y se ahorran los senos.
+const bDq = (b, x, z, lo, hi) => { const u = (x - b.cx) / b.rx, v = (z - b.cz) / b.rz, r = Math.hypot(u, v), m = Math.min(b.rx, b.rz), A = Math.abs(b.amp) * 1.000001; if ((1 + A - r) * m <= lo) return lo; if ((1 - A - r) * m >= hi) return hi; return (bR(b, Math.atan2(v, u)) - r) * m; };
 const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1; let t = ((px - ax) * dx + (pz - az) * dz) / L; t = Math.max(0, Math.min(1, t)); return [Math.hypot(px - ax - dx * t, pz - az - dz * t), t]; };
-const lineD = (pts, x, z) => { let best = 1e9, bt = 0, bi = 0; for (let i = 0; i < pts.length - 1; i++) { const [d, t] = segD(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]); if (d < best) { best = d; bt = t; bi = i; } } return [best, bi, bt]; };
+const lineD = (pts, x, z) => { let best = 1e9, bt = 0, bi = 0, b2 = Infinity; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], ax = a[0], az = a[1], dx = b[0] - ax, dz = b[1] - az, L = dx * dx + dz * dz || 1; let t = ((x - ax) * dx + (z - az) * dz) / L; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = x - ax - dx * t, ez = z - az - dz * t, q = ex * ex + ez * ez; if (q > b2) continue; const d = Math.hypot(ex, ez); if (d < best) { best = d; bt = t; bi = i; b2 = q * 1.000000001; } } return [best, bi, bt]; };
+// ¿puede la línea quedar a menos de m? Caja que la envuelve, una por línea (fuera de los datos del mapa, que también se usan como huella)
+const CAJAS = new WeakMap(), alcanza = (pts, x, z, m) => { let c = CAJAS.get(pts); if (!c) { c = [1e9, -1e9, 1e9, -1e9]; for (const p of pts) { if (p[0] < c[0]) c[0] = p[0]; if (p[0] > c[1]) c[1] = p[0]; if (p[1] < c[2]) c[2] = p[1]; if (p[1] > c[3]) c[3] = p[1]; } CAJAS.set(pts, c); } return x >= c[0] - m && x <= c[1] + m && z >= c[2] - m && z <= c[3] + m; };
 // curva suave cerrada (Catmull-Rom) muestreada en n puntos a igual distancia
 const crPt = (p0, p1, p2, p3, t) => { const t2 = t * t, t3 = t2 * t; return [0, 1].map(k => .5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)); };
 const spaced = (ctrl, n, closed = true) => { const P = ctrl, m = P.length, dense = []; const seg = closed ? m : m - 1;
@@ -29,16 +33,20 @@ const graph = () => { const N = []; const add = (x, z, k = 'blue', o) => { N.pus
 // ---------- mundo (alturas) ----------
 // W = { island, terr:[{b,h,e}], ponds:[{b,bed,lvl}], rivers:[{pts,w,d}], paint(x,z,y,slope) }
 const W = {}; // por id de tablero
-const rawH = (w, x, z, noRiver) => { const di = bD(w.island, x, z); let h = di >= 0 ? .07 * Math.sin(x * .45 + 1) * Math.cos(z * .5) * sstep(0, 3, di) : -.55 * sstep(0, 2.2, -di) - 1.1 * sstep(2.2, 5.5, -di);
-  if (di > -1) w.terr.forEach(t => { const s = sstep(-(t.e || .5), t.e || .5, bD(t.b, x, z)); if (s > 0) h = Math.max(h, lerp(h, t.h, s)); });
-  (w.ramps || []).forEach(r => { const [d, i, t] = lineD(r.pts, x, z); if (d < r.w + 1.2) { const y = lerp(r.pts[i][2], r.pts[i + 1][2], t), s = 1 - sstep(r.w * .5, r.w * .5 + 1.2, d); h = lerp(h, Math.max(h, y), s); } });
-  w.ponds.forEach(p => { const s = sstep(-.7, .7, bD(p.b, x, z)); if (s > 0) h = lerp(h, p.bed, s); });
-  if (!noRiver) (w.rivers || []).forEach(r => { const [d] = lineD(r.pts, x, z); if (d < r.w) { const s = 1 - sstep(r.w * .3, r.w, d); h -= r.d * s; } });
+const rawH = (w, x, z, noRiver) => { const di = bDq(w.island, x, z, -5.5, 3); let h = di >= 0 ? .07 * Math.sin(x * .45 + 1) * Math.cos(z * .5) * sstep(0, 3, di) : -.55 * sstep(0, 2.2, -di) - 1.1 * sstep(2.2, 5.5, -di);
+  if (di > -1) for (const t of w.terr) { const e = t.e || .5, s = sstep(-e, e, bDq(t.b, x, z, -e, e)); if (s > 0) h = Math.max(h, lerp(h, t.h, s)); }
+  if (w.ramps) for (const r of w.ramps) { if (!alcanza(r.pts, x, z, r.w + 1.21)) continue; const [d, i, t] = lineD(r.pts, x, z); if (d < r.w + 1.2) { const y = lerp(r.pts[i][2], r.pts[i + 1][2], t), s = 1 - sstep(r.w * .5, r.w * .5 + 1.2, d); h = lerp(h, Math.max(h, y), s); } }
+  for (const p of w.ponds) { const s = sstep(-.7, .7, bDq(p.b, x, z, -.7, .7)); if (s > 0) h = lerp(h, p.bed, s); }
+  if (!noRiver && w.rivers) for (const r of w.rivers) { if (!alcanza(r.pts, x, z, r.w)) continue; const [d] = lineD(r.pts, x, z); if (d < r.w) { const s = 1 - sstep(r.w * .3, r.w, d); h -= r.d * s; } }
   return h; };
 // altura final: el terreno se rebaja/aplana bajo el camino y las casillas
-const H = (w, x, z) => { let h = rawH(w, x, z); if (!w.cut) return h;
-  for (const c of w.cut) { if (c.n) { const d = Math.hypot(x - c.x, z - c.z); if (d < 2.3) h = lerp(h, c.y - .05, 1 - sstep(1.25, 2.3, d)); continue; }
-    if (x < c.minx || x > c.maxx || z < c.minz || z > c.maxz) continue; const [d, t] = segD(x, z, c.ax, c.az, c.bx, c.bz); if (d < 1.9) h = lerp(h, lerp(c.ay, c.by, t) - .05, 1 - sstep(.85, 1.9, d)); }
+// Cada punto mira solo las casillas y tramos de su cuadro (2 × 2), en el orden de siempre.
+const CORTES = new WeakMap();
+const cortes = (cut) => { const M = new Map(); for (const c of cut) { const x0 = c.n ? c.x : Math.min(c.ax, c.bx), x1 = c.n ? c.x : Math.max(c.ax, c.bx), z0 = c.n ? c.z : Math.min(c.az, c.bz), z1 = c.n ? c.z : Math.max(c.az, c.bz), m = c.n ? 2.31 : 1.91; for (let a = Math.floor((x0 - m) / 2); a <= Math.floor((x1 + m) / 2); a++) for (let b = Math.floor((z0 - m) / 2); b <= Math.floor((z1 + m) / 2); b++) { const k = a * 4096 + b, q = M.get(k); if (q) q.push(c); else M.set(k, [c]); } } CORTES.set(cut, M); return M; };
+const H = (w, x, z) => { let h = rawH(w, x, z); if (!w.cut) return h; const L = (CORTES.get(w.cut) || cortes(w.cut)).get(Math.floor(x / 2) * 4096 + Math.floor(z / 2)); if (!L) return h;
+  for (let i = 0; i < L.length; i++) { const c = L[i]; if (c.n) { const ex = x - c.x, ez = z - c.z; if (ex * ex + ez * ez > 5.3) continue; const d = Math.hypot(ex, ez); if (d < 2.3) h = lerp(h, c.y - .05, 1 - sstep(1.25, 2.3, d)); continue; }
+    const ax = c.ax, az = c.az, dx = c.bx - ax, dz = c.bz - az, L2 = dx * dx + dz * dz || 1; let t = ((x - ax) * dx + (z - az) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = x - ax - dx * t, ez = z - az - dz * t; if (ex * ex + ez * ez > 3.62) continue;
+    const d = Math.hypot(ex, ez); if (d < 1.9) h = lerp(h, lerp(c.ay, c.by, t) - .05, 1 - sstep(.85, 1.9, d)); }
   return h; };
 const finalize = (id, g, w, starts) => { const N = g.N; W[id] = w; const lv = w.ponds.reduce((m, p) => Math.max(m, p.lvl), -.9);
   N.forEach(n => { if (n.y != null) { n.gnd = 1; return; } const h = rawH(w, n.x, n.z); if (h < Math.min(lv + .15, -.2) && !n.land) { n.br = n.br || 'plank'; n.y = w.deck != null ? w.deck : .35; } else n.y = Math.round(h * 100) / 100; n.gnd = 1; });
@@ -281,10 +289,10 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
   const gw = w.gw || 72, gd = w.gd || 58, gx = Math.round(gw * 2.5), gz = Math.round(gd * 2.5), pg = new TH.PlaneGeometry(gw, gd, gx, gz); pg.rotateX(-Math.PI / 2); const pa = pg.attributes.position;
   for (let i = 0; i < pa.count; i++) pa.setY(i, H(w, pa.getX(i), pa.getZ(i)));
   pg.computeVertexNormals(); const nm = pg.attributes.normal, cols = new Float32Array(pa.count * 3), c = new TH.Color(), c2 = new TH.Color();
-  for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), sl = 1 - nm.getY(i), di = bD(w.island, x, z), nz = Math.sin(x * 1.3) * Math.cos(z * 1.1) * .5 + Math.sin(x * .37 + z * .53) * .5;
+  for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), sl = 1 - nm.getY(i), di = bDq(w.island, x, z, -9, .6), nz = Math.sin(x * 1.3) * Math.cos(z * 1.1) * .5 + Math.sin(x * .37 + z * .53) * .5;
     if (di < .6 && y < .05) c.set(y < -.7 ? 0xd8c48a : 0xf2dca0); else c.set(w.grass).offsetHSL(nz * .015, .02, nz * .045);
     if (w.paint) w.paint(c, x, y, z, nz);
-    const pond = w.ponds.some(p => bD(p.b, x, z) > -.5) || (w.rivers || []).some(r => lineD(r.pts, x, z)[0] < r.w * .8);
+    const pond = y < (w.ponds[0] ? w.ponds[0].lvl : 0) + .1 && (w.ponds.some(p => bDq(p.b, x, z, -.5, 9) > -.5) || !!w.rivers && w.rivers.some(r => alcanza(r.pts, x, z, r.w) && lineD(r.pts, x, z)[0] < r.w * .8));
     if (pond && y < (w.ponds[0] ? w.ponds[0].lvl : 0) + .1) c.set(w.bed || 0x6f8f6a);
     if (sl > .25 && y > -.6) { c2.set(w.rock).offsetHSL(0, 0, Math.sin(y * 7) * .06 + nz * .03); c.lerp(c2, sstep(.25, .4, sl)); }
     cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b; }
@@ -482,7 +490,8 @@ const pasarelas = (st,S,w) => {
 
 // ---------- decoración ----------
 const P = () => G.FZ_PARTS;
-const clear = (w, N, x, z, rn = 2.1, re = 1.5) => { if (N.some(n => Math.hypot(n.x - x, n.z - z) < rn)) return false; for (const n of N) for (const bi of n.nx) { const b = N[bi]; if (segD(x, z, n.x, n.z, b.x, b.z)[0] < re) return false; }
+const clear = (w, N, x, z, rn = 2.1, re = 1.5) => { const n2 = rn * rn * 1.000001, e2 = re * re * 1.000001; for (let i = 0; i < N.length; i++) { const n = N[i], ex = n.x - x, ez = n.z - z; if (ex * ex + ez * ez < n2 && Math.hypot(ex, ez) < rn) return false; }
+  for (let i = 0; i < N.length; i++) { const n = N[i], nx = n.nx, ax = n.x, az = n.z, px = x - ax, pz = z - az; for (let k = 0; k < nx.length; k++) { const b = N[nx[k]], dx = b.x - ax, dz = b.z - az, L = dx * dx + dz * dz || 1; let t = (px * dx + pz * dz) / L; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - dx * t, ez = pz - dz * t; if (ex * ex + ez * ez < e2 && Math.hypot(ex, ez) < re) return false; } }
   const h = H(w, x, z), lv = w.ponds.reduce((m, p) => Math.max(m, p.lvl), -.9); if (h < Math.min(lv + .12, -.18)) return false; if (Math.abs(H(w, x + .6, z) - H(w, x - .6, z)) + Math.abs(H(w, x, z + .6) - H(w, x, z - .6)) > .35) return false;
   if ((w.rivers || []).some(r => lineD(r.pts, x, z)[0] < r.w + .4)) return false; return true; };
 const scatter = (st, S, w, make, n, area, opt = {}) => { let k = 0, tries = 0; while (k < n && tries++ < n * 40) { const x = sR(area[0], area[1]), z = sR(area[2], area[3]); if (!clear(w, S.nodes, x, z, opt.rn, opt.re)) continue; if (opt.test && !opt.test(x, z)) continue; if (S.templeObj && Math.hypot(x - S.templeObj.position.x, z - S.templeObj.position.z) < (opt.tr || 5)) continue;
