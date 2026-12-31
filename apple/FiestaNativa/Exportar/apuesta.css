@@ -34,3 +34,7 @@
 .ap-ov p.ap-reglas{bottom:26px;display:flex;justify-content:center;gap:26px;font-size:29px}
 .ap-reglas span{display:flex;align-items:center;gap:12px;padding:8px 26px 8px 10px;border-radius:40px;background:#27304a}
 .ap-reglas b{position:relative;width:52px;height:52px;border-radius:26px}.ap-reglas svg{position:absolute;left:9px;top:9px;width:34px;height:34px}
+.ap-ov h2{left:145px;right:145px;font-size:39px;white-space:nowrap}
+.ap-tiempo{position:absolute;top:24px;right:34px;width:106px;line-height:50px;text-align:center;font-size:32px;font-weight:900;border:3px solid #ffdb8a;border-radius:30px;background:#15223f;color:#fff2c5;pointer-events:none}
+.ap-tiempo.ap-prisa{background:#962947;color:#fff}
+.ap-tiempo[hidden]{display:none}
