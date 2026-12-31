@@ -7,14 +7,16 @@ def v(f, *P):
     for a, b in P:
         assert t.count(a) == 1, (f, a[:90], t.count(a)); t = t.replace(a, b)
     open(D + '/' + f, 'w').write(t)
-# INICIO: logo y tres botones. Los modos y cuántos juegan van en la pantalla siguiente (App/motor/entrada.js).
+# INICIO: logo, colección y cinco botones. Los modos y cuántos juegan van en la pantalla siguiente (App/motor/entrada.js).
 f = D + '/fiesta-japon.js'; t = open(f).read(); a = t.index("    app.innerHTML = T.whoScene()"); b = t.index("    K.tv?.mount($('.kfj-pie'));")
 t = t[:a] + """    const otra = window.inicioListo; window.inicioListo = true;
     app.innerHTML = `<div class="kin${otra ? ' ya' : ''}"><img class="kin-f" src="img/inicio/portada.jpg" alt=""></div><div class="kfj-menu"><h1 class="kin-l"><b>Kotodama</b><i>Fiesta</i><small>${L('Japón', 'Japan')}</small></h1>
-      <div class="kfj-bs">${boton('fjJ', L('Jugar', 'Play'), '', 'pri')}${boton('fjC', L('Cargar partida guardada', 'Load saved game'), '')}${boton('fjI', en ? 'Español' : 'English', '')}</div>
+      <div class="kfj-bs">${boton('fjJ', L('Jugar', 'Play'), '', 'pri')}${boton('fjC', L('Cargar partida guardada', 'Load saved game'), '')}${boton('fjH', L('Personajes', 'Characters'), '')}${boton('fjM', L('Mapas', 'Maps'), '')}${boton('fjI', en ? 'Español' : 'English', '')}</div>
       <div class="kfj-pie"></div></div>`;
     const P = () => K.cur(), $ = (s) => app.querySelector(s);
     $('#fjJ').onclick = () => { sonInicio('elegir'); modosTele(); };
+    $('#fjH').onclick = () => { sonInicio('elegir'); G.FZ_ESTAMPAS.sala(false); };
+    $('#fjM').onclick = () => { sonInicio('elegir'); G.FZ_ESTAMPAS.sala(true); };
     $('#fjC').onclick = () => { sonInicio('elegir'); K.partidas.screen(P(), 'fz', 'load'); };
     $('#fjI').onclick = () => { localStorage.kFjIdioma = en ? 'es' : 'en'; localStorage.kFjVozIni = en ? 'es' : 'en'; location.reload(); };
 """ + t[b:]
@@ -39,7 +41,7 @@ v('fiesta.js',
 v('fiesta.js', ("¿Funcionó bien? ¿Qué quieres hacer ahora?", "¿Qué quieren hacer ahora?"), ("S.test ? `Prueba · ${esc(", "S.test ? `${esc("))
 s = open(D + '/fiesta-arcade-sala.js').read(); assert 'Volver al mapa' in s
 open(D + '/fiesta-arcade-sala.js', 'w').write(s.replace("'Volver al mapa'", "(S.test?'Seguir':'Volver al mapa')"))
-v('gamepad.js', ("      el.classList.add('gp-focus');\n      // Inicio conserva", "      el.classList.add('gp-focus'); window.sonFoco && sonFoco(el);\n      // Inicio conserva"))
+v('gamepad.js', ("      el.classList.add('gp-focus');\n      // Inicio conserva", "      el.classList.add('gp-focus'); window.sonFoco && sonFoco(el); el._verEstampa?.();\n      // Inicio conserva"))
 os.makedirs(D + '/ui/img/inicio', exist_ok=True); shutil.copyfile(A + '/portada.jpg', D + '/ui/img/inicio/portada.jpg')
 os.makedirs(D + '/snd/inicio', exist_ok=True)
 for s in ('entrada', 'mover', 'elegir', 'volver', 'empezar'): shutil.copyfile(f'{A}/{s}.mp3', f'{D}/snd/inicio/{s}.mp3')
@@ -47,3 +49,17 @@ for m in ('clasico', 'minijuegos', 'arcade'): shutil.copyfile(f'{A}/modo-{m}.jpg
 # La misma imagen es la pantalla de arranque del sistema: se ve desde el primer instante, mientras se leen los guiones.
 M = D + '/../Marca.xcassets/Arranque.imageset'; os.makedirs(M, exist_ok=True); shutil.copyfile(A + '/portada.jpg', M + '/portada.jpg')
 open(M + '/Contents.json', 'w').write('{"images":[{"idiom":"tv","filename":"portada.jpg","scale":"1x"}],"info":{"author":"xcode","version":1}}')
+
+# Mantener las reglas de la familia y la edición de idiomas fuera del álbum de tvOS.
+v('fiesta.js',
+  ('PJ_OWNER, pjOpen, pjImg });', 'PJ_OWNER, pjOpen, pjImg, PJ_STORY });'),
+  ('const pjOpen = (Q) => PJ_READY.concat', 'const pjOpen = (Q) => G.FZ_ESTAMPAS?.lista() || PJ_READY.concat'),
+  ("free = PJ_READY.filter(k => !taken.includes(k) && !resv(k, '')); const c", "free = (G.FZ_ESTAMPAS?.lista() || PJ_READY).filter(k => !taken.includes(k) && !resv(k, '')); const c"),
+  ('  G.FZ_ALBUM?.lazos?.(S,true);', '''  G.FZ_ALBUM?.lazos?.(S,true);
+  let estampa;
+  try { estampa=G.FZ_ESTAMPAS?.terminar(S); } catch(e) { console.warn('Guardar estampa',e); }'''),
+  ('G.FZ_FINAL && G.FZ_FINAL.end();', '''G.FZ_FINAL && G.FZ_FINAL.end();
+  if(estampa && S===partida) {
+    try { await G.FZ_ESTAMPAS.revelar(estampa); } catch(e) { console.warn('Mostrar estampa',e); }
+    if(S!==partida)return;
+  }'''))
