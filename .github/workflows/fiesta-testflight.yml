@@ -68,11 +68,31 @@ jobs:
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
           set -o pipefail
           bash apple/FiestaNativa/Exportar/todo.sh 2>&1 | grep -v "Couldn't load texture" | tail -40
-      - name: Compilar
+      # MOTOR.txt dice con qué motor va el juego: «hermes» lo lleva ya compilado; cualquier otra cosa usa el del sistema.
+      - name: Elegir motor
+        id: motor
+        run: echo "cual=$(head -1 apple/FiestaNativa/MOTOR.txt | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: hermes
+        if: steps.motor.outputs.cual == 'hermes'
+        with: { path: hermes-listo, key: "hermes-${{ hashFiles('apple/FiestaNativa/Hermes/motor.sh') }}" }
+      - name: Compilar el juego para Hermes
+        if: steps.motor.outputs.cual == 'hermes'
         run: |
           set -o pipefail
+          [ -x hermes-listo/hermesc ] || bash apple/FiestaNativa/Hermes/motor.sh hermes-listo appletvos
+          D=apple/FiestaNativa/Datos/juego; cp apple/FiestaNativa/App/motor/*.js "$D/"
+          python3 -B apple/FiestaNativa/Exportar/une.py "$D" "$RUNNER_TEMP/todo.js"
+          hermes-listo/hermesc -w -O -Xes6-block-scoping -emit-binary -out "$D/todo.hbc" "$RUNNER_TEMP/todo.js"
+          cp hermes-listo/LICENSE "$D/licencia-hermes.txt"; test -s "$D/todo.hbc"; test -s "$D/licencia-hermes.txt"
+      - name: Compilar
+        run: |
+          set -o pipefail; H="$PWD/hermes-listo"; C=(SWIFT_ACTIVE_COMPILATION_CONDITIONS=TIENDA)
+          if [ "${{ steps.motor.outputs.cual }}" = hermes ]; then
+            C=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=TIENDA HERMES" 'OTHER_SWIFT_FLAGS=-Xcc -DKTV_HERMES=1' 'GCC_PREPROCESSOR_DEFINITIONS=KTV_HERMES=1' "HEADER_SEARCH_PATHS=$H/include" CLANG_CXX_LANGUAGE_STANDARD=gnu++20 "OTHER_LDFLAGS=-framework Accelerate $H/appletvos/libhjs.a")
+          fi
           xcodebuild -project apple/FiestaNativa/FiestaNativa.xcodeproj -scheme FiestaNativa -configuration Release -destination 'generic/platform=tvOS' \
-            MARKETING_VERSION=0.1.0 CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" SWIFT_ACTIVE_COMPILATION_CONDITIONS=TIENDA CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION=0.1.0 CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" "${C[@]}" CODE_SIGNING_ALLOWED=NO \
             -archivePath "$RUNNER_TEMP/F.xcarchive" archive 2>&1 | grep -E 'error:|ARCHIVE' | sort -u
       - name: Firmar y enviar a TestFlight
         env:
