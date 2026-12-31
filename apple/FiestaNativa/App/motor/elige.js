@@ -105,7 +105,7 @@ const mueve = (i, dx, dy) => {
 // Un mando de más: entra como persona en el primer lugar que tenía la compu.
 const entra = () => { const s = P.x.slots, i = s.findIndex(z => z.kind !== 'human'); if (i < 0) return; const usados = s.filter(z => z.kind === 'human').map(z => z.pid), pid = K.order().find(p => !usados.includes(p) && K.state.profiles[p]); if (!pid) return; s[i] = { kind: 'human', pid }; P.x.ready[pid] = false; P.paso[i] = 0; P.sobre[i] = P.cosas.find((u, q) => q && libre(i, u)) || 'az'; suena('select'); pinta(); };
 const nivel = () => { const C = P.x.slots.filter(s => s.kind === 'cpu'); if (!C.length) return; const v = ((C[0].lvl ?? 1) + 1) % 3; P.x.slots.forEach((s, i) => { if (s.kind === 'cpu') { s.lvl = v; P.x.LV0[i] = v; } }); P.x.saveLv(); suena('move'); pinta(); };
-const cierra = () => { P.placas.forEach(e => reposo(e._p)); P.x.ov.classList.remove('el-on'); P = null; };
+const cierra = () => { P.placas.forEach(e => reposo(e._p)); P.x.ov.classList.remove('el-on','con-viaje'); P = null; };
 const sale = () => { const x = P.x; cierra(); suena('back'); x.salir(); };
 const sigue = () => { const x = P.x, A = {}; lista().forEach((g, n) => { A[g.index] = n; }); G.FZ_ASIENTO = A; suena('start'); cierra(); x.seguir(); };
 
@@ -132,13 +132,14 @@ G.FZ_ELIGE = x => {
   P = { x, calma: window.matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.kFzMonturas === '0' || localStorage.kFzPaso === '0', st: {}, paso: {}, sobre: {}, turno: {}, todos: false, desde: 0, mandos: lista().map(g => g.index) }; const H = personas();
   P.cosas = ['az', ...x.opens(K.state.profiles[id(H[0])]).filter(k => x.PJ[k]).map(k => 'pj:' + k)];
   H.forEach((i, n) => { const p = id(i), u = x.chosen[p]; x.ready[p] = false; P.sobre[i] = u && x.rz[p] === false && P.cosas.includes(u) ? u : P.cosas[Math.min(n + 1, P.cosas.length - 1)]; });
-  x.ov.classList.add('el-on');
+  const viaje=!!G.FZ_HUELLAS?.texto('neko');
+  x.ov.classList.add('el-on');x.ov.classList.toggle('con-viaje',viaje);
   x.ov.innerHTML = '<h2 class="el-t"></h2><div class="el-rej">' + P.cosas.map((u, q) => '<button class="el-f" style="left:' + (q % COLUMNAS) * PASO + 'px;top:' + Math.floor(q / COLUMNAS) * PASO + 'px">' + (u === 'az' ? DADO : '<img src="' + G.FZ_SEL.bust(u.slice(3)) + '" alt="' + esc(x.PJ[u.slice(3)]) + '">') + '</button>').join('')
     + [0, 1, 2, 3].map(i => '<div class="el-aro a' + i + '" style="--c:' + x.COLS[i] + '" hidden><b>' + (i + 1) + 'P</b></div>').join('') + '</div><div class="el-pls">'
     + [0, 1, 2, 3].map(i => '<div class="el-pl" style="--c:' + x.COLS[i] + '"><div class="el-foto"><img alt="" hidden><div class="el-dado">' + DADO + '</div></div><b class="el-num"></b><strong></strong><span><i hidden>' + PALOMA + '</i><u></u></span></div>').join('')
-    + '</div>' + (G.FZ_HUELLAS?.texto('neko') ? '<div class="el-regla">'+L(
-        'Una ficha cada 5 rondas. Tu habilidad te permite cobrarla antes.',
-        'One coin every 5 rounds. Use your skill to get it early.')+'</div>' : '')
+    + '</div>' + (viaje ? '<div class="el-regla">'+L(
+        'Una ficha cada 5 rondas. Tu poder adelanta el cobro.',
+        'One coin every 5 rounds. Your skill pays it early.')+'</div>' : '')
     + '<button id="ok" class="el-listo" tabindex="-1">' + L('¡Listo!', 'Ready!') + '</button>';
   const $$ = s => [...x.ov.querySelectorAll(s)]; P.titulo = $$('.el-t')[0]; P.listo = $$('#ok')[0]; P.fichas = $$('.el-f'); P.aros = $$('.el-aro'); P.placas = $$('.el-pl');
   P.placas.forEach(e => { const z = s => e.querySelector(s); e._p = { foto: z('.el-foto img'), dado: z('.el-dado'), num: z('.el-num'), nom: z('strong'), est: z('u'), ok: z('i') }; });

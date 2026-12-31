@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1058](https://github.com/bregmar/Kotodama/pull/1058) · Apple TV · Separar la regla de viaje y la barra del mando
+
+- La explicación de la moneda anticipada queda junto al título, con espacio propio para la barra inferior, en ambos idiomas.
+- Dos pruebas del selector 1280 × 720, sin solapamiento. Comprobadas cuatro familias en las filas de fútbol y 221 guiones en revisa.sh.
+- En la tele física queda por comprobar el recorte de cada pantalla. Volver a lanzar fiesta-hermes sobre la última rama cuando termine el intento anterior.
+
 ## 2026-12-31 · [PR #1057](https://github.com/bregmar/Kotodama/pull/1057) · Apple TV · Viajes con una ventaja personal y huellas
 
 - Los 18 personajes disponen de una ficha por cada bloque de cinco rondas, anticipada según el viaje y garantizada al tercer turno. Huellas de agua y descargas reutilizables solo en la tele.
