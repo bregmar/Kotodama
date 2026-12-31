@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1074](https://github.com/bregmar/Kotodama/pull/1074) · Apple TV · Faroles que se mezclan con el dibujo impreso
+
+Cuatro retos de memoria con siete colores y siete dibujos. El oni elige qué cambia o se conserva. Las pruebas cubren los nueve cambios de lugar, 100 000 partidas y 18 000 comprobaciones de superficie a 30 y 60 Hz. Capturas WebGL con las fases del juego. Falta probar en familia en Apple TV.
+
 ## 2026-12-31 · [PR #1073](https://github.com/bregmar/Kotodama/pull/1073) · Apple TV · El guiño secreto en las cuatro esquinas
 
 Ajusté los párpados de los 19 retratos, el recorte de Kodama y la apertura de los dos monjes. El guiño dura 290 ms, sin pista de cabeza ni de reloj. El duelo final pide reflejos. Pasaron 15 combinaciones, 100 desfases a 30 y 60 Hz y 1800 partidas CPU. La imagen prueba-antigua reproduce el retrato heredado. Falta medir percepción en familia.

@@ -14,7 +14,7 @@ Porcentaje de victorias de la persona que juega sola. La primera columna usa 400
 
 El nivel de la máquina modifica los tiempos de reacción y la puntería. La CPU de Cuatro faroles decide antes de conocer las elecciones de los viajeros. El guiño solo permite a la CPU acusar después del gesto.
 
-En 100 000 pruebas de reglas por juego nuevo, el delantero consiguió el 50,6 % en Fútbol del Cometa y el 51,7 % en El muro del Fuji, el bateador el 50,2 % en Diamante y el oni el 50,1 % en El farol impostor. Se modelan elecciones independientes y sin comunicación en las canchas. La coordinación de personas puede cambiar estas tasas. El farol usa una hipótesis de memoria del 50 % por detective automático. Hay que contrastar estos supuestos con familias.
+En 100 000 pruebas de reglas por juego nuevo, el delantero consiguió el 50,6 % en Fútbol del Cometa y el 51,7 % en El muro del Fuji, el bateador el 50,2 % en Diamante y el oni el 49,95 % en El farol impostor. Se modelan elecciones independientes y sin comunicación en las canchas. La coordinación de personas puede cambiar estas tasas. El farol usa una hipótesis de memoria del 50 % por detective automático. Hay que contrastar estos supuestos con familias.
 
 ## Reproducción
 
