@@ -411,3 +411,6 @@
 .kt-marca span{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;background:#392a54;padding:18px;border-radius:26px;font-size:21px}
 .kt-marca .kt-primero{background:#f7c45b;color:#341433}
 .kt-marca strong{font-size:32px}
+#kmdmap .kt-pines{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#kmdmap .kt-pines canvas{position:absolute;inset:0;width:100%;height:100%}
+#kmdmap .kt-retrato{position:absolute;object-fit:cover;object-position:50% 28%;border-radius:50%}
