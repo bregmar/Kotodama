@@ -53,7 +53,29 @@ const HUL=new Float32Array(4*512);
 let NHL=0,sid=0;const INV=new WeakMap();
 const huesos=o=>{const s=o.skeleton,n=s.bones.length;if(s.cuadro_===AHORA&&s.obj_===o&&s.toma_===CUA)return s.lugar_;s.cuadro_=AHORA;s.obj_=o;s.toma_=CUA;const l=s.lugar_=NH;if(NH+n+2>4096||NHL>=511)return 0;const B=s.bones,I=s.boneInverses;let v=INV.get(s);if(!v||v.n!==n){const id=v?v.id:++sid,F=new Float32Array(n*16);for(let i=0;i<n;i++)F.set(I[i].elements,i*16);nInversas(id,F);if(!v)LIBERA.mira(s,4,id);INV.set(s,v={id,n})}
   for(let i=0;i<n;i++)HUE.set(B[i].matrixWorld.elements,(l+i)*16);HUE.set(o.bindMatrix.elements,(l+n)*16);HUE.set(o.bindMatrixInverse.elements,(l+n+1)*16);NHL++;HUL[NHL*4]=l;HUL[NHL*4+1]=n;HUL[NHL*4+2]=v.id;HUL[0]=NHL;NH+=n+2;return l};
-const copiasDe=o=>{let z=INS.get(o);const vv=o.instanceMatrix.version+(o.instanceColor?o.instanceColor.version*17:0)+o.count*1e6;if(!z||z.v!==vv){if(!z){const id=++iid;z={id};INS.set(o,z);LIBERA.mira(o,1,id);o.addEventListener('dispose',()=>{if(INS.get(o)?.id===id){INS.delete(o);LIBERA.fin(o,1,id)}})}z.v=vv;{const cv=o.instanceColor?o.instanceColor.version:-1;nIns(z.id,o.count,o.instanceMatrix.array,o.instanceColor&&(z.cv!==cv||z.cn!==o.count)?o.instanceColor.array:null);z.cv=cv;z.cn=o.count}}return z.id};
+// El viento suele mover las matrices sin cambiar el color. Los destellos
+// hacen lo contrario. Versiones independientes también cubren el cambio de
+// atributo por otro nuevo que empiece por la misma versión.
+const copiasDe=o=>{
+  let z=INS.get(o);
+  if(!z){
+    const id=++iid;
+    z={id};INS.set(o,z);LIBERA.mira(o,1,id);
+    const fin=()=>{
+      o.removeEventListener('dispose',fin);
+      if(INS.get(o)?.id===id){INS.delete(o);LIBERA.fin(o,1,id)}
+    };
+    o.addEventListener('dispose',fin);
+  }
+  const m=o.instanceMatrix,c=o.instanceColor,n=o.count;
+  const matrices=z.n!==n||z.m!==m||z.mv!==m.version;
+  const colores=z.n!==n||z.c!==c||c&&z.cv!==c.version;
+  if(matrices||colores){
+    nIns(z.id,n,matrices?m.array:null,colores&&c?c.array:null,!c&&!!z.c?1:0);
+    z.n=n;z.m=m;z.mv=m.version;z.c=c;z.cv=c?c.version:-1;
+  }
+  return z.id;
+};
 // Camino corto: si nada de su material cambió en la última revisión, se copia su renglón y solo se pone la matriz.
  const RENG=new WeakMap();
 const mete=(o,m,e,ini,n,tipo)=>{ if(NL>=9000||!m||m.visible===false||n<=0)return; let z=RENG.get(o);if(z===undefined){z=[];RENG.set(o,z)} let g=null;for(let i=0;i<z.length;i++)if(z[i].m===m&&z[i].ini===ini){g=z[i];break}

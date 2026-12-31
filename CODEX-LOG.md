@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1077](https://github.com/bregmar/Kotodama/pull/1077) · Apple TV · Devolver el control si se interrumpe una apuesta
+
+La apuesta y los signos terminan si desaparece el panel o se sustituye. Se cancelan los temporizadores y la CPU pendiente. Se descartan las pulsaciones de una ventana anterior y no se decide una apuesta cancelada. El ensayo fallaba antes con la respuesta pendiente. Pasaron 75 interrupciones, una salida antes de que elija la CPU, la pausa, la votación y el mando compartido. Exportación BIEN, 226 guiones. Las capturas muestran el resultado de la prueba. Se integra en la misma entrega que #1076 y queda pendiente la prueba con mandos físicos.
+
+## 2026-12-31 · [PR #1076](https://github.com/bregmar/Kotodama/pull/1076) · Apple TV · Evitar tirones en las ruletas y proteger las mallas de tamaño variable
+
+El motor de televisión conserva el tablero durante la tira de minijuegos, actualiza por separado color y matrices y comprueba el tamaño de cada búfer antes de copiar. Se evitan hasta dos recolecciones forzadas seguidas si queda margen y la memoria apenas crece. Se mantiene la limpieza al salir. En el ensayo del motor, las solicitudes de fondo pasaron de 60 a 0 de 60 y volvieron a 60 de 60 al salir. Comprobé 100 aperturas, 90.000 cuadros de reloj, 250.000 bajas de recursos y 600 partidas de lógica con 1.500 reanudaciones. La exportación dio BIEN con 226 guiones. Se añade al Mac la prueba de 12.000 cambios de tamaño. Las capturas muestran contadores, no imágenes del televisor. Publicación coordinada v492. Pendiente medir la cadencia real con mandos en Apple TV.
+
 ## 2026-12-31 · [PR #1075](https://github.com/bregmar/Kotodama/pull/1075) · Apple TV · Integrar los juegos de equipo, Shibuya y Katsuō-ji · v491
 
 Integra #1061 a #1074 con el detalle de archivos y pruebas de cada mejora más abajo. Actualicé version.json y sw.js a v491, la coordinación de Apple TV y el vídeo de la red. Pasaron revisa.sh, 226 guiones, los dos lotes sintéticos de 46, la lógica de 35 arcade, mandos, reparto, postales, guiños, Shibuya y las pruebas de los cuatro juegos 3 contra 1. Faltan el simulador con Hermes, el envío a TestFlight y la prueba física.

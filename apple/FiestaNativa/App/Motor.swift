@@ -1,5 +1,6 @@
 // Motor de minijuegos: corre el código original en JavaScriptCore y dibuja su escena con Metal.
 import UIKit
+import os
 import Metal
 import simd
 #if !HERMES
@@ -48,8 +49,38 @@ final class Motor {
     precondition(!JSObjectHasProperty(c, JSContextGetGlobalObject(c), s), "función nativa repetida: \(n)")
   }
   func pon<T>(_ n: String, _ b: T) { verificaPuente(n); js.setObject(b, forKeyedSubscript: n as NSString) }
-  /// Datos que cambian en cada cuadro: tres turnos de memoria por pieza, sin pedir memoria nueva.
-  final class Turnos { var b: [MTLBuffer] = [], k = 0; func pon(_ d: MTLDevice, _ p: UnsafeRawPointer, _ n: Int) -> MTLBuffer { k += 1; if b.count < 4 || b[0].length < n { if !b.isEmpty && b[0].length < n { b = [] }; let x = d.makeBuffer(bytes: p, length: max(16, n))!; b.append(x); return x }; let x = b[k % b.count]; memcpy(x.contents(), p, n); return x } }
+  /// Tres cuadros en vuelo y el que se prepara antes de pedir turno a Metal.
+  /// Las cuatro ranuras crecen por separado cuando varía el número de instancias.
+  final class Turnos {
+    private var b: [MTLBuffer?] = [nil, nil, nil, nil]
+    private var siguiente = 0
+    func pon(_ d: MTLDevice, _ p: UnsafeRawPointer, _ n: Int) -> MTLBuffer? {
+      let i = siguiente
+      siguiente = (i + 1) % b.count
+      if (b[i]?.length ?? 0) < max(16, n) {
+        b[i] = d.makeBuffer(length: max(16, n), options: .storageModeShared)
+      }
+      guard let x = b[i] else { return nil }
+      memcpy(x.contents(), p, n)
+      return x
+    }
+  }
+  /// Entre minijuegos no repetir una recolección completa si la anterior
+  /// acaba de dejar la misma huella. Al salir o con poco margen se hace siempre.
+  struct Recogidas {
+    var base = 0.0, saltos = 0
+    mutating func toca(_ m: Double, umbral: Double, libre: UInt64) -> Bool {
+      if umbral <= 0 { base = 0; saltos = 0; return true }
+      if m <= umbral { base = 0; saltos = 0; return false }
+      if base > 0 && m < base + 48 && saltos < 2 && (libre == 0 || libre >= 192 * 1024 * 1024) {
+        saltos += 1
+        return false
+      }
+      saltos = 0
+      return true
+    }
+  }
+  var recogidas = Recogidas()
   static weak var actual: Motor?
   /// Una lista puede ser un trozo de un bloque compartido. El sistema da el principio del bloque y hay que sumar el sitio del trozo; se comprueba una vez, por si otra versión ya lo suma.
   static var suma: Bool?
@@ -61,12 +92,52 @@ final class Motor {
   static func dato(_ c: JSContextRef?, _ v: JSValueRef?) -> (UnsafeRawPointer, Int)? { guard let v = v, JSValueIsObject(c, v) else { return nil }; let o = JSValueToObject(c, v, nil); let n = JSObjectGetTypedArrayByteLength(c, o, nil); guard n > 0, let p = Motor.sitio(c, o) else { return nil }; return (UnsafeRawPointer(p), n) }
   func directo(_ n: String, _ f: @escaping JSObjectCallAsFunctionCallback) { verificaPuente(n); let c = js.jsGlobalContextRef, s = JSStringCreateWithUTF8CString(n)!; let o = JSObjectMakeFunctionWithCallback(c, s, f); JSObjectSetProperty(c, JSContextGetGlobalObject(c), s, o, JSPropertyAttributes(kJSPropertyAttributeNone), nil); JSStringRelease(s) }
   func directos() { Motor.actual = self
-    directo("nIns") { c, _, _, n, a, _ in guard let m = Motor.actual, n > 3, let a = a else { return JSValueMakeUndefined(c) }; let id = Int(JSValueToNumber(c, a[0], nil)), k = Int(JSValueToNumber(c, a[1], nil)); guard let (p, l) = Motor.dato(c, a[2]) else { return JSValueMakeUndefined(c) }; let t = m.turnos[id] ?? { let t = Turnos(); m.turnos[id] = t; return t }(); let mb = t.pon(m.dev, p, min(l, max(1, k) * 64)); var cb = m.copias[id]?.1
-      if let (q, cl) = Motor.dato(c, a[3]) { let f = q.assumingMemoryBound(to: Float.self), nc = min(k, cl / 12); let b = m.dev.makeBuffer(length: max(16, k * 16))!, o = b.contents().assumingMemoryBound(to: Float.self); for i in 0..<nc { o[i * 4] = f[i * 3]; o[i * 4 + 1] = f[i * 3 + 1]; o[i * 4 + 2] = f[i * 3 + 2]; o[i * 4 + 3] = 1 }; cb = b } else if cb == nil || cb!.length < k * 16 { let b = m.dev.makeBuffer(length: max(16, k * 16))!, o = b.contents().assumingMemoryBound(to: Float.self); for i in 0..<k * 4 { o[i] = 1 }; cb = b }
-      m.copias[id] = (mb, cb!); return JSValueMakeUndefined(c) }
+    directo("nIns") { c, _, _, n, a, _ in
+      guard let m = Motor.actual, n > 3, let a = a else { return JSValueMakeUndefined(c) }
+      let id = Int(JSValueToNumber(c, a[0], nil)), k = Int(JSValueToNumber(c, a[1], nil))
+      guard k >= 0 else { return JSValueMakeUndefined(c) }
+      let anterior = m.copias[id]
+      var mb = anterior?.0, cb = anterior?.1
+      if let (p, l) = Motor.dato(c, a[2]) {
+        let t = m.turnos[id] ?? { let t = Turnos(); m.turnos[id] = t; return t }()
+        mb = l >= k * 64 ? t.pon(m.dev, p, min(l, max(1, k) * 64)) : nil
+      }
+      guard let matrices = mb, matrices.length >= k * 64 else {
+        m.copias[id] = nil
+        return JSValueMakeUndefined(c)
+      }
+      let color = Motor.dato(c, a[3])
+      if color != nil || (cb?.length ?? 0) < max(16, k * 16) || (n > 4 && JSValueToNumber(c, a[4], nil) != 0) {
+        guard let b = m.dev.makeBuffer(length: max(16, k * 16)) else {
+          m.copias[id] = nil
+          return JSValueMakeUndefined(c)
+        }
+        let o = b.contents().assumingMemoryBound(to: SIMD4<Float>.self)
+        var nc = 0
+        if let (q, cl) = color {
+          let f = q.assumingMemoryBound(to: Float.self)
+          nc = min(k, cl / 12)
+          for i in 0..<nc { o[i] = SIMD4(f[i * 3], f[i * 3 + 1], f[i * 3 + 2], 1) }
+        }
+        for i in nc..<k { o[i] = SIMD4(repeating: 1) }
+        cb = b
+      }
+      if let colores = cb { m.copias[id] = (matrices, colores) }
+      return JSValueMakeUndefined(c)
+    }
     // Una parte de una malla: 0 posición, 1 normal, 2 dibujo, 3 color.
     directo("nTrozo") { c, _, _, n, a, _ in guard let m = Motor.actual, n > 3, let a = a else { return JSValueMakeUndefined(c) }; let id = Int(JSValueToNumber(c, a[0], nil)), w = Int(JSValueToNumber(c, a[1], nil)), s = Int(JSValueToNumber(c, a[3], nil)); guard let g = m.mallas[id], let (p, l) = Motor.dato(c, a[2]) else { return JSValueMakeUndefined(c) }; let t = m.turnos[-(id * 4 + w) - 1] ?? { let t = Turnos(); m.turnos[-(id * 4 + w) - 1] = t; return t }()
-      switch w { case 0: g.p = t.pon(m.dev, p, l); case 1: g.n = t.pon(m.dev, p, l); case 2: g.u = t.pon(m.dev, p, l); default: if s == 4 { g.c = t.pon(m.dev, p, l) } else { let f = p.assumingMemoryBound(to: Float.self), k = l / 12; var o = [Float](repeating: 1, count: k * 4); for i in 0..<k { o[i * 4] = f[i * 3]; o[i * 4 + 1] = f[i * 3 + 1]; o[i * 4 + 2] = f[i * 3 + 2] }; g.c = o.withUnsafeBytes { t.pon(m.dev, $0.baseAddress!, k * 16) } } }; return JSValueMakeUndefined(c) }
+      if w == 3 && s != 4 {
+        let f = p.assumingMemoryBound(to: Float.self), k = l / 12
+        guard k > 0 else { return JSValueMakeUndefined(c) }
+        var o = [SIMD4<Float>](repeating: SIMD4(repeating: 1), count: k)
+        for i in 0..<k { o[i] = SIMD4(f[i * 3], f[i * 3 + 1], f[i * 3 + 2], 1) }
+        if let x = o.withUnsafeBytes({ t.pon(m.dev, $0.baseAddress!, $0.count) }) { g.c = x }
+      } else if let x = t.pon(m.dev, p, l) {
+        switch w { case 0: g.p = x; case 1: g.n = x; case 2: g.u = x; default: g.c = x }
+      }
+      return JSValueMakeUndefined(c)
+    }
     // Geometría completa en C++: 0 mover, 1 girar normales, 2 caja, 3 radio, 4 normales por vértice.
     directo("nGeom") { c, _, _, n, a, _ in guard n > 3, let a = a, let (p, l) = Motor.dato(c, a[1]), let (q, lq) = Motor.dato(c, a[3]) else { return JSValueMakeUndefined(c) }; let k = Int(JSValueToNumber(c, a[2], nil)); guard k * 12 <= l else { return JSValueMakeUndefined(c) }
       let f = UnsafeMutableRawPointer(mutating: p).assumingMemoryBound(to: Float.self), d = UnsafeMutableRawPointer(mutating: q).assumingMemoryBound(to: Double.self), m = Int32(k)
@@ -93,8 +164,20 @@ final class Motor {
       cesped_lee(u(0), u(1), Int32(N * N), d(3), d(4), f(5), f(6), f(7)); memset(f(8), 0, nn); if let e = v[9] { cesped_senderos(e.0.assumingMemoryBound(to: Double.self), Int32(e.1 / 48), Int32(N), d(10), d(11), d(12), f(7), f(8), f(6)) }
       cesped_borra(f(6), Int32(N), Int32(d(13))); cesped_pinta(f(5), f(8), f(6), Int32(N), u(14)); return JSValueMakeBoolean(c, true) }
     directo("nMuestra") { c, _, _, _, _, _ in let m = Motor.actual!; m.refresca(m.pagina); CATransaction.flush(); return JSValueMakeUndefined(c) }
-    /// Pide al motor que recoja lo que ya nadie usa, si la app pasa de tantos MB.
-    directo("nBasura") { c, _, _, n, a, _ in let k = n > 0 ? JSValueToNumber(c, a![0], nil) : 0, m = memoriaMB(); if m > k { let t = CACurrentMediaTime(); Lienzo.aligera(); JSGarbageCollect(c); Bitacora.di(String(format: "recoge: tenía %.0f MB, %.0f ms", m, (CACurrentMediaTime() - t) * 1000)) }; return JSValueMakeUndefined(c) }
+    directo("nBasura") { c, _, _, n, a, _ in
+      guard let motor = Motor.actual else { return JSValueMakeUndefined(c) }
+      let k = n > 0 ? JSValueToNumber(c, a![0], nil) : 0, m = memoriaMB()
+      let toca = motor.recogidas.toca(m, umbral: k, libre: UInt64(os_proc_available_memory()))
+      if m > k { Lienzo.aligera() }
+      if toca {
+        let t = CACurrentMediaTime()
+        JSGarbageCollect(c)
+        let fin = memoriaMB()
+        if k > 0 { motor.recogidas.base = min(m, fin) }
+        Bitacora.di(String(format: "recoge: tenía %.0f MB, %.0f ms, quedan %.0f MB", m, (CACurrentMediaTime() - t) * 1000, fin))
+      }
+      return JSValueMakeUndefined(c)
+    }
     directo("nReloj") { c, _, _, _, _, _ in JSValueMakeNumber(c, CACurrentMediaTime() * 1000) }
   }
   func cuentas() -> String { let L = Lienzo.todos.values, m = Double(1 << 20); return String(format: "memoria: gráfica %.0f MB, %d mallas, %d copias, %d texturas de %.0f MB, %d lienzos de %.0f MB, %d nodos, %d dibujos", Double(dev.currentAllocatedSize) / m, mallas.count, copias.count, tex.count, tex.values.reduce(0.0) { $0 + Double($1.allocatedSize) } / m, L.count, L.reduce(0.0) { $0 + Double($1.w * $1.h * 4) } / m, pagina.nodos.count, Dibujos.guardadas.count) }
@@ -161,7 +244,7 @@ final class Motor {
     r.colorAttachments[0].clearColor = z[59] > 0 || z[17] > 0 ? MTLClearColor(red: Double(z[56]), green: Double(z[57]), blue: Double(z[58]), alpha: 1) : MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0); let e = (be ?? b).makeRenderCommandEncoder(descriptor: r)!; e.setFrontFacing(.counterClockwise); let W = Double(A.w), H = Double(A.h)
     if Ajustes.ya.escena != false { for (t, l) in zip(T, listas) { let v = t.vp, x = Double(v.x) * W, y = Double(1 - v.y - v.w) * H, w = Double(v.z) * W, h = Double(v.w) * H; e.setViewport(MTLViewport(originX: x, originY: y, width: w, height: h, znear: 0, zfar: 1)); let x0 = max(0, Int(x.rounded())), y0 = max(0, Int(y.rounded())), x1 = min(A.w, Int((x + w).rounded())), y1 = min(A.h, Int((y + h).rounded())); if x1 <= x0 || y1 <= y0 { continue }; e.setScissorRect(MTLScissorRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)); pasa(e, t, l, ub, hb) } }; e.endEncoding(); be?.commit(); A.remata(b, destino, R, R.flatMap { tex[Int($0.g.w)] }) }
   struct Lista { var C: Cuadro, E: Esc, foco: Foco, op: [(Int, Int, Int)], tr: [(Float, Float, Int)], som: MTLTexture }
-  func malla(_ e: MTLRenderCommandEncoder, _ i: Int, _ som: Bool) { let L = lista + i * 40; guard let g = mallas[Int(L[0])] else { return }; let c = Int(L[7]) ; var T = trozo(i); e.setVertexBytes(&T, length: MemoryLayout<Trozo>.stride, index: 2); if !som { e.setFragmentBytes(&T, length: MemoryLayout<Trozo>.stride, index: 2); e.setVertexBuffer(g.n, offset: 0, index: 3); e.setVertexBuffer(g.u, offset: 0, index: 4); e.setVertexBuffer(g.c, offset: 0, index: 5) }; e.setVertexBuffer(g.p, offset: 0, index: 0); if c > 0, let q = copias[c] { e.setVertexBuffer(q.0, offset: 0, index: 6); e.setVertexBuffer(q.1, offset: 0, index: 7) }
+  func malla(_ e: MTLRenderCommandEncoder, _ i: Int, _ som: Bool) { let L = lista + i * 40; guard let g = mallas[Int(L[0])] else { return }; let c = Int(L[7]); if c > 0 && copias[c] == nil { return }; var T = trozo(i); e.setVertexBytes(&T, length: MemoryLayout<Trozo>.stride, index: 2); if !som { e.setFragmentBytes(&T, length: MemoryLayout<Trozo>.stride, index: 2); e.setVertexBuffer(g.n, offset: 0, index: 3); e.setVertexBuffer(g.u, offset: 0, index: 4); e.setVertexBuffer(g.c, offset: 0, index: 5) }; e.setVertexBuffer(g.p, offset: 0, index: 0); if c > 0, let q = copias[c] { e.setVertexBuffer(q.0, offset: 0, index: 6); e.setVertexBuffer(q.1, offset: 0, index: 7) }
       let ti: MTLPrimitiveType = L[3] == 2 ? .point : L[3] == 4 ? .lineStrip : L[3] == 5 ? .line : .triangle, k = Int(L[37]); if L[3] != 2, let ib = g.i { let q = min(Int(L[2]), ib.length / 4 - Int(L[1])); if q > 0 { e.drawIndexedPrimitives(type: ti, indexCount: q, indexType: .uint32, indexBuffer: ib, indexBufferOffset: Int(L[1]) * 4, instanceCount: k) } } else { e.drawPrimitives(type: ti, vertexStart: Int(L[1]), vertexCount: Int(L[2]), instanceCount: k) } }
 
   var somDe = -1, somVez = 0, somM = simd_float4x4(1), ultimo = 0.0
