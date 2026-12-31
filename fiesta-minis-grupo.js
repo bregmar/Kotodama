@@ -424,9 +424,34 @@ const zenDeco = (st, sc, N) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2,
 // ===================== Rastrillo Zen: pinta la arena con tu color =====================
 // La CPU mueve el mismo rastrillo que una persona. Buscar entre las cuatro
 // casillas cercanas sin ordenar el tablero entero cada vez que pinta.
-const zenAim = (p, free, i, dt) => {
+// Zonas que el color i deja encerradas: lo que no se alcanza desde la orilla sin pisar su color.
+// Las piedras no cierran por sí solas. 100 casillas y solo cuando cambia alguna.
+const zenPila = new Int16Array(400), zenVisto = new Uint8Array(100);
+const zenCerco = (cells, N, i, out) => {
+  zenVisto.fill(0); out.length = 0; let q = 0;
+  const mete = k => { if (!zenVisto[k] && (cells[k].rock || cells[k].own !== i)) { zenVisto[k] = 1; zenPila[q++] = k; } };
+  for (let k = 0; k < N; k++) { mete(k); mete((N - 1) * N + k); mete(k * N); mete(k * N + N - 1); }
+  while (q) { const k = zenPila[--q], c = k % N, r = (k - c) / N; if (c) mete(k - 1); if (c < N - 1) mete(k + 1); if (r) mete(k - N); if (r < N - 1) mete(k + N); }
+  for (let k = 0; k < N * N; k++) if (!zenVisto[k] && !cells[k].rock && cells[k].own !== i) out.push(k);
+  return out;
+};
+// La compu también cierra cercos: recorre el borde de un cuadro cercano que todavía no es suyo.
+const zenRuta = (p, cells, N, i) => {
+  const pos = p.mon.position, H = N / 2, L = 3 + ri(2), c0 = Math.max(0, Math.min(N - L, Math.floor(pos.x + H) - ri(L))), r0 = Math.max(0, Math.min(N - L, Math.floor(pos.z + H) - ri(L))), v = [];
+  for (let k = 0; k < L - 1; k++) v.push([c0 + k, r0]); for (let k = 0; k < L - 1; k++) v.push([c0 + L - 1, r0 + k]);
+  for (let k = L - 1; k > 0; k--) v.push([c0 + k, r0 + L - 1]); for (let k = L - 1; k > 0; k--) v.push([c0, r0 + k]);
+  const q = v.map(([c, r]) => cells[r * N + c]); if (q.some(c => c.rock) || q.filter(c => c.own === i).length > q.length * .5) return null;
+  let m = 0, d = 1e9; q.forEach((c, k) => { const e = Math.hypot(c.x - pos.x, c.z - pos.z); if (e < d) { d = e; m = k; } });
+  return q.slice(m).concat(q.slice(0, m));
+};
+const zenAim = (p, free, i, dt, cells, N) => {
   const pos = p.mon.position;
   p.tt -= dt;
+  if (p.ruta) {
+    while (p.ruta.length && p.ruta[0].own === i) p.ruta.shift();
+    p.plazo -= dt;
+    if (!p.ruta.length || p.plazo < 0) { p.ruta = null; p.tgt = null; } else { p.tgt = p.ruta[0]; p.tt = .5; }
+  }
   if (p.tt <= 0 || !p.tgt || p.tgt.own === i) {
     const near = [];
     for (const cell of free) {
@@ -439,6 +464,7 @@ const zenAim = (p, free, i, dt) => {
       if (near.length > 4) near.pop();
     }
     p.tgt = near.length ? near[ri(near.length)].cell : null;
+    if (Math.random() < G.FZ_K(p.cpu, 'g', .3) && (p.ruta = zenRuta(p, cells, N, i))) { p.plazo = 5.5; p.tgt = p.ruta[0]; }
     p.tt = G.FZ_T(p.cpu, rnd(.5, .9));
   }
   if (!p.tgt) { p.ix = p.iz = 0; return; }
@@ -446,7 +472,7 @@ const zenAim = (p, free, i, dt) => {
   const scale = p.stick / (Math.hypot(dx, dz) || 1);
   p.ix = dx * scale; p.iz = dz * scale;
 };
-MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 && G.FZ_SCN3.on()); }, d: 'En el jardín zen del templo, cada quien tiene un rastrillo de su color. Muévete con tu palanca: donde pasas, la arena se pinta de tu color. ¡Puedes pintar encima del color de los demás! Gana quien tenga más arena al final. 25 segundos.', how: () => '🕹️ Muévete con la palanca',
+MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 && G.FZ_SCN3.on()); }, d: 'En el jardín zen del templo, cada quien tiene un rastrillo de su color. Muévete con tu palanca: donde pasas, la arena se pinta de tu color. ¡Puedes pintar encima del color de los demás! Si rodeas un trozo con tu color, se llena todo por dentro. Gana quien tenga más arena al final. 25 segundos.', how: () => '🕹️ Muévete con la palanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#bfe3ff', '#e6f4ff', '#fff8ea'); st.setScene(sc); const n = S0.pl.length, PT = G.FZ_PARTS;
     const S3 = G.FZ_SCN3, fancy = S3 && S3.on(); const N = 10, H = N / 2; const ROCKS = [[-1.6, 1.4, .9], [2.2, -1.8, .75], [.4, 2.6, .55]];
     if (fancy) zenDeco(st, sc, N); else F.floor(sc, 0x7fb069, 90);
@@ -469,7 +495,7 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
       const l = Math.max(1, Math.hypot(x, y));
       P[i].ix = x / l; P[i].iz = y / l;
     });
-    const touched = [];
+    const touched = [], cerco = [], cambio = new Set(), olas = [];
     const cuerpos=P.map(p=>p.mon), limites={box:[-H+.3,H-.3,-H+.3,H-.3]};
     let anterior=-1;
 
@@ -485,7 +511,7 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
     const ck = F.clock(25); let sndT = 0;
     await F.runLoop(st, (t, dt) => { ck.set(t); sndT -= dt;
       P.forEach((p, i) => {
-        if (p.cpu) zenAim(p, free, i, dt);
+        if (p.cpu) zenAim(p, free, i, dt, cells, N);
         // Soltar el rastrillo para cerrar una esquina. Ya no arrastra sobre la siguiente zona.
         const SP = 3.3, soltado = Math.hypot(p.ix, p.iz) < .12;
         const contrapie = p.ix * p.vx + p.iz * p.vz < 0;
@@ -516,7 +542,7 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         cell.pick = null;
         if (i === cell.own) continue;
         if (cell.own >= 0) P[cell.own].cnt--;
-        const p = P[i];
+        const p = P[i]; cambio.add(i);
         cell.own = i; p.cnt++; cell.tint = p.tint;
         // Surcos de rastrillo al batir cada marca de cuatro parcelas.
         if (p.cnt>=(p.marcaZen||4)) {
@@ -528,6 +554,18 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         BD.paint(cell);
         if (sndT <= 0) { sndT = .06; C.tone(500 + ri(300), 0, .03, 'sine', .02); }
       }
+      // Cerco completo: el interior cambia de dueño en el acto y la arena se pinta en ola desde el jugador.
+      for (const i of cambio) {
+        zenCerco(cells, N, i, cerco); if (!cerco.length) continue;
+        const p = P[i], o = p.mon.position; let robo = 0;
+        for (const k of cerco) { const c = cells[k]; if (c.own >= 0) { P[c.own].cnt--; robo++; } c.own = i; c.tint = p.tint; c.dir = 0; p.cnt++; olas.push({ c, i, t: t + .05 + Math.hypot(c.x - o.x, c.z - o.z) * .07 }); }
+        const m = cerco.length; st.grada?.dar(i, m > 2 ? 'triunfo' : 'alegria'); p.aviso = m > 1 ? '+' + m : ''; p.avisoT = t + .9; p.shown = -1;
+        G.FZ_JUGO?.piso(o, Math.min(1.2, .35 + m * .1), COLS[i], .5, 1); if (m > 3) G.FZ_CAMFX?.kick?.(.5, 220);
+        for (let k = 0; k < Math.min(m, 6); k++) C.tone(392 * Math.pow(2, [0, 2, 4, 7, 9, 12][k] / 12), k * .055, .16, 'triangle', .05);
+      }
+      cambio.clear();
+      for (let k = olas.length; k--;) { const w = olas[k]; if (t < w.t && t < 24.7) continue; if (w.c.own === w.i) { BD.paint(w.c); G.FZ_JUGO?.chispa(w.c.x, .42, w.c.z, .55, COLS[w.i], .34); } olas[k] = olas[olas.length - 1]; olas.length--; }
+      for (const p of P) if (p.aviso && t > p.avisoT) { p.aviso = ''; p.shown = -1; }
       BD.update(dt);
       // Al recuperar la delantera hay un pequeño remolino de arena,
       // con pausa entre avisos para evitar parpadeos en las disputas.
@@ -556,7 +594,7 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         p.shown = p.cnt;
         const zona=p.cnt===1 ? ' zona' : ' zonas';
         const meta=faltan && max>0 ? ' · 1.º con +'+faltan : ' · '+pct(i)+'%';
-        tg.set(i, (p.lider?'<b style="color:#8a4b10">1.º </b>':'')+'<b>'+p.cnt+(st.portrait ? '' : zona)+'</b>'+meta+
+        tg.set(i, (p.aviso?'<b style="color:#1c7a3a">'+p.aviso+'</b> ':p.lider?'<b style="color:#8a4b10">1.º </b>':'')+'<b>'+p.cnt+(st.portrait ? '' : zona)+'</b>'+meta+
           '<span style="display:block;height:4px;background:#1c1d39;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;background:var(--c);width:' + pct(i) + '%"></span></span>');
       }); tg.place(); return t >= 25; });
     off(); ck.rm(); await C.banner('¡Alto! Veamos el jardín…', 1200); st.look(new TH.Vector3(0, 0, 0), 9, 14); await sleep(900);

@@ -798,7 +798,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         if (u >= 1 && !q) { retirar(b.ball); balls.splice(k, 1); st.burst(b.to.clone().setY(.2), ['#ffffff', '#e4ecff'], 16, { spd: 2.2, size: .3 }); G.FZ_JUGO?.piso(b.to, .7, 0xffffff); C.tone(160, 0, .08, 'triangle', .04); pop(st, sc, b.to.clone().setY(1.4), 'Fallaste', '#cfd8ee'); continue; }
         if (u >= 1) { const to = b.to;
             if (!enJuego) st.toma?.destacar?.('Sobre la bocina','El tiro salió a tiempo',to,4);
-            retirar(b.ball); balls.splice(k, 1); st.burst(to, ['#ffffff', '#cfe0ff'], 26, { spd: 4, size: .4 }); P[b.by].sc++; q.got++; P[b.by].mon.userData.mood?.('smile',.52);
+            retirar(b.ball); balls.splice(k, 1); st.burst(to, ['#ffffff', '#cfe0ff'], 26, { spd: 4, size: .4 }); P[b.by].sc++; G.FZ_JUGO?.acento(b.by,'alegria'); q.got++; P[b.by].mon.userData.mood?.('smile',.52);
             q.mon.userData.mood?.('wow',.54); q.stun = .9; act(q.mon, 'fall', .9); q.mon.userData.hitK = 1; C.sfx.bump && C.sfx.bump(); pop(st, sc, to.clone().setY(2.6), '+1', X().COLS[b.by]); } }
       tg.place(); return tt >= D && !balls.length; });
     off(); ck.rm(); tg.rm(); balls.forEach(b => sc.remove(b.ball)); P.forEach(p => { p.mon.position.y = 0; p.mon.rotation.x = 0; p.shield.visible = false; sc.remove(p.ret); p.dots.forEach(d => sc.remove(d)); sc.remove(p.arrow); }); await sleep(400);

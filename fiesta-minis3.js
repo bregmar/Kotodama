@@ -466,7 +466,7 @@ const planoTorneo = (st, ancho, fondo, alto, centro) => {
 // Ritmo compartido de arranque, descanso y esprint. El promedio sigue
 // dependiendo de la dificultad. No se modifica por ir ganando o perdiendo.
 const ritmoSoga = t => t < 2 ? .84 : t < 5 ? 1.06 : t < 8 ? .91 : t < 10 ? 1.02 : 1.18;
-DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toca lo más rápido que puedas para traer la cinta roja a tu lado. 12 segundos.', how: () => '👆 Toca rápido',
+DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toca lo más rápido que puedas para traer la cinta roja a tu lado. Cuando se lea «¡Aguanta!», suelta el botón: quien tire resbala. Al ver «¡AHORA!», el primero en tirar da un gran jalón. 12 segundos.', how: () => '👆 Toca rápido',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#9fd3ff', '#d7efff', '#fff4d6'], 0x8fbf6a, 2.6, { d: 9.2, h: 1.9, y: 1.1 });
     // tsuna de paja torcida y moño kōhaku al centro (antes un cilindro liso y una caja roja)
     const rope = tsunaP(8); rope.position.y = .9; sc.add(rope); const rib = kohakuP(); rib.position.y = .9; sc.add(rib);
@@ -535,10 +535,14 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
       v.style.cssText = 'background:'+C.COLS[i]+';min-width:2.6em;border-radius:10px;text-align:center;color:#fff;text-shadow:0 1px 3px #211435';
     });
     let anuncio = '', signo = 0, ultimoTiron;
+    // Dos veces por ronda los dos equipos clavan los pies. Tirar en «¡Aguanta!» resbala (con un margen
+    // para soltar el botón); el primero que tira en «¡AHORA!» gana cuatro de golpe.
+    const pausas = [rnd(2.6,3.6), rnd(6,6.9)].map(t => ({ t, ya:t+rnd(1.15,1.55), fin:0 }));
+    const MARGEN = .4, JALON = 4; let pausa = null;
     const senal = (ventaja,t) => {
-      const texto = (st.edicion==='d:cuerda') && t>=9 ? '¡Tirón doble!' : Math.abs(ventaja)>=18 ? '¡Casi en la meta!' : t >= 9 ? '¡Último esfuerzo!' : !ventaja ? 'Tirones iguales' :
+      const texto = pausa ? (t<pausa.ya ? '¡Aguanta!' : '¡AHORA!') : (st.edicion==='d:cuerda') && t>=9 ? '¡Tirón doble!' : Math.abs(ventaja)>=18 ? '¡Casi en la meta!' : t >= 9 ? '¡Último esfuerzo!' : !ventaja ? 'Tirones iguales' :
         ventaja>0 ? 'Ventaja +' + ventaja + '   ›' : '‹   Ventaja +' + (-ventaja);
-      if (anuncio !== texto) { titulo.textContent = anuncio = texto; titulo.style.color = t>=9 || Math.abs(ventaja)>=18 ? '#ffdb6b' : '#fff6d9'; }
+      if (anuncio !== texto) { titulo.textContent = anuncio = texto; titulo.style.color = pausa ? (t<pausa.ya ? '#ff9a8a' : '#9dffb0') : t>=9 || Math.abs(ventaja)>=18 ? '#ffdb6b' : '#fff6d9'; }
       if (Math.abs(ventaja)>=3 && signo !== Math.sign(ventaja)) {
         const remontada = signo !== 0;
         signo = Math.sign(ventaja);
@@ -553,10 +557,29 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
     const tap = i => {
       const p = P[i];
       if (done || window.kPause?.paused || elapsed - p.lastPull < .07) return;
-      const tiron = (st.edicion==='d:cuerda') && elapsed>=9 ? 2 : 1; p.lastPull = elapsed; pulls += i ? tiron : -tiron; p.pull = .19;
+      let tiron = (st.edicion==='d:cuerda') && elapsed>=9 ? 2 : 1;
+      if (pausa && elapsed < pausa.ya) {
+        if (elapsed < pausa.t + MARGEN || p.resbala === pausa) return;
+        // Un solo resbalón por pausa: no se castiga cada toque.
+        const cede = Math.min(2,p.count); p.resbala = pausa; p.lastPull = elapsed;
+        pulls += i ? -cede : cede; p.count -= cede; totales[i].textContent = p.count;
+        st.grada?.dar(i,'pena'); aviso(i,'¡Resbalas!','alto'); C.tone(260,0,.22,'sine',.06,120);
+        G.FZ_JUGO?.piso(new TH.Vector3(p.mon.position.x,.05,.3),.7,0xe0b377,.4);
+        return;
+      }
+      const jalon = pausa && elapsed >= pausa.ya;
+      if (jalon) {
+        tiron = JALON; pausa.fin = 1; pausa = null; aviso(1-i,'¡Tira!');
+        const lado = i ? 1 : -1, q = P[1-i];
+        st.grada?.dar(i,'triunfo');
+        G.FZ_JUGO?.golpe(rib.position,1.2,C.COLS[i]); G.FZ_JUGO?.freno(60); G.FZ_CAMFX?.kick?.(.9,260);
+        G.FZ_JUGO?.piso(new TH.Vector3(q.mon.position.x+lado*.3,.05,.3),1,0xe0b377,.5);
+        C.tone(330,0,.16,'triangle',.08,660);
+      }
+      p.lastPull = elapsed; pulls += i ? tiron : -tiron; p.pull = jalon ? .3 : .19;
       p.count += tiron; totales[i].textContent = p.count;
-      st.grada?.dar(i,Math.abs(pulls)<=1?'atento':(i?pulls:-pulls)>0?'alegria':'susto');
-      aviso(i,elapsed > 9 ? '¡Final! ' + p.count : '¡Tira! ' + p.count,'ya');
+      if (!jalon) st.grada?.dar(i,Math.abs(pulls)<=1?'atento':(i?pulls:-pulls)>0?'alegria':'susto');
+      aviso(i,jalon ? '¡Gran jalón! +'+JALON : elapsed > 9 ? '¡Final! ' + p.count : '¡Tira! ' + p.count,'ya');
       // El tono de la cuerda sigue la tensión y avisa de la remontada.
       C.tone(220 + Math.abs(pulls) * 12, 0, .05, 'sine', .04);
     };
@@ -568,7 +591,19 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
       const paso = Math.max(0,Math.min(dt,12-(t-dt)));
       elapsed = Math.min(t,12); ck.set(elapsed);
       if (Math.abs(pulls)>=12 && Math.abs(pulls)<23) st.toma?.preparar?.(350);
-      P.forEach((p, i) => { if (p.cpu && (p.acc += p.rate*paso*ritmoSoga(elapsed-paso*.5)) >= 1) { p.acc--; tap(i); } });
+      const viene = pausas.find(q => !q.fin && elapsed>=q.t && elapsed<q.ya+1.4);
+      if (viene !== (pausa||undefined)) {
+        pausa = viene || null;
+        if (pausa) {
+          P.forEach((p,i) => { aviso(i,'¡Aguanta!','alto'); p.acc = 0;
+            // La compu a veces no suelta a tiempo y reacciona como una persona.
+            p.falla = p.cpu && Math.random() > G.FZ_K(p.cpu,'g',.72); p.reaccion = pausa.ya + G.FZ_K(p.cpu,'b',rnd(.26,.44)); });
+          C.tone(196,0,.28,'triangle',.07,147);
+        } else P.forEach((p,i) => aviso(i,'¡Tira!'));
+      }
+      if (pausa && elapsed>=pausa.ya && !pausa.suena) { pausa.suena = 1; P.forEach((p,i) => aviso(i,'¡AHORA!','ya')); C.tone(784,0,.2,'triangle',.09,1046); }
+      P.forEach((p, i) => { if (pausa) { if (p.cpu && (p.falla ? elapsed>=pausa.t+.55 && p.resbala!==pausa || elapsed>=p.reaccion : elapsed>=p.reaccion)) tap(i); return; }
+        if (p.cpu && (p.acc += p.rate*paso*ritmoSoga(elapsed-paso*.5)) >= 1) { p.acc--; tap(i); } });
       senal(pulls,elapsed);
       x += (Math.max(-1,Math.min(1,pulls*.045)) - x) * (1 - Math.exp(-24*dt));
       plano(x*1.48,dt);
@@ -587,7 +622,7 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
       P.forEach((p, i) => { p.mon.position.x = (i ? 2.6 : -2.6) + x * 2; p.pull = Math.max(0,(p.pull || 0) - dt);
         const lean = Math.sin(Math.PI * p.pull / .19);
         const resiste = Math.max(0,x*(i?-1:1));
-        p.mon.rotation.z = (i ? -1 : 1) * (.08 + lean * .105 + resiste*.075);
+        p.mon.rotation.z = (i ? -1 : 1) * (.08 + lean * .105 + resiste*.075) * (pausa ? 1.5 : 1);
         totales[i].style.transform = 'scale(' + (1+.095*lean) + ')';
         p.mon.position.y = .015 - lean*.012; }); return t >= 12 || Math.abs(pulls) * .045 >= 1; });
     if (pulls) st.toma?.destacar?.('¡Último tirón!',P[0].count+' a '+P[1].count+' tirones',rib.position);
