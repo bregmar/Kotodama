@@ -58,6 +58,10 @@ Antes no había postal. Ahora cuesta seis fichas y seis estaciones distintas dib
 
 Ajusté los párpados de los 19 retratos, el recorte de Kodama y la apertura de los dos monjes. El guiño dura 290 ms, sin pista de cabeza ni de reloj. El duelo final pide reflejos. Pasaron 15 combinaciones, 100 desfases a 30 y 60 Hz y 1800 partidas CPU. La imagen prueba-antigua reproduce el retrato heredado. Falta medir percepción en familia.
 
+### PR #1074 · Apple TV · Faroles que se mezclan con el dibujo impreso
+
+Cuatro retos de memoria con siete colores y siete dibujos. El oni elige qué cambia o se conserva. Las pruebas cubren los nueve cambios de lugar, 100 000 partidas y 18 000 comprobaciones de superficie a 30 y 60 Hz. Capturas WebGL con las fases del juego. Falta probar en familia en Apple TV.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

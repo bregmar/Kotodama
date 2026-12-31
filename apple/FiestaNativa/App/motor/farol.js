@@ -11,47 +11,69 @@ function iniciar(equipos,cpu,azar=Math.random){
   function fase(f,seg){
     j.fase=f;j.t=0;j.limite=seg;j.eleccion=[];
   }
-  function noche(){
-    j.tiro++;
-    j.signos=[0,1,2,3,4,5];
-    for(let i=5;i>0;i--){
+  // Todas las permutaciones sin puntos fijos. El destino jamás se
+  // deduce de la casilla elegida por el oni.
+  const viajes=[[1,0,3,2],[1,2,3,0],[1,3,0,2],[2,0,3,1],[2,3,0,1],
+                [2,3,1,0],[3,0,1,2],[3,2,0,1],[3,2,1,0]];
+  function barajar(){
+    const fichas=[0,1,2,3,4,5,6];
+    for(let i=fichas.length-1;i>0;i--){
       const k=dado(i+1);
-      [j.signos[k],j.signos[i]]=[j.signos[i],j.signos[k]];
+      [fichas[k],fichas[i]]=[fichas[i],fichas[k]];
     }
-    j.reserva=j.signos.splice(4);
+    return fichas;
+  }
+  // Empezar buscando un cambio. En cuatro noches se ven las cuatro reglas.
+  const primero=dado(2),tercero=dado(2);
+  const pruebas=[primero,1-primero,2+tercero,3-tercero,dado(2)];
+  function noche(){
+    const regla=pruebas[j.tiro++];
+    j.color=!!(regla%2);j.igual=regla>=2;
+    const formas=barajar(),papeles=barajar();
+    j.signos=formas.splice(0,4);j.tonos=papeles.splice(0,4);
+    j.reserva=j.color?papeles:formas;
     j.intruso=-1;j.correctos=0;
     fase('elegir',5);
     if(cpu(uno))j.eleccion[uno]=dado(4);
+  }
+  function mezclar(){
+    const orden=viajes[dado(viajes.length)];
+    const elegida=j.intruso;
+    j.signos=orden.map(i=>j.signos[i]);j.tonos=orden.map(i=>j.tonos[i]);
+    j.intruso=orden.indexOf(elegida);
+    const rasgo=j.color?j.tonos:j.signos;
+    for(let i=0;i<4;i++)if((i===j.intruso)!==j.igual)rasgo[i]=j.reserva.pop();
   }
   j.participa=i=>j.fase==='elegir'?i===uno:j.fase==='votar'&&tres.includes(i);
   j.elegir=(i,k)=>{
     if(!j.participa(i)||j.eleccion[i]!=null||k<0||k>=4||!Number.isInteger(k))return false;
     j.eleccion[i]=k;return true;
   };
-  j.texto=()=>j.fase==='elegir'?L('Oni, elige · Trío, memoriza','Oni, pick · Trio, memorize'):
-    j.fase==='velo'?L('¡Se apagan las luces!','Lights out!'):
-    j.fase==='votar'?L('¿Qué dibujo cambió?','Which picture changed?'):
+  const rasgo=()=>j.color?L('color','color'):L('dibujo','picture');
+  j.texto=()=>j.fase==='elegir'?
+      (j.igual?L('Oni, conserva un ','Oni, keep one '):L('Oni, cambia un ','Oni, change one '))+rasgo()+L(' · Trío, memoriza',' · Trio, remember'):
+    j.fase==='velo'?L('¡Se mezclan los faroles!','Lantern shuffle!'):
+    j.fase==='votar'?(j.igual?L('¿Qué '+rasgo()+' sigue igual?','Which '+rasgo()+' stayed the same?'):
+      L('¿Qué '+rasgo()+' es nuevo?','Which '+rasgo()+' is new?')):
     j.fase==='fin'?(j.win?L('¡Gana el oni!','Oni wins!'):L('¡Gana el trío!','Trio wins!')):
     L('Farol ','Lantern ')+(j.intruso+1)+'   ·   '+j.correctos+L(' de 3 acertaron',' of 3 correct');
   j.tick=dt=>{
     j.t+=dt;
     if(j.fase==='elegir'){
-      if(j.t>=5||j.t>=3.2&&j.eleccion[uno]!=null){
+      if(j.t>=j.limite){
         j.intruso=j.eleccion[uno]??dado(4);
         fase('velo',.88);
       }
     }else if(j.fase==='velo'&&j.t>=j.limite){
-      // Cambia un solo símbolo, nunca la posición o el color del farol.
-      // Los tres votos automáticos se fijan antes de recibir votos humanos.
-      const antes=j.signos.slice();
-      j.signos[j.intruso]=j.reserva[dado(2)];
+      mezclar();
       fase('votar',5);
+      // Solo la memoria del rasgo anunciado cuenta, nunca la posición antigua.
+      // Se resuelven los votos de la máquina antes de recibir los humanos.
       for(const i of tres)if(cpu(i)){
-        const recuerda=azar()<.50;
-        const visibles=j.signos.map((v,k)=>k).filter(k=>(antes[k]!==j.signos[k])===recuerda);
-        j.elegir(i,visibles[dado(visibles.length)]);
+        const falla=(j.intruso+1+dado(3))%4;
+        j.elegir(i,azar()<.5?j.intruso:falla);
       }
-    }else if(j.fase==='votar'&&(j.t>=5||j.t>=1.4&&tres.every(i=>j.eleccion[i]!=null))){
+    }else if(j.fase==='votar'&&(j.t>=j.limite||j.t>=1.4&&tres.every(i=>j.eleccion[i]!=null))){
       for(const i of tres)if((j.eleccion[i]??dado(4))===j.intruso)j.correctos++;
       if(j.correctos>=2)j.aciertos++;else j.trucos++;
       fase('revelar',1.65);
@@ -126,30 +148,51 @@ function sello(c,k){
     case 5: // Mariposa
       for(const s of [-1,1]){disco(41*s,-28,35);disco(32*s,33,26)}
       c.fillRect(-7,-49,14,111);break;
+    case 6: // Estrella
+      c.beginPath();
+      for(let i=0;i<10;i++){
+        const a=tau*i/10,r=i%2?35:81;
+        c.lineTo(Math.sin(a)*r,-Math.cos(a)*r);
+      }
+      c.closePath();c.fill();break;
   }
+}
+// Reutilizar los mismos triángulos del papel para imprimir el motivo.
+// Las dos capas comparten posición y escala. El sesgo de profundidad
+// distingue la tinta de la superficie sin separarlas en el espacio.
+function medallon(T,forma){
+  const geo=forma.clone(),p=geo.attributes.position,uv=geo.attributes.uv;
+  const indice=forma.index.array,frente=[];
+  for(let n=0;n<p.count;n++){
+    uv.setXY(n,.5+p.getX(n)/1.53,.5+p.getY(n)*1.24/1.53);
+  }
+  for(let k=0;k<indice.length;k+=3){
+    const a=indice[k],b=indice[k+1],c=indice[k+2];
+    if(p.getZ(a)>0&&p.getZ(b)>0&&p.getZ(c)>0)frente.push(a,b,c);
+  }
+  geo.setIndex(frente);
+  return geo;
 }
 function procesion(T,C,sc,j){
   paisaje(T,C,sc);
-  const papel=['#d53232','#016775','#8a326c','#47368b'];
+  const papel=['#e32325','#00715e','#bb358f','#194cc9','#f19f05','#51228f','#09b2c7'];
   const laca=new T.MeshStandardMaterial({color:0x421b36,roughness:.52});
   const bronce=new T.MeshStandardMaterial({color:0xffbe5e,roughness:.36});
-  const sellos=Array.from({length:6},(_,k)=>new T.MeshBasicMaterial({transparent:true,map:C.canvasTex(192,192,c=>{
+  const sellos=Array.from({length:7},(_,k)=>new T.MeshBasicMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,map:C.canvasTex(192,192,c=>{
     c.translate(96,96);
     c.fillStyle='#ffeab1';c.beginPath();c.arc(0,0,95,0,tau);c.fill();
     c.strokeStyle='#a83525';c.lineWidth=3;c.beginPath();c.arc(0,0,89,0,tau);c.stroke();
-    sello(c,k);
+    c.scale(.9,.9);sello(c,k);
   })}));
   const forma=new T.SphereGeometry(1.19,28,20),aro=new T.CylinderGeometry(.68,.68,.18,24);
   const cuerda=new T.CylinderGeometry(.029,.029,3.1,6),fleco=new T.CylinderGeometry(.055,.15,.40,10);
-  const centro=new T.PlaneGeometry(1.53,1.53);
-  const piezas=papel.map((tono,i)=>{
-    const bastidor=new T.Group();sc.add(bastidor);
-    const montar=(geo,mat,y,z=0)=>{
-      const o=new T.Mesh(geo,mat);o.position.set(0,y,z);bastidor.add(o);return o;
-    };
+  const centro=medallon(T,forma);
+  // Una textura por color para toda la partida. Cada color tiene
+  // también una cenefa de uno a siete rombos que viaja con él.
+  const mapas=papel.map((tono,indice)=>{
     const mapa=C.canvasTex(256,256,c=>{
       const luz=c.createLinearGradient(0,0,0,256);
-      for(const [u,b] of [[0,'#381a34'],[.25,tono],[.48,'#ffbb68'],[.74,tono],[1,'#361831']])luz.addColorStop(u,b);
+      for(const [u,b] of [[0,'#381a34'],[.16,tono],[.47,tono],[.81,tono],[1,'#361831']])luz.addColorStop(u,b);
       c.fillStyle=luz;c.fillRect(0,0,256,256);
       for(let h=0;h<256;h+=9){
         c.fillStyle='#44132880';c.fillRect(0,h,256,1.6);c.fillStyle='#fff1a948';c.fillRect(0,h+2,256,1);
@@ -158,15 +201,28 @@ function procesion(T,C,sc,j){
         c.fillStyle='#ffcf69';c.fillRect(0,y-7,256,2);c.fillRect(0,y+7,256,2);
         for(let x=0;x<=256;x+=12){c.save();c.translate(x,y);c.rotate(.785);c.fillRect(-3,-3,6,6);c.restore()}
       }
+      c.fillStyle='#fff8ce';
+      for(let n=0;n<=indice;n++){
+        c.save();c.translate(64+(n-indice/2)*7,180);c.rotate(tau/8);c.fillRect(-2.2,-2.2,4.4,4.4);c.restore();
+      }
     });
-    const luz=new T.MeshBasicMaterial({map:mapa});
+    return mapa;
+  });
+  const piezas=Array.from({length:4},(_,i)=>{
+    const bastidor=new T.Group();sc.add(bastidor);
+    const montar=(geo,mat,y,z=0)=>{
+      const o=new T.Mesh(geo,mat);o.position.set(0,y,z);bastidor.add(o);return o;
+    };
+    const luz=new T.MeshBasicMaterial({map:mapas[j.tonos[i]]});
     montar(cuerda,bronce,2.79);
-    montar(forma,luz,0).scale.y=1.24;
+    const papel=montar(forma,luz,0);papel.scale.y=1.24;
     for(const k of [-1,1]){
       montar(aro,laca,k*1.28);montar(aro,bronce,k*1.18).scale.set(1.09,.24,1.09);
     }
     montar(fleco,bronce,-1.56);
-    const cara=montar(centro,sellos[j.signos[i]],0,1.21);
+    const cara=montar(centro,sellos[j.signos[i]],0);
+    cara.scale.copy(papel.scale);
+    cara.rotation.y=papel.rotation.y=Math.atan2((1.5-i)*3.1,10.15);
     return {bastidor,luz,cara};
   });
   sc.background=new T.Color(0x17112d);
@@ -176,12 +232,15 @@ function procesion(T,C,sc,j){
     for(let i=0;i<4;i++){
       const {bastidor,luz,cara}=piezas[i];
       const premio=(j.fase==='revelar'||j.fase==='fin')&&j.intruso===i;
-      const u=premio?Math.min(1,j.t*3):0;
+      const salto=premio?(j.fase==='fin'?1:Math.min(1,j.t*3)):0;
+      const u=quieto?0:salto*salto*(3-2*salto);
       const onda=quieto?0:Math.sin(t*1.62+i*1.2);
       bastidor.position.set((i-1.5)*3.1,2.35+.08*onda+.32*u,.32*u);
       bastidor.rotation.z=.045*onda;
       const k=premio?1.18:1;
-      luz.color.setScalar(k*(1-.86*cortina));
+      luz.map=mapas[j.tonos[i]];
+      luz.color.setScalar(apagado?Math.max(0,1-6*j.t):k);
+      if(apagado&&!quieto)bastidor.position.y+=.24*cortina;
       cara.visible=!apagado;
       cara.material=sellos[j.signos[i]];
     }
@@ -217,13 +276,13 @@ async function jugar(S){
 }
 const juego=G.FZ_TEAM.farolFalso={e:'灯',sz:['3v1'],noFace:true,noFit:true,noDress:true,ownEnd:true,
   n:L('El farol impostor','The Impostor Lantern'),
-  d:L('Recuerda los dibujos. Uno cambia al apagarse la luz. Gana quien llegue a tres.','Remember the pictures. One changes at lights out. First to three wins.'),
-  how:()=>L('Elige en secreto con el botón del farol. Sin dar pistas.','Use the lantern button to choose in secret. No hints.'),
+  d:L('Memoriza los dibujos o los colores. Los faroles se mezclan. Gana quien llegue a tres puntos.','Remember pictures or colors. The lanterns shuffle. First to three wins.'),
+  how:()=>L('Pulsa el botón de la posición nueva. Los rombos también indican el color.','Press the button below the new position. Diamonds also show color.'),
   run:jugar};
 const {FZ_COMO_BANDOS:bandos,FZ_CLIP:clip,FZ_PREVIA:previa,FZ_PISTA:pista}=G;
 G.FZ_COMO_BANDOS=(m,tp)=>m!==juego?bandos?.(m,tp):[
-  {side:1,role:'Oni',html:L('Elige en secreto qué farol cambiar. Si engañas a dos, sumas un punto.','Secretly choose a lantern to change. Fool two to score.')},
-  {side:0,role:L('Detectives','Detectives'),html:L('Memoricen los dibujos. Después del apagón, elijan cuál cambió. Dos aciertos suman un punto.','Remember the pictures. After lights out, pick the one that changed. Two correct votes score a point.')}];
+  {side:1,role:'Oni',html:L('Elige el único que cambia o el que sigue igual. Si engañas a dos, sumas un punto.','Pick the only one to change or stay the same. Fool two to score.')},
+  {side:0,role:L('Detectives','Detectives'),html:L('Busquen el dibujo o color nuevo, o el único que se repite. Voten donde está ahora. Dos aciertos dan un punto.','Find the new picture or color, or the only repeat. Vote for its new spot. Two correct votes score a point.')}];
 G.FZ_CLIP=m=>m===juego?'':clip?.(m);
 G.FZ_PISTA=m=>m===juego?{nivel:1,habilidad:L('Memoria','Memory'),consejo:m.d}:pista?.(m);
 if(G.FZ_GPMAP)G.FZ_GPMAP['e:farolFalso']={b:['1','2','3','4'],p:['L','D','U','R']};
