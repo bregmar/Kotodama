@@ -7,6 +7,8 @@ const LUGAR={ns:{0:'R',1:'D',2:'U',3:'L'},sr:{0:'*',1:'B',9:'P'}}, STD={0:'D',1:
 const TXT={ns:{6:'ZL',7:'ZR',9:'+'},ps:{6:'L2',7:'R2',9:'OPTIONS'},xb:{6:'LT',7:'RT',9:'☰'},gen:{6:'L2',7:'R2',9:'START'}};
 const boton=(j,f)=>{const P=(LUGAR[f]||STD)[j];if(P)return "<i style='background-image:"+dib(P,f)+"'></i>";const t=TXT[f]&&TXT[f][j];return t?'<em>'+t+'</em>':''};
 const pantalla=()=>{ const q=s=>document.querySelector(s), f=K.games.FZ_GPSVG.actFam(), A=[[0],L('Elegir','Choose')], B=[[1],L('Volver','Back')];
+  if(q('.estPremio'))return [[[0],L('Continuar','Continue')]];
+  if(q('.estampas'))return [B];
   if(q('.kc-wipe')||q('.fz-mi')) return null; if(q('.kt')) return [[[0],L('Empezar','Start')]]; if(q('.fz-el')) return [A,B];
   const el=K.games.FZ_ELIGE&&K.games.FZ_ELIGE.barra(); if(el&&q('.fz-cs')) return el;
   if(q('.fz-cs')){ const h=document.querySelectorAll('.fz-cs .human[data-sl]').length>1; return [A,B,...(f==='sr'||!h?[]:[[[6,7],L('Jugador','Player')]]),[[f==='sr'?9:9],L('Siguiente','Next')]] }

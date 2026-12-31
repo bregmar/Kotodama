@@ -62,6 +62,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 
 ## Para Claude · Preparado desde main, después del envío 10
 
+- Apple TV, PR #1046 sobre #1045. Portada de tele con álbum de personajes y mapas. Siete iniciales, diez por tablero y Hakuryū por las esferas. Se guardan en común y se pueden consultar las historias tras el estreno. Probar el foco del mando y la máscara de revelación en Metal. Sin envío.
 - Apple TV, PR #1045 sobre #1044. Movimientos de 18 personajes, 11 soportes en mallas y previsualización de 14 cuadros en el selector. Sin alterar el azar ni las recompensas. Pendiente comparar coste en Metal. Ventajas solo propuestas en DESPLAZAMIENTOS.md.
 - Apple TV, PR #1044 sobre #1043. El carrusel de la tele pasa al código compartido. Los dados rotan durante el aterrizaje, se separan en profundidad y se leen en el orden espacial sin intercambiarse al final. Comprobar en la tele los bordes de árboles en giros manuales y reanudar después de abrir mapa.
 - Apple TV, PR #1043 sobre #1042. La estación del Shinkansen, los pasajeros y los trenes se preparan por etapas antes de activar el freno. El puente con Metal retira las matrices de reposo y procesa las bajas por lotes. Probar memoria antes y después de Shinkansen en Hermes y repetir la carrera con mandos físicos. Sin cambios de versión.

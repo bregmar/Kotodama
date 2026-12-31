@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1046](https://github.com/bregmar/Kotodama/pull/1046) · Apple TV · Colecciones de la familia
+
+- Portada de tele con álbum de personajes y mapas. Siete iniciales, diez por tablero y Hakuryū por las esferas. Se guardan en común y se pueden consultar las historias tras el estreno.
+- Capturas en español y revisión en inglés, prueba de carga, premios, CPU y progreso anterior. Exportador BIEN, 218 guiones.
+- Probar el foco del mando y la máscara de revelación en Metal. Sin envío.
+
 ## 2026-12-31 · [PR #1045](https://github.com/bregmar/Kotodama/pull/1045) · Apple TV · Desplazamientos y selector
 
 - Movimientos de 18 personajes, 11 soportes en mallas y previsualización de 14 cuadros en el selector. Sin alterar el azar ni las recompensas.

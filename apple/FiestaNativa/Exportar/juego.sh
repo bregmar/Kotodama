@@ -31,6 +31,7 @@ for f in L:
 i=N.index('three')+1; N[i:i]=['geo','horno-version','horno','sueno','pantalla']
 shutil.copyfile('fiesta-japon-en.js',D+'/fiesta-japon-en.js')
 N.insert(N.index('fiesta-japon'),'entrada')
+N.insert(N.index('fiesta-japon'),'coleccion')
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
