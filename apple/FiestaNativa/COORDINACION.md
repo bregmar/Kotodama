@@ -80,6 +80,10 @@ El motor de televisión conserva el tablero durante la tira de minijuegos, actua
 
 La apuesta y los signos terminan si desaparece el panel o se sustituye. Se cancelan los temporizadores y la CPU pendiente. Se descartan las pulsaciones de una ventana anterior y no se decide una apuesta cancelada. El ensayo fallaba antes con la respuesta pendiente. Pasaron 75 interrupciones, una salida antes de que elija la CPU, la pausa, la votación y el mando compartido. Exportación BIEN, 226 guiones. Las capturas muestran el resultado de la prueba. Se integra en la misma entrega que #1076 y queda pendiente la prueba con mandos físicos.
 
+### PR #1080 · Apple TV · Preparar el dado y compartir aros y flechas de cada recorrido
+
+Durante la carga se preparan el molde y las seis texturas en tandas de dos. El brillo y la orientación siguen siendo independientes. En diez tableros simulados con 1.000 tiradas y 6.000 pasos, los aros bajaron de 6.000 a 10 y los dibujos de flecha de 1.000 a 10. Las 60 caras se crean antes del turno. Comprobé su orden, el cierre a mitad de preparación, el respaldo y las liberaciones. Exportación BIEN con 226 guiones. Las capturas muestran contadores, queda medir el coste de carga y los cuadros en tvOS. Separado de la 11.1.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
