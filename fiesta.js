@@ -1166,6 +1166,7 @@ const pjMon = async (k, h) => {
     if (k === 'zumian' && (clip.name === 'push' || clip.name === 'push2'))
       pjCloseMotion(clip, clip.name === 'push' ? .34 : .52, TH);
   }
+  G.FZ_ANIM?.cuidaSalto?.(gl.animations, k);
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   // El monje conserva la reverencia completa de columna y cabeza.
   if (k === 'monje') rest.salto = acts.jump;
@@ -1213,11 +1214,11 @@ const pjMon = async (k, h) => {
     pv.rotation.y = yaw0 + yaw;
   };
   const victorias = new Set([acts.triunfoL, acts.triunfoR, acts.orgullo].filter(Boolean));
+  const plenos = new Set(victorias); // brazos con todo su recorrido
+  for (const n of ['listo', 'golpe']) if (acts[n]) { plenos.add(acts[n]); acts[n].setLoop(2200, 1); acts[n].clampWhenFinished = true; }
   // Mangas y muñecas con vértices compartidos con el torso. Al subir el
   // puño preservamos la flexión de piernas, pero moderamos el brazo.
-  rest.amplitud = ({ mono: .71, yukata: .77, abuelo: .72, shafu: .75, buda: .78,
-    monje: .72, fenix: .71, geisha: .62, neko: .83, kodama: .77, raijin: .80, kappa: .68,
-    grulla: .82, samurai: .82, zumian: .80 })[k] || 1;
+  rest.amplitud = ({ buda: .92, fenix: .86, grulla: .8 })[k] || 1; // cada arco ya viene medido a su cuerpo (alcance, fiesta-anim.js)
   const ranges = new Map();
   for (const n in acts) ranges.set(acts[n], armRange(k, n));
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
@@ -1402,7 +1403,7 @@ const pjMon = async (k, h) => {
     let range = 0, victoria = 0;
     for (const clip of active) {
       range += ranges.get(clip) * clip.getEffectiveWeight();
-      if (victorias.has(clip)) victoria += clip.getEffectiveWeight();
+      if (plenos.has(clip)) victoria += clip.getEffectiveWeight();
     }
     relax(rest, range, Math.min(1, victoria));
     const dy = g.rotation.y - (orientacion ?? g.rotation.y);
@@ -1456,7 +1457,7 @@ const pjMon = async (k, h) => {
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     g.userData.ondularTela?.(dt,spd);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; marcha?.undo(); porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; marcha?.undo(); porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), plenos.has(a) ? 1 : 0); return 1; };
   g.userData.has = (n) => !!acts[n];
   // La vitrina puede expresar una reacción sin pedir una pista de brazos.
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
@@ -1489,6 +1490,22 @@ const pjMon = async (k, h) => {
     go(n, gesto ? entrada : n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0);
     if (gesto) cur.timeScale = Math.min(1.65, Math.max(.88, 1.6 * Math.max(1, Math.round(dur / 1.6)) / dur));
     until = performance.now() + 1000 * dur;
+  };
+  // Puñetazo al dado: quien salta marca el instante exacto del gesto (segundos
+  // del clip). Sin argumento lo suelta para que termine y vuelva al reposo.
+  g.userData.golpe = (t) => {
+    const a = acts.golpe; if (!a || g.userData.flyer) return false;
+    if (t == null) { if (cur === a) { a.timeScale = 1; until = performance.now() + 1000 * Math.max(0, a.getClip().duration - a.time); } return true; }
+    if (cur !== a) go('golpe', .1);
+    a.timeScale = 0; a.time = t; until = performance.now() + 2500; return true;
+  };
+  // Guardia antes del minijuego: solo quien está quieto y sin nada propio que hacer.
+  g.userData.listo = (secs) => {
+    const u = g.userData, a = acts.listo;
+    if (!a || cur !== acts.idle || u.post || u.ride || u.flyer || performance.now() < until || g.scale.x < .01) return false;
+    go('listo', .2, Math.max(0, a.getClip().duration - secs));
+    if (CA) CA.set('focus', secs + .3);
+    until = performance.now() + 1000 * secs; return true;
   };
   g.userData.puedeRecibir = () => !!atencion && !!HB && cur===acts.idle && idleT>.12 && !g.userData.gaze;
   g.userData.expresionMini = (n, secs) => CA?.set(n, secs);
@@ -3378,7 +3395,24 @@ const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese
   const u=S.pl[i].obj.userData;
   const neon=S.st.neo;
   try { return await rollDice0(i, nd0); } finally { if(neon)delete neon.dado;delete u.compasDado; hid.forEach(o => { o.visible = true; }); } };
+// Mario 2026-12-31: cada dado empieza en una postura al azar. Antes todos
+// arrancaban en la misma cara y giraban igual, y a la compu, que espera un
+// tiempo parecido en cada golpe, le salían muchos dobles. Con un giro inicial
+// uniforme y dos vueltas (mundo y cuerpo), en cualquier instante las seis
+// caras son igual de probables y un dado no depende del otro.
+let GIRO_DADO = null;
+const orientarDado = die => {
+  const u = Math.random(), a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI * 2;
+  const r = Math.sqrt(1 - u), s = Math.sqrt(u);
+  die.quaternion.set(r * Math.sin(a), r * Math.cos(a), s * Math.sin(b), s * Math.cos(b));
+};
+const girarDado = (die, x, y) => {
+  const q = GIRO_DADO ||= new (T().Quaternion)();
+  die.quaternion.premultiply(q.set(Math.sin(x / 2), 0, 0, Math.cos(x / 2)));
+  die.quaternion.multiply(q.set(0, Math.sin(y / 2), 0, Math.cos(y / 2))).normalize();
+};
 const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia): acabado de consola. Mira el dado girar, se agacha, salta, lo golpea (destello, aro de luz, estrellas), el número brilla, el dado revienta y el personaje reacciona
+  G.FZ_GOLPE?.preparar(S.st);
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
   // El motivo es efímero. Nunca se guarda con la ficha ni se hereda al repetir.
   const origenDado = S.st.origenDado;
@@ -3399,7 +3433,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (st._la) st._la.copy(st.camAt);
   };
   o0.userData.gaze = 1; o0.userData.lean = .1;
-  for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth, st) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
+  for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth, st) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; orientarDado(die); S.st.s.add(die); dice.push(die);
     const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dth ? dth.glow : dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
   const bx = o0.position.x, by = o0.position.y, bz = o0.position.z; // el dado se queda fijo en el aire: no sigue al personaje cuando brinca (Mario: parecía que el dado también saltaba)
   // Brenda 2026-12-18: «dado lento»: gira despacio (antes 9-11 rad/s) para poder atinarle al número
@@ -3451,9 +3485,9 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
         hl.scale.setScalar(actual ? (nd === 1 ? 2.96 : 2.72) + .06 * pulso : nd === 1 ? 2.64 : 2.14);
       } else hl.scale.setScalar(3.2);
     }
-    if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
+    if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ girarDado(die, dt * (slow ? 1.7 + d * .3 : 9 + d * .6), dt * (slow ? 2.3 - d * .3 : 11 - d * .6)); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
-    let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { if (window.kPause?.paused) return; face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
+    let face = 1 + ri(6), fs = null, ft = null; if (slow) { fs = emojiSprite(String(face), 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { if (window.kPause?.paused) return; face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     if(st.neo)st.neo.dado=()=>dice.map((die,j)=>vals[j]??(slow?face:frontFace(die)));
     const stopDrum = slow ? () => {} : J.drum();
     esperaJugador=true;flexion=0;
@@ -3475,20 +3509,24 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     const acompanar = propio();
     const banco = o.rotation.z;
     const gesto = reducido ? 0 : o.userData.flyer ? .58 : 1;
-    await st.tween(130, k => {
+    const puno = !reducido && o.userData.golpe?.(0), GL = G.FZ_ANIM?.GOLPE, GP = G.FZ_GOLPE;
+    await st.tween(puno ? 150 : 130, k => {
       flexion=k;
+      if (puno) o.userData.golpe(GL.salto * k);
       o.userData.gaze = 1 - .42 * k;
       o.rotation.x = tilt + .11 * gesto * k;
     }, miniEase);
     esperaJugador=false;delete o.userData.compasDado;
-    J.voice(i, 'hup'); act(o, o.userData.flyer ? 'push' : 'jump', .9);
+    J.voice(i, 'hup'); if (!puno) act(o, o.userData.flyer ? 'push' : 'jump', .9);
     await S.st.tween(190, k => {
+      if (puno) o.userData.golpe(GL.salto + (GL.toca - GL.salto) * k);
       const u = k * k * (3 - 2 * k), arco = 4 * k * (1 - k);
       o.userData.gaze = .58 - .18 * u;
       o.rotation.x = tilt + gesto * (.11 * (1 - u) - .055 * arco);
       o.rotation.z = banco - gesto * .057 * dx * arco;
       o.position.x = x0 + dx * u;
-      o.position.y = y0 + rise * k * (2 - k);
+      // Con el puño, llegar arriba todavía con velocidad: así pega y no sólo toca.
+      o.position.y = y0 + (puno ? (rise + .16) * k * (1.45 - .45 * k) : rise * k * (2 - k));
       if (acompanar) seguir(dx, u);
     }, t => t);
     o.userData.hitK = 1; spin = false;
@@ -3502,19 +3540,25 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     }
     // Mario: el dado NO salta: se queda en su lugar, se aplasta con el golpe y regresa a su forma como gelatina
     const front = frontFace(die); // Mario: al pegarle se detiene y vale el número que quedó al frente
-    die.userData.sq = 1; spin = false; await S.st.tween(80, (k) => die.scale.set(1 + .42 * k, 1 - .48 * k, 1 + .42 * k)); S.st.tween(560, (k) => { const e = Math.cos(k * Math.PI * 3.5) * Math.pow(1 - k, 1.6); die.scale.set(1 + .42 * e, 1 - .48 * e, 1 + .42 * e); }, (k) => k).then(() => { die.scale.setScalar(1); die.userData.sq = 0; }); await sleep(60); spin = true;
+    die.userData.sq = 1; spin = false;
+    // El puño y el dado se quedan pegados un instante, el dado se aplasta contra el golpe y sale hacia arriba con un estirón.
+    if (GP) { await S.st.tween(80, (k) => { GP.deforma(die, GP.contacto(k)); if (puno) o.userData.golpe(GL.toca); }, k => k);
+      S.st.tween(620, (k) => GP.deforma(die, GP.resorte(k)), (k) => k).then(() => { GP.deforma(die, 0); die.userData.sq = 0; }); }
+    else { die.userData.sq = 0; }
+    await sleep(60); spin = true;
     const n = slow ? face : front; if (slow) { S.st.s.remove(fs); try { fs.material.map && fs.material.map.dispose(); fs.material.dispose(); } catch (_) { } const fi = S.st.upd.indexOf(fsF); if (fi >= 0) S.st.upd.splice(fi, 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); die.userData.n = n; J.reveal(n); // el dado se queda mostrando el número que salió
     // Redistribuye 50 ms de la pausa del impacto al aterrizaje sin alargar la tirada.
     await S.st.tween(310, k => {
       const u = 1 - k * k * (3 - 2 * k);
+      if (puno) o.userData.golpe(GL.toca + (GL.suelo - GL.toca) * k);
       o.position.x = x0 + dx * u;
-      o.position.y = y0 + rise * alturaRegreso(k);
+      o.position.y = y0 + (puno ? rise + .16 : rise) * alturaRegreso(k);
       o.rotation.z = banco + gesto * .038 * dx * 4 * k * (1 - k);
       o.rotation.x = tilt + gesto * .074 * Math.sin(Math.PI * k) ** 2;
       o.userData.gaze = 1 - .6 * u;
       if (acompanar) seguir(dx, u);
     }, t => t);
-    o.rotation.x = tilt; o.rotation.z = banco;
+    o.rotation.x = tilt; o.rotation.z = banco; if (puno) o.userData.golpe();
     o.position.set(x0, y0, o.position.z); sfx.land();
     if (!reducido && !o.userData.flyer) J.dust(o.position.clone(), 6);
     o.userData.hitK = .35;
@@ -5493,6 +5537,12 @@ const pads = (players, kind, onInput) => {
 };
 // Un solo tambor durante los tres pulsos. La salida libera el centro y el control
 // en el mismo instante que suena, incluso en los juegos con mandos remotos.
+// Mario 2026-12-31: flexionan los codos al enfrentar el minijuego. Se busca una
+// sola vez a los personajes de la escena. No hay trabajo extra por cuadro.
+const enGuardia = secs => {
+  if (localStorage.kFzVida === '0' || calmMini() || !S?.st?.s) return;
+  S.st.s.traverseVisible(o => { o.userData.listo?.(secs); });
+};
 const countdown = async (mode) => {
   const short = mode === 'corta';
   const ov = $('#fzov'), game = S, drum = document.createElement('div');
@@ -5508,6 +5558,7 @@ const countdown = async (mode) => {
   const face = drum.querySelector('b'), lamps = drum.querySelectorAll('i');
   if (!short && G.FZ_PRIMER_GESTO) drum.insertAdjacentHTML('beforeend', G.FZ_PRIMER_GESTO(G.FZ_CURM));
   ov.appendChild(drum);
+  enGuardia(short ? .8 : 2.31);
   try {
     for (let n = short ? 1 : 3; n >= 0; n--) {
       if (!drum.isConnected || game !== S || game?.st?.dead) return;
