@@ -111,9 +111,28 @@ final class Pintor: NSObject {
     if rapido > 1 { for _ in 1..<rapido { m.adelanta(1 / 30.0) } }
     #endif
     if Ajustes.lee() { interfaz(m) }
-    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }; if P.isEmpty { costoGPU = 0; return }; let e0 = CACurrentMediaTime(); sem.wait(); Ritmo.uno.ya[12] += CACurrentMediaTime() - e0; if Ajustes.ya.medir == true { Medidor.uno.suma("espera turno", CACurrentMediaTime() - e0) }; guard let b = cola.makeCommandBuffer() else { sem.signal(); return }; let (ub, hb) = m.memoria(T)
-    for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0; let e1 = CACurrentMediaTime(); guard let d = s.capa.nextDrawable() else { continue }; Ritmo.uno.ya[12] += CACurrentMediaTime() - e1; if Ajustes.ya.medir == true { Medidor.uno.suma("espera pantalla", CACurrentMediaTime() - e1) }; let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); b.present(d) }
+    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }; if P.isEmpty { costoGPU = 0; return }
+    let e0 = CACurrentMediaTime()
+    sem.wait()
+    registraEspera("turno", desde: e0)
+    guard let b = cola.makeCommandBuffer() else { sem.signal(); return }; let (ub, hb) = m.memoria(T)
+    for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0
+      let e1 = CACurrentMediaTime()
+      let drawable = s.capa.nextDrawable()
+      registraEspera("pantalla", desde: e1)
+      guard let d = drawable else { continue }
+      let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); b.present(d) }
     b.addCompletedHandler { [weak self] c in self?.sem.signal(); let g = c.gpuEndTime - c.gpuStartTime; if Ajustes.ya.medir == true { Medidor.uno.suma("efectos", g) }; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g); self?.costoGPU = g; self?.calidad.grafica(g) } }; b.commit(); if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
+  /// Distinguir la espera de la GPU de la del compositor de tvOS, incluso
+  /// cuando no llega una superficie. Evitar un mensaje por cuadro normal.
+  private func registraEspera(_ motivo: String, desde inicio: Double) {
+    let dt = CACurrentMediaTime() - inicio
+    Ritmo.uno.ya[12] += dt
+    if Ajustes.ya.medir == true { Medidor.uno.suma("espera " + motivo, dt) }
+    if dt > 0.050 {
+      Bitacora.di("tirón espera " + motivo + " ms=" + String(Int(dt * 1000)) + " pantalla=" + String(Ritmo.uno.pant))
+    }
+  }
   /// Texturas ASTC en archivos KTX.
   func ktx(_ d: Data, _ srgb: Bool) -> MTLTexture? { d.withUnsafeBytes { p in func u(_ o: Int) -> Int { Int(p.loadUnaligned(fromByteOffset: o, as: UInt32.self)) }; let w = u(36), h = u(40), n = max(1, u(56)), g = u(28), k = g == 0x93B4 || g == 0x93D4 ? 6 : g == 0x93B2 || g == 0x93D2 ? 5 : 4
     let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: k == 6 ? (srgb ? .astc_6x6_srgb : .astc_6x6_ldr) : k == 5 ? (srgb ? .astc_5x5_srgb : .astc_5x5_ldr) : (srgb ? .astc_4x4_srgb : .astc_4x4_ldr), width: w, height: h, mipmapped: n > 1); q.mipmapLevelCount = n; guard let t = dev.makeTexture(descriptor: q) else { return nil }; var o = 64 + u(60)

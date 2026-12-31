@@ -123,3 +123,13 @@ v('fiesta-minis-shinkansen.js',
     } finally { G.FZ_ARMANDO = Math.max(0, G.FZ_ARMANDO - 1); }""")
 v('fiesta-minis-shinkansen.js','    const fans = []; if (G.FZ_DARUMA3D)', '    await tramo(); const fans = []; if (G.FZ_DARUMA3D)')
 v('fiesta-minis-shinkansen.js','      const zn = zone(z), tr = train(col(i), st);','      await tramo(); const zn = zone(z), tr = train(col(i), st);')
+
+# Al entrar en la Ruleta del Destino ya se ve una imagen del tablero. Dejar
+# esa imagen bajo la transición. El panel, los mandos y el reloj siguen vivos.
+v('fiesta.js', 'this.tapaM = m; return false; }\n    if (this.tapaM !== m)',
+  """this.tapaM = m;
+      return !!this.r._tvFondo && capa.classList.contains('ru-ov');
+    }
+    if (this.tapaM !== m)""")
+v('fiesta.js', 'return now - this.tapaT > 400;',
+  "return now - this.tapaT > 400 || (!!this.r._tvFondo && capa.classList.contains('ru-ov'));")

@@ -6,7 +6,8 @@ const leer = f => fs.readFileSync(path.resolve(__dirname, f==='fiesta'?'../../..
 const h = vm.createContext({ nDi(){}, TextDecoder,TextEncoder,URL,URLSearchParams,assert });
 const usa = t => vm.runInContext(t,h);
 for(const f of ['libera','nav','dom'])usa(leer(f));
-const juego=leer('fiesta'), dib=leer('dibujo');
+// Ejecutar el método ya transformado por la exportación de tvOS.
+const juego=process.argv[2]?fs.readFileSync(path.resolve(process.argv[2],'fiesta.js'),'utf8'):leer('fiesta'), dib=leer('dibujo');
 usa('var etapa={s:{},cam:{},r:{domElement:{width:1920,height:1080,isConnected:true}},'+
     juego.slice(juego.indexOf('  cubierto(now) {'),juego.indexOf('  loop(now) { if (this.dead)'))+'};');
 usa('var PANTALLA={vivas:[etapa.r]},MED=[],HUL=[],G={_fz:()=>({st:etapa})},MOV=[],nReloj=()=>0,aire=()=>{},vigila=()=>{},tomaDe=()=>pedidos++,LIBERA={cuadro(){}},ENTIBIA=0,CUA=0,TF=0,TU=0,MEDN=10000,pedidos=0,explicito=false; etapa.keep=new Set([etapa.s]); function pulso(dt){AHORA+=dt*1000;etapa.r._dio=explicito}');
@@ -16,7 +17,7 @@ assert.equal(h.AIRE.length,36);
 usa(dib.slice(dib.indexOf('function cuadro(dt)'),dib.indexOf('// Foto de un lienzo')));
 const S=h.etapa, frame=()=>h.cuadro(1/60);
 for(const cls of ['fz-mtov','fz-mpov','kc-vs','fq-ov','ru-ov']){
-  S.tapado=null; assert.equal(S.cubierto(h.AHORA),false);
+  S.tapado=null;S.r._tvFondo=false; assert.equal(S.cubierto(h.AHORA),false);
   const capa=h.document.createElement('div');
   capa.className=cls; h.document.body.appendChild(capa);
   if(cls==='ru-ov')S.tapado=capa;
@@ -46,6 +47,38 @@ for(let i=0;i<100;i++){
   assert.equal(S.tapa,null);
 }
 console.log('100 aperturas, ensayo y salida directa de la ruleta sin perder el primer cuadro.');
+// La Ruleta del Destino monta el panel 1.530 ms antes de asignar st.tapado.
+// Conservar la imagen desde la entrada. La rueda se anima en otra capa.
+{
+  const o=h.document.createElement('div');
+  o.className='ru-ov';h.document.body.appendChild(o);
+  const cuenta=()=>{const a=h.pedidos;for(let i=0;i<60;i++)frame();return h.pedidos-a};
+  S.r._tvFondo=true;
+  const entrada=cuenta();
+  S.tapado=o;
+  const giro=cuenta();
+  S.tapado=null;o.classList.add('out');
+  const regreso=cuenta();o.remove();
+  console.log('Destino · solicitudes de fondo en 60 cuadros por tramo', {entrada,giro,regreso});
+  if(process.argv[2])assert.equal(entrada,0);
+  else assert(entrada>=23&&entrada<=25);
+  assert.deepEqual([giro,regreso],[0,60]);
+  o.className='ru-ov ensayo';h.document.body.appendChild(o);
+  assert.equal(cuenta(),60);
+  o.classList.remove('ensayo');
+  S.free=true;assert.equal(cuenta(),60);S.free=false;
+  h.localStorage.kFzTapado='0';assert.equal(cuenta(),60);h.localStorage.removeItem('kFzTapado');
+  if(!process.argv[2]){frame();h.AHORA+=450}
+  assert.equal(cuenta(),0);
+  for (const modo of ['filmando','postal','render2','_upd0']) {
+    S[modo]=true;assert.equal(S.cubierto(h.AHORA),false);S[modo]=false;
+  }
+  h.explicito=true;assert.equal(cuenta(),60);h.explicito=false;
+  o.remove();assert.equal(cuenta(),60);
+  S.r._tvFondo=false;o.className='ru-ov';h.document.body.appendChild(o);
+  frame();assert.equal(S.cubierto(h.AHORA),false);
+  o.remove();frame();
+}
 const tele=leer('tele');
 usa('var cobros=[],suelta=()=>{},nBasura=n=>cobros.push(n);'+tele.slice(tele.indexOf('let habia=false'),tele.indexOf('\n};',tele.indexOf('let habia=false'))+3)+'; globalThis.rec=recoge');
 const tab=h.document.createElement('div');tab.id='fzov';h.document.body.appendChild(tab);

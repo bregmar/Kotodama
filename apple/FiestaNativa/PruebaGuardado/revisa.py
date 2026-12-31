@@ -68,6 +68,7 @@ with tempfile.TemporaryDirectory() as t:
     assert pasos.count(inicio) == pasos.count(corte) == 1
     subprocess.run(['bash', '-e'], input=pasos.split(corte)[0].replace(inicio, f'D="{d}"'),
                    text=True, cwd=raiz, check=True)
+    subprocess.run(['node', tv/'PruebaFluidez/capas.cjs', d], cwd=d, check=True)
     subprocess.run(['node', pruebas/'mallas.cjs', raiz], cwd=d, check=True)
     compara(d)
     persistencia(d)
