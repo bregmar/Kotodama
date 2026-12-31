@@ -4,7 +4,7 @@
   const bi = TABLERO, G = K.games, pausa = ms => new Promise(r => setTimeout(r, ms));
   const cuadro = () => new Promise(r => requestAnimationFrame(r));
   const exige = (ok, mensaje) => { if (!ok) throw Error(mensaje); };
-  let error = '', fase = 'carga';
+  let error = '', fase = 'carga', restaura;
   const original = console.error;
   console.error = (...a) => { if (!error) error = String(a[0]); original(...a); };
   try {
@@ -30,6 +30,17 @@
     document.querySelectorAll('.fz-top,.fz-hud,.fz-rc').forEach(e => { e.style.display = ''; });
     S.st.orbOn = true;
     S.fastCpu = false;
+    // A velocidad normal la aplicación espera una pulsación en «Seguir».
+    // Conservar el plazo habitual de lectura solo para los avisos de CPU.
+    // No aceptar elecciones de ruta, compras, tutoriales ni otros diálogos.
+    const ritmo = G.FZ_RITMO, previo = ritmo.autoMs;
+    ritmo.autoMs = function() {
+      if (G._fz() !== S || S.pl[S.cur]?.kind !== 'cpu' || G.FZ_CURM || S.test)
+        return previo.call(this);
+      nDi('RUTA AVISO '+bi+' '+fase+' casilla='+S.pl[S.cur].pos);
+      return 1900;
+    };
+    restaura = () => { ritmo.autoMs = previo; };
     S.ord = [0,1,2,3];
     A.placeAll();
     A.hud();
@@ -80,5 +91,5 @@
     nDi('RUTA FIN '+bi+' '+mapa);
   } catch (e) {
     nDi('RUTA ROTA '+bi+' '+fase+' '+e+' '+String(e?.stack).slice(0,350));
-  } finally { console.error = original; }
+  } finally { restaura?.(); console.error = original; }
 })();

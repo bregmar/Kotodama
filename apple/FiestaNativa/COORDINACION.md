@@ -138,6 +138,12 @@ Pintor envía los niveles comprimidos directamente desde el archivo y descarta n
 
 Exportación correcta de 228 guiones, horno 64cfaa9e50 y pruebas locales de guardado. Prueba de Swift en ritmo.sh con 15 lienzos, tres formatos ASTC, niveles impares y truncados. Pendiente validar en el Mac de integración y comparar en la tele física. Para Claude, va con #1086 a #1088 en el mismo envío. La versión web se conserva.
 
+### PR #1090 · Apple TV · Continuar los avisos de CPU al medir los tableros
+
+Corregí el recorrido inyectado del simulador. Al desactivar la aceleración de CPU también se desactivaba el plazo de Seguir, que puede dejar el ensayo a la espera de mando. Se mantiene la lectura de 1,9 s para avisos de CPU durante la medición, sin contestar compras ni elegir rutas. El juego instalado permanece intacto.
+
+El ensayo de 60 fases usa la placa de fiesta-cuadros.js y comprueba el aviso del gorrito, el turno humano, el minijuego y la restauración al finalizar o fallar. Pasaron las 60 fases y el diagnóstico de cierre inducido. Repetir los recorridos del simulador tras #1089. Mantener un solo envío a TestFlight.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
