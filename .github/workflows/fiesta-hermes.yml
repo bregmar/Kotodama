@@ -10,6 +10,8 @@ concurrency: { group: fiesta-hermes, cancel-in-progress: true }
 jobs:
   # Terrenos, pasto y posturas ya calculados: se graban en el simulador y quedan guardados con la versión de los guiones para la entrega a TestFlight.
   hornear:
+    outputs:
+      version: ${{ steps.rec.outputs.v }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -39,6 +41,7 @@ jobs:
         if: steps.ya.outputs.cache-hit != 'true'
         with: { path: apple/FiestaNativa/Datos/juego/horno, key: "horno-${{ steps.rec.outputs.v }}" }
   comparar:
+    needs: hornear
     runs-on: macos-26
     strategy: { fail-fast: false, matrix: { motor: [h], parte: [0, 1] } }
     timeout-minutes: 90
@@ -64,6 +67,17 @@ jobs:
           D=apple/FiestaNativa/Datos/juego; cp apple/FiestaNativa/App/motor/*.js "$D/"
           python3 -B apple/FiestaNativa/Exportar/une.py "$D" "$RUNNER_TEMP/todo.js"
           time hermes-listo/hermesc -w -O -Xes6-block-scoping -emit-binary -out "$D/todo.hbc" "$RUNNER_TEMP/todo.js"; ls -la "$D/todo.hbc"
+          if [ -d "$D/horno" ]; then mv "$D/horno" "$RUNNER_TEMP/horno-antiguo"; fi
+      - uses: actions/cache/restore@v4
+        with:
+          path: apple/FiestaNativa/Datos/juego/horno
+          key: "horno-${{ needs.hornear.outputs.version }}"
+          fail-on-cache-miss: true
+      - name: Comprobar los recursos de la entrega
+        run: |
+          D=apple/FiestaNativa/Datos/juego
+          test "$(ls "$D/horno" | wc -l)" -ge 60
+          grep -Fq "'${{ needs.hornear.outputs.version }}'" "$D/horno-version.js"
       - name: Compilar las dos
         run: |
           set -o pipefail; H="$PWD/hermes-listo"; cd apple/FiestaNativa
@@ -91,6 +105,8 @@ jobs:
           for i in $(seq 1 130); do sleep 20; [ $((i % 6)) = 0 ] && foto "repaso-$i"; grep -qE 'REPASO (FIN|ROTO)' salida/repaso.txt && break; kill -0 $P 2>/dev/null || break; done; kill $P 2>/dev/null || true
           echo "===== repaso $M $PARTE"; grep KTV salida/repaso.txt | cut -d' ' -f4- | cut -c1-500 | grep -E 'REPASO|JS |error|recoge' | head -400; tail -3 salida/repaso.txt | cut -c1-300
           find ~/Library/Logs/DiagnosticReports -name 'FiestaNativa*' -exec sh -c 'echo "===== cierre $1"; head -c 6000 "$1"' _ {} \; 2>/dev/null || true
+      - name: Exigir el final de todas las pruebas
+        run: bash apple/FiestaNativa/PruebaFluidez/validar.sh salida
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "salida-${{ matrix.motor }}${{ matrix.parte }}", path: salida, if-no-files-found: ignore }
