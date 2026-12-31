@@ -1184,7 +1184,7 @@ const plazaFestival = () => {
   tapa.rotation.x = -Math.PI / 2;
   return tapa;
 };
-MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del cielo: atrápalas con tu palanca. Las doradas valen 3 y caen juntas al final. ¡Cuidado con las nubes de lluvia, te dejan mojado y lento!', how: () => '🕹️ Muévete',
+MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del cielo: atrápalas con tu palanca. Las doradas valen 3 y caen juntas al final. ¡Cuidado con las nubes de lluvia, te dejan mojado y lento! Si embistes a alguien a la carrera, lo mandas rodando lejos de su linterna.', how: () => '🕹️ Muévete',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#1c2a5a', '#4a3a7a', '#ff9a6b'); st.setScene(sc); const n = S0.pl.length, R = 7;
     if (G.FZ_PAIS && G.FZ_PAIS(st, sc, 'noche', { hanabi: true, lanterns: true, r: 170 })) G.FZ_PAIS.set(st, sc, 'santuario', { z0: -10, night: true, w: 8 });
@@ -1295,8 +1295,22 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
           p.in[0] = x / len * .9; p.in[1] = z / len * .9;
         }
         // La nube frena al principio y luego deja recuperar el paso poco a poco.
-        const sp = 7 - 4.5 * Math.min(1, Math.max(0, p.wet) / 1.1); p.wet = Math.max(0,p.wet-dt); p.v.x += (p.in[0] * sp - p.v.x) * Math.min(1, dt * 8); p.v.z += (p.in[1] * sp - p.v.z) * Math.min(1, dt * 8); p.mon.position.x += p.v.x * dt; p.mon.position.z += p.v.z * dt;
+        p.rueda = Math.max(0,(p.rueda||0)-dt); p.choque = Math.max(0,(p.choque||0)-dt); const mando = p.rueda>0 ? 1.6 : 8; const sp = 7 - 4.5 * Math.min(1, Math.max(0, p.wet) / 1.1); p.wet = Math.max(0,p.wet-dt); p.v.x += (p.in[0] * sp - p.v.x) * Math.min(1, dt * mando); p.v.z += (p.in[1] * sp - p.v.z) * Math.min(1, dt * mando); p.mon.position.x += p.v.x * dt; p.mon.position.z += p.v.z * dt;
         const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (Math.hypot(p.v.x, p.v.z) > .5) C.turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt); p.mon.userData.lean = Math.min(.3, Math.hypot(p.v.x, p.v.z) * .04); });
+      // Topetazo: al chocar corriendo, el más rápido hacia el otro lo empuja y conserva el paso.
+      for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
+        const A = P[a], B = P[b], dx = B.mon.position.x - A.mon.position.x, dz = B.mon.position.z - A.mon.position.z, d = Math.hypot(dx, dz);
+        if (d > 1.15 || d < .01 || A.choque || B.choque) continue;
+        const ux = dx / d, uz = dz / d, va = A.v.x * ux + A.v.z * uz, vb = -(B.v.x * ux + B.v.z * uz);
+        if (va + vb < 4.2) continue;
+        const gana = va >= vb, V = gana ? B : A, H = gana ? A : B, s = gana ? 1 : -1, parejo = Math.abs(va - vb) < 1.2;
+        const f = Math.min(1.2, (va + vb) / 9);
+        V.v.x = ux * s * (6 + 3 * f); V.v.z = uz * s * (6 + 3 * f); V.rueda = .38;
+        if (parejo) { H.v.x = -ux * s * 7; H.v.z = -uz * s * 7; H.rueda = .38; } else { H.v.x *= .55; H.v.z *= .55; }
+        A.choque = B.choque = .8;
+        G.FZ_JUGO?.golpe(new TH.Vector3(A.mon.position.x + dx / 2, 1.1, A.mon.position.z + dz / 2), .5 + .5 * f, 0xffc94a); G.FZ_JUGO?.freno(45);
+        V.mon.userData.mood?.('wow', .7); C.sfx.bump?.();
+      }
       C.sep(cuerpos, limites); // no se atraviesan: se empujan suavecito
       for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.o.position.y += d.vy * dt; d.o.rotation.y += dt * 2; if (d.o.userData.tick) d.o.userData.tick(dt); d.sh.scale.setScalar(d.final ? 1.6 : Math.max(.85, 1.42 - d.o.position.y / 16));
         const segundos=(d.o.position.y-1.6)/-d.vy;
