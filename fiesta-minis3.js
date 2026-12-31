@@ -420,6 +420,7 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
         if (margen>0) { tg.set(w,'Por '+margen+' ms'); tg.place(); }
         G.FZ_TRAZO?.(st,q.mon.position.clone().setY(1.45),'corte',0xffbd39,.89,false,dir*.42);
         if (p.pts===2) st.toma?.destacar?.('¡Men!',p.t+' ms de reacción',q.mon.position.clone().setY(1.42),6);
+        G.FZ_JUGO?.golpe(q.mon.position.clone().setY(1.45), 1.1, 0xffbd39);
         C.sfx.hit(); Z().drum && Z().drum(160); st.burst(q.mon.position.clone().setY(1.45), ['#fff', '#ffd45a'], 18, { spd: 4 }); act(q.mon, 'fall', 1.4); q.mon.userData.hitK = 1; C.banner('<b class="big">¡MEN!</b>', 450, 'cd');
         if (cine) await st.tween(350, (_, t) => { p.ang = hitAng + .11*Math.sin(t*Math.PI)*(1-t); });
         else await sleep(350);
@@ -848,7 +849,7 @@ DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de
         aviso(i,centro ? '¡Perfecto!' : '¡Bien!','bien');
         const b = p.blocks[5 - p.left];
         st.burst(b.getWorldPosition(new TH.Vector3()), centro ? ['#ffcb49','#fff9c6'] : ['#ffdcac'], centro?9:5,{spd:2,life:280});
-        b.material.emissive.setHex(0); p.left--; C.sfx.hit(); const x0 = b.position.x;
+        b.material.emissive.setHex(0); p.left--; C.sfx.hit(); G.FZ_JUGO?.golpe(b.getWorldPosition(new TH.Vector3()), centro ? 1 : .6, 0xffcb49); G.FZ_JUGO?.aplasta(p.d, centro ? .7 : .45); const x0 = b.position.x;
         const above = p.blocks.slice(5 - p.left).concat(p.d), base = above.map(o => o.position.y);
         await st.tween(290, k => {
           if (!p.contacto && k>=.28) {

@@ -48,11 +48,13 @@ for (let ciclo = 0; ciclo < 25; ciclo++) {
   st.paso(550, .05);
   assert.equal(st.fx.length, 3);
   st.paso(1500, .05);
-  assert.equal(cargas.size, 0);
+  // Las mallas quedan guardadas para la siguiente ráfaga.
+  assert.equal(cargas.size, 4);
+  assert.equal(st.rafagas.length, 4);
   assert.equal(st.s.children.length, 0);
   assert.equal(st.fx.length, 0);
 }
-assert.equal(retiradas, 100);
+assert.equal(retiradas, 0);
 // Una actualización puede generar un efecto y terminar en el mismo cuadro.
 st.fx.push({ obj:new THREE.Object3D(), upd() { st.burst(origen, colores); return false; } });
 st.paso(0, .01);
@@ -67,4 +69,4 @@ st.burst(origen, colores, 64);
 assert.equal(st.fx.length, 64);
 st.paso(1500, .05);
 assert.equal(st.s.children.length, 0);
-console.log('25 ciclos, 100 ráfagas, efectos anidados y sprites individuales correctos.');
+console.log('25 ciclos, 100 ráfagas con cuatro mallas reutilizadas, efectos anidados y sprites individuales correctos.');

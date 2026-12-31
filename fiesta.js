@@ -1719,6 +1719,21 @@ const materialDestellos = (TH, mapa) => new TH.ShaderMaterial({
     }`
 });
 
+const geoRafaga = (TH, cupo) => {
+  const geo = new TH.BufferGeometry(), uv = new Float32Array(cupo * 8), indices = [];
+  for (let k = 0; k < cupo; k++) {
+    const i = 4 * k;
+    indices.push(i, i+1, i+2, i, i+2, i+3);
+    uv.set([0,0, 1,0, 1,1, 0,1], 8 * k);
+  }
+  geo.setIndex(indices);
+  geo.setAttribute('position', new TH.Float32BufferAttribute(new Float32Array(cupo * 12), 3));
+  geo.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('ancho', new TH.Float32BufferAttribute(new Float32Array(cupo * 4), 1));
+  geo.setAttribute('tono', new TH.Float32BufferAttribute(new Float32Array(cupo * 16), 4));
+  geo.userData.cupo = cupo;
+  return geo;
+};
 class Stage {
   constructor(host, rescate = false) {
     this.movil = movilFiesta();
@@ -1973,8 +1988,13 @@ class Stage {
       this.burstSimple(at, color, n, o);
       return;
     }
-    const geo = new TH.BufferGeometry(), col = new TH.Color();
-    const pos = [], tono = [], ancho = [], uv = [], indices = [];
+    // Las ráfagas reutilizan su malla de puntos. Antes cada una armaba
+    // cinco arreglos y otra geometría justo en el cuadro del golpe.
+    const cupo = n <= 16 ? 16 : n <= 32 ? 32 : n <= 64 ? 64 : n;
+    const libres = this.rafagas || (this.rafagas = []);
+    const lugar = libres.findIndex(g => g.userData.cupo === cupo);
+    const geo = lugar >= 0 ? libres.splice(lugar, 1)[0] : geoRafaga(TH, cupo), col = new TH.Color();
+    const atr = geo.attributes, pos = atr.position.array, tono = atr.tono.array, ancho = atr.ancho.array;
     const rapidez = o.spd || 5, gravedad = o.g ?? 9;
     let duracion = 0;
     for (let k = 0; k < n; k++) {
@@ -1982,18 +2002,13 @@ class Stage {
       const x = rnd(-1, 1) * rapidez, y = rnd(.3, 1.4) * (o.up || 1) * rapidez, z = rnd(-1, 1) * rapidez;
       const size = (o.size || .4) * rnd(.6, 1.3), vida = (o.life || 700) * rnd(.7, 1.2);
       duracion = Math.max(duracion, vida);
-      const i = 4 * k;
-      indices.push(i, i+1, i+2, i, i+2, i+3);
-      uv.push(0,0, 1,0, 1,1, 0,1);
-      for (let j = 0; j < 4; j++) {
-        pos.push(x, y, z); ancho.push(size); tono.push(col.r, col.g, col.b, vida);
+      for (let j = 4 * k; j < 4 * k + 4; j++) {
+        pos[3*j] = x; pos[3*j+1] = y; pos[3*j+2] = z; ancho[j] = size;
+        tono[4*j] = col.r; tono[4*j+1] = col.g; tono[4*j+2] = col.b; tono[4*j+3] = vida;
       }
     }
-    geo.setIndex(indices);
-    geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
-    geo.setAttribute('ancho', new TH.Float32BufferAttribute(ancho, 1));
-    geo.setAttribute('tono', new TH.Float32BufferAttribute(tono, 4));
+    geo.setDrawRange(0, 6 * n);
+    atr.position.needsUpdate = atr.ancho.needsUpdate = atr.tono.needsUpdate = true;
     // Un material para toda la partida. Solo cambian tres valores por ráfaga.
     const mat = this.destellos || (this.destellos = materialDestellos(TH, this.glow));
     const m = new TH.Mesh(geo, mat), vuelo = new TH.Vector3(), t0 = performance.now();
@@ -2007,7 +2022,9 @@ class Stage {
     this.fx.push({ obj: m, upd: (now, dt) => {
       vuelo.z = now - t0;
       if (vuelo.z >= duracion) {
-        escena.userData.kUp?.delete(geo);
+        // Las de tamaño raro no se guardan. El resto espera a la siguiente.
+        if (cupo <= 64 && libres.length < 12) { m.userData.reusa = 1; libres.push(geo); }
+        else escena.userData.kUp?.delete(geo);
         return false;
       }
       // Mismo paso que antes, incluida la cámara lenta del final de un juego.
@@ -2052,7 +2069,7 @@ class Stage {
       return true;
     } });
   }
-  loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); if(this.movil&&!this.ahorro)this.cadencia(now); const dt = Math.max(0, Math.min(.05, (now - (this.last || now)) / 1000)) * (this.pace || 1); this.last = now; const t = (now - this.t0) / 1000;
+  loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); if(this.movil&&!this.ahorro)this.cadencia(now); const dt = Math.max(0, Math.min(.05, (now - (this.last || now)) / 1000)) * (this.pace || 1) * (this.jugoM ? G.FZ_JUGO.ritmo() : 1); this.last = now; const t = (now - this.t0) / 1000;
     // Las animaciones creadas dentro de un gesto se estrenan en el siguiente
     // cuadro. Reemplazar la cola con filter perdía tanto el gesto como su promesa.
     const hasta = this.tw.length;
@@ -2077,7 +2094,7 @@ class Stage {
       if (obj.parent) obj.parent.remove(obj);
       if (obj.isInstancedMesh) obj.dispose();
       // Three comparte la geometría entre todos los sprites.
-      if (!obj.isSprite && obj.geometry) obj.geometry.dispose();
+      if (!obj.isSprite && obj.geometry && !obj.userData.reusa) obj.geometry.dispose();
       if (obj.material && obj.material !== this.destellos) obj.material.dispose();
     }
     for (let i = limite; i < this.fx.length; i++) this.fx[activos++] = this.fx[i];
@@ -4345,6 +4362,7 @@ const PACE = .8; let FACE = null, MUSK = null; // MUSK: tema de música del mini
 // escenario entero. Soltar también las de juegos que no llegaron a su final.
 const soltarMini = st => {
   FACE = MUSK = null;
+  G.FZ_JUGO?.sale();
   G.FZ_CURPL = G.FZ_CURM = null;
   delete G._fzOjos;
   delete G._hataDbg;
@@ -4383,6 +4401,7 @@ const minOn = (on, M, practica=false) => {
     st.toma = !practica && G.FZ_TOMA ? G.FZ_TOMA(st,M,G.FZ_CURPL) : null;
     G.FZ_CURM = M;
     G.FZ_GRADERIA?.(st,M,G.FZ_CURPL||S.pl);
+    try { G.FZ_JUGO?.entra(st, M); } catch (e) { loopErr(e); } // polvo, rebotes y golpes (fiesta-jugo.js)
     loadEnd();
     st.pace = PACE;
     // La cámara de puntería de premios de un jugador se respeta.

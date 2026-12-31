@@ -348,7 +348,7 @@ function escena(cv,demo=false,ligero=false){
         for(let k=0;k<2;k++){
           const p=s.pl[ids[k]],f=p.tiro,a=x+(k?13:-13);
           const listo=f?.impacto&&f.valor;
-          const r=duo&&!calma?10+2*Math.sin(limitar((f.t-.185)*4)*Math.PI):10;
+          const r=duo&&f&&!calma?10+2*Math.sin(limitar((f.t-.185)*4)*Math.PI):10;
           forma(duo?oro:tintaEquipo,a-r,276,a,276-r,a+r,276,a,276+r);
           forma(listo?crema:tinta,a-6,276,a,270,a+6,276,a,282);
         }

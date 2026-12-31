@@ -234,11 +234,11 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
             }
             st.grada?.dar(gI,'alegria');
             G.FZ_TRAZO?.(st,q.b.position,'abanico',0xffda52,.83,true,Math.PI/2-q.a);
-            q.st = 'out'; q.vy = 3.4; Gd.blocks++; scb.set(1, Gd.blocks); fan.scale.setScalar(1.12); C.tone(300, 0, .1, 'sine', .08, 180); st.burst(q.b.position.clone(), ['#ffffff', kt.col(1)], 8, { spd: 2.2, size: .3 }); }
+            G.FZ_JUGO?.golpe(q.b.position, .6, 0xffda52); G.FZ_JUGO?.freno(45); q.st = 'out'; q.vy = 3.4; Gd.blocks++; scb.set(1, Gd.blocks); fan.scale.setScalar(1.12); C.tone(300, 0, .1, 'sine', .08, 180); st.burst(q.b.position.clone(), ['#ffffff', kt.col(1)], 8, { spd: 2.2, size: .3 }); }
           else if (q.r <= 1.05) {
             st.grada?.dar(q.p.i,'alegria');
             G.FZ_TRAZO?.(st,q.b.position,'corte',0xff8057,.84,false,q.a*.42);
-            q.st = 'hit'; hits++; q.p.hits++; wob = 1; scb.set(0, `${Math.min(hits, NEED)}/${NEED}`); C.tone(140, 0, .2, 'sine', .2, 70); C.tone(660, .02, .1, 'triangle', .05); st.burst(V3(Math.sin(q.a) * 1, 1.4, Math.cos(q.a) * 1), ['#ffd25a', '#fff', kt.col(0)], 14, { spd: 3 }); E.pop(st, V3(0, 3.4, 0), '¡Pum!', kt.col(0)); if (hits >= NEED) won = true; } }
+            G.FZ_JUGO?.golpe(q.b.position, .9, 0xff8057); G.FZ_JUGO?.freno(70); q.st = 'hit'; hits++; q.p.hits++; wob = 1; scb.set(0, `${Math.min(hits, NEED)}/${NEED}`); C.tone(140, 0, .2, 'sine', .2, 70); C.tone(660, .02, .1, 'triangle', .05); st.burst(V3(Math.sin(q.a) * 1, 1.4, Math.cos(q.a) * 1), ['#ffd25a', '#fff', kt.col(0)], 14, { spd: 3 }); E.pop(st, V3(0, 3.4, 0), '¡Pum!', kt.col(0)); if (hits >= NEED) won = true; } }
         else if (q.st === 'out') { q.r += 6 * dt; q.vy -= 12 * dt; q.y += q.vy * dt; if (q.y < 0) { q.b.visible = false; bags.splice(k, 1); continue; } }
         else { q.y -= 4 * dt; q.r = Math.max(.9, q.r - dt); if (q.y < .2) { q.b.visible = false; bags.splice(k, 1); continue; } }
         q.b.position.set(Math.sin(q.a) * q.r, q.y, Math.cos(q.a) * q.r); q.b.rotation.x += q.spin.x * dt; q.b.rotation.y += q.spin.y * dt; }
