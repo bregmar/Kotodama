@@ -813,7 +813,9 @@ const relax = (rest, range = 1, victoria = 0) => {
     const propio = victoria > 0 && /^(Left|Right)(ForeArm|Arm|UpLeg|Leg|Foot)$/.test(b.name);
     const reposo = propio ? r.pesoVictoria ?? (gr === 'arm' ? 1 - rest.amplitud : 0)
       : victoria > 0 && b.name === 'Head' ? .26 : normal;
-    b.quaternion.slerp(q, normal + (reposo - normal) * victoria); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
+    let peso = normal + (reposo - normal) * victoria;
+    if (rest.accion && b.name === 'Hips') peso *= 1 - rest.accion; // en las acciones el cuerpo se ladea entero
+    b.quaternion.slerp(q, peso); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 // Anclar el eje del abanico a la palma, en el espacio de RightHand.
 // El nudillo medio está a 6,4 unidades del hueso y la altura es 120.
 const FAN = G.FZ_FAN = { s: .16, p: [-.003, .053, .007], r: [0, 0, -1.8] };
@@ -1170,11 +1172,10 @@ const pjMon = async (k, h) => {
   PJW = cc0; PJK = k; const rest = pjFix(m); PJW = false; PJK = null; if (CA) CA.morph(); /* la cara se mueve con morphs calculados sobre la malla ya arreglada */ /* rest.cc0 ya no se activa: con las animaciones CC0 casi completas las piernas tiraban de la malla (medido: el doble de triángulos estirados); RELAX las suaviza */ // animaciones CC0 retargeteadas: se respetan casi completas // el monje conserva los pesos originales de la espalda (humano sin cola: la reverencia necesita la espalda)
   if (k === 'monje') pjMonkCheer(gl.animations, m, TH);
   if (k === 'monje' || k === 'zumian') for (const clip of gl.animations) {
-    if (k === 'monje' && clip.name === 'jump') pjCloseMotion(clip, .42, TH);
+    if (k === 'monje' && clip.name === 'jump' && clip.duration > 2) pjCloseMotion(clip, .42, TH);
     if (k === 'zumian' && (clip.name === 'push' || clip.name === 'push2'))
       pjCloseMotion(clip, clip.name === 'push' ? .34 : .52, TH);
   }
-  G.FZ_ANIM?.cuidaSalto?.(gl.animations, k);
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   // El monje conserva la reverencia completa de columna y cabeza.
   if (k === 'monje') rest.salto = acts.jump;
@@ -1222,8 +1223,9 @@ const pjMon = async (k, h) => {
     pv.rotation.y = yaw0 + yaw;
   };
   const victorias = new Set([acts.triunfoL, acts.triunfoR, acts.orgullo].filter(Boolean));
-  const plenos = new Set(victorias); // brazos con todo su recorrido
-  for (const n of ['listo', 'golpe']) if (acts[n]) { plenos.add(acts[n]); acts[n].setLoop(2200, 1); acts[n].clampWhenFinished = true; }
+  const plenos = new Set(victorias), deAccion = new Set(); // brazos con todo su recorrido
+  const acciones = G.FZ_ANIM?.ACCIONES || {}, esAccion = n => !!(acciones[n] && acts[n] && Math.abs(acts[n].getClip().duration - acciones[n]) < .01);
+  for (const n of ['listo', 'golpe', ...Object.keys(acciones).filter(esAccion)]) if (acts[n]) { if (acciones[n]) deAccion.add(acts[n]); plenos.add(acts[n]); acts[n].setLoop(2200, 1); acts[n].clampWhenFinished = true; }
   // Mangas y muñecas con vértices compartidos con el torso. Al subir el
   // puño preservamos la flexión de piernas, pero moderamos el brazo.
   rest.amplitud = ({ buda: .92, fenix: .86, grulla: .8 })[k] || 1; // cada arco ya viene medido a su cuerpo (alcance, fiesta-anim.js)
@@ -1356,8 +1358,19 @@ const pjMon = async (k, h) => {
         spd += (d / dt - spd) * (1 - Math.exp(-dt * tasa));
       }
     }
+    // Muchos minijuegos solo suben y bajan la figura. Con impulso hacia arriba,
+    // tomar la postura de salto; en el aire esperar al suelo para doblar rodillas.
+    const now = performance.now(), saltar = acts.jump, sv = g.userData;
+    if (last && dt > 0 && saltar && !saltoPos && ENMINI && esAccion('jump') && !sv.ride && !sv.post && !sv.flyer && !sv.aparta) {
+      const vy = (W.y - last.y) / dt / h;
+      A.sube = vy > 1.5 && vy < 16 ? (A.sube || 0) + vy * dt : 0; // asomarse o subir un escalón no es saltar
+      if (now > until && A.sube > .26) { if (cur === saltar) cur.time = .13; go('jump', .08, .13); saltar.paused = false; saltar.timeScale = 1.1; until = now + 240; A.aire = now; }
+      else if (cur === saltar && A.aire) {
+        if (Math.abs(vy) > .35) { A.aire = now; if (saltar.time > .66) saltar.time = .66; until = Math.max(until, now + 200); }
+        else if (now - A.aire > 90) { A.aire = 0; until = Math.min(until, now + 260); }
+      }
+    }
     last = (last || P0).copy(W);
-    const now = performance.now();
     if (now > until) { const v = spd;
       // con margen (histéresis) para no parpadear entre quieto, caminar y correr
       // Las piernas cortas dan un paso natural más lento que el umbral por altura.
@@ -1408,11 +1421,13 @@ const pjMon = async (k, h) => {
       ficha.viajeActivo = viaje;
     }
     // Usar el mismo fundido que las poses, incluso al interrumpir un gesto.
-    let range = 0, victoria = 0;
+    let range = 0, victoria = 0, accion = 0;
     for (const clip of active) {
       range += ranges.get(clip) * clip.getEffectiveWeight();
       if (plenos.has(clip)) victoria += clip.getEffectiveWeight();
+      if (deAccion.has(clip)) accion += clip.getEffectiveWeight();
     }
+    rest.accion = Math.min(1, accion);
     relax(rest, range, Math.min(1, victoria));
     const dy = g.rotation.y - (orientacion ?? g.rotation.y);
     orientacion = g.rotation.y;
@@ -1465,7 +1480,7 @@ const pjMon = async (k, h) => {
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     g.userData.ondularTela?.(dt,spd);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; marcha?.undo(); porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), plenos.has(a) ? 1 : 0); return 1; };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; marcha?.undo(); porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); rest.accion = deAccion.has(a) ? 1 : 0; relax(rest, ranges.get(a), plenos.has(a) ? 1 : 0); return 1; };
   g.userData.has = (n) => !!acts[n];
   // La vitrina puede expresar una reacción sin pedir una pista de brazos.
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
@@ -1495,7 +1510,10 @@ const pjMon = async (k, h) => {
     // Las mangas largas y la postura recogida del Monje necesitan un
     // poco más de tiempo para abrirse desde su reposo original.
     const entrada = k === 'monje' ? .28 : .22;
-    go(n, gesto ? entrada : n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0);
+    const accion = esAccion(n), desde = n === 'jump' ? (accion ? .07 : .2) : n === 'cheer' ? .2 : n === 'throw' && accion && dur < .7 ? .2 : 0; // lanzamiento rápido: la mano ya va atrás
+    if (accion && cur === acts[n]) cur.time = desde; // otro salto u otro golpe seguido: empieza de nuevo
+    go(n, gesto ? entrada : accion ? .09 : n === 'jump' || n === 'hurt' ? .13 : .24, desde);
+    if (accion) { cur.paused = false; cur.timeScale = Math.min(1.7, Math.max(.8, (acciones[n] - desde) / dur)); }
     if (gesto) cur.timeScale = Math.min(1.65, Math.max(.88, 1.6 * Math.max(1, Math.round(dur / 1.6)) / dur));
     until = performance.now() + 1000 * dur;
   };
@@ -4420,11 +4438,11 @@ const useItem = async (i) => {
 };
 // minijuego aparte (duelo o premio) con su presentación
 // Mario (2026-12-16): los minijuegos iban muy acelerados; todo lo que se mueve en ellos va a este ritmo
-const PACE = .8; let FACE = null, MUSK = null; // MUSK: tema de música del minijuego que empieza (minijuego o duelo)
+const PACE = .8; let FACE = null, ENMINI = false, MUSK = null; // MUSK: tema de música del minijuego que empieza (minijuego o duelo)
 // Las sondas de pruebas contienen modelos con padre, cámaras y a veces el
 // escenario entero. Soltar también las de juegos que no llegaron a su final.
 const soltarMini = st => {
-  FACE = MUSK = null;
+  FACE = MUSK = null; ENMINI = false;
   G.FZ_JUGO?.sale();
   G.FZ_CURPL = G.FZ_CURM = null;
   delete G._fzOjos;
@@ -4470,7 +4488,7 @@ const minOn = (on, M, practica=false) => {
     // La cámara de puntería de premios de un jugador se respeta.
     st.post = G.FZ_GUARD && !M?.noFit && !Object.values(G.FZ_SOLO || {}).includes(M)
       ? G.FZ_GUARD(st, S.pl) : null;
-    FACE = M?.noFace ? null : { cam: st.cam };
+    FACE = M?.noFace ? null : { cam: st.cam }; ENMINI = true;
   }
   music.zona(on ? (MUSK || 'minijuego') : null);
   if (on && K.MUS) K.MUS.precarga();

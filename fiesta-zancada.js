@@ -682,6 +682,9 @@ G.FZ_ENCUENTRO = (g,id) => {
 // Zancada de los bípedos. Las mallas tienen longitudes de pierna, ejes
 // y tiempos de apoyo distintos. Medimos el ciclo de cada pie sin guardar
 // huesos compartidos entre instancias ni cambiar el tiempo del tablero.
+const braceos = G.FZ_BRACEO = { otro:[.5,.6], tengu:[.2,.16], inoshishi:[.4,.34], komaa:[.4,.42],
+  zumian:[.42,.42], samurai:[.5,.55], neko:[.52,.6], kitsune:[.42,.36], geisha:[.17,.12], yukata:[.18,.14],
+  monje:[.13,.06], buda:[.42,.3], fenix:[.36,.34], grulla:[.36,.34], kodama:[.36,.34], kappa:[.42,.4], ryu:[.3,.22] };
 G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   if (localStorage.kFzAnim === '0' || id === 'tanuki' || id === 'hakuryu' || localStorage.kFzVida === '0' ||
       localStorage.kFzPaso === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -710,11 +713,13 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   }
   const hombros=[];
   for(const lado of ['Left','Right']) {
-    const b=huesos[lado+'Arm'];
-    if(b) hombros.push({p:tramo(b),lado:pos(b).x>0 ? 1 : -1});
+    const b=huesos[lado+'Arm'], a=huesos[lado+'ForeArm'], m=huesos[lado+'Hand'];
+    if(b) hombros.push({p:tramo(b),c:a&&tramo(a),b,a,m,brazo:new TH.Vector3(),ante:new TH.Vector3(),lado:pos(b).x>0 ? 1 : -1});
   }
   const acompana = ({neko:.19, kitsune:.20, zumian:.11, kappa:.16, monje:.045, buda:.043,
     grulla:.047, fenix:.054, tengu:.061, geisha:.038, samurai:.16, kodama:.15, raijin:.056})[id] || .115;
+  // Recorrido del hombro y doblez del codo (radianes), medidos en cada malla.
+  const [braceo,codos] = braceos[id] || braceos.otro;
   // Las túnicas y las formas de una pieza admiten menos apertura. La
   // rodilla de las figuras de patas cortas recoge antes el pie que avanza.
   const margen = ({monje:.19,buda:.22,geisha:.32,yukata:.36,abuelo:.54,shafu:.55,
@@ -736,6 +741,12 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   const muestra = (a, fase) => {
     if (!ciclos.has(a)) ciclos.set(a,pies.map(()=>({cos:0,sen:0,min:Infinity,max:-Infinity})));
     const lista = ciclos.get(a), ang = fase * TAU;
+    // Dirección media de cada brazo al andar. Con ella el braceo va de
+    // adelante atrás también en los cuerpos que llevan los brazos abiertos.
+    if (a===actos.walk) for(const o of hombros) if(o.a&&o.m) {
+      const s=pos(o.b), c=pos(o.a), w=pos(o.m);
+      o.ante.add(w.sub(c)); o.brazo.add(c.sub(s));
+    }
     for (let i=0;i<2;i++) {
       const z = pies[i].pie.matrixWorld.elements[14], f = lista[i];
       f.min = Math.min(f.min,z); f.max = Math.max(f.max,z);
@@ -750,6 +761,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
       ciclos.delete(a);
       return original;
     }
+    if (!ejes && a===actos.walk) { ejes=true; ejesBrazo(); }
     let recorrido = 0;
     for (let i=0;i<2;i++) {
       const f=lista[i], largo=pies[i].largo;
@@ -764,7 +776,22 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     lista.listo = true;
     return velocidad>0 ? velocidad : original;
   };
-  let aplicado=false, carga=0, curva=0, inercia=0, torsion=0, repartoSaludo=0;
+  const ejesBrazo=()=>{
+    const frente=new TH.Vector3(0,0,1);
+    for(const o of hombros) {
+      if(!o.c || !(o.brazo.lengthSq()>1e-8) || !(o.ante.lengthSq()>1e-8)) continue;
+      const base=o.b.parent.getWorldQuaternion(new TH.Quaternion()).invert();
+      const eje=o.brazo.normalize().cross(frente);
+      if(eje.lengthSq()<.05) continue;
+      o.p.eje.copy(eje.normalize()).applyQuaternion(base);
+      // El codo dobla hacia delante y un poco hacia arriba.
+      const doble=o.ante.normalize().cross(frente.clone().setY(.45).normalize());
+      if(doble.lengthSq()>.05) o.c.eje.copy(doble.normalize()).applyQuaternion(o.b.getWorldQuaternion(new TH.Quaternion()).invert());
+      else o.c=null;
+      o.propio=true;
+    }
+  };
+  let ejes=false, aplicado=false, carga=0, curva=0, inercia=0, torsion=0, repartoSaludo=0;
   // La altura final del recorrido incluye los puentes y el rodeo de otro
   // jugador. Tomar su desplazamiento real en lugar de suponer que el
   // desnivel es constante hasta la casilla siguiente.
@@ -879,7 +906,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     p.b.quaternion.premultiply(q.setFromAxisAngle(p.eje,ang)).normalize();
     p.final.copy(p.b.quaternion);
   };
-  const gesto = {avance:0,banco:0,retardo:0,vaiven:0,curva:0};
+  const gesto = {peso:0,correr:0,avance:0,banco:0,retardo:0,vaiven:0,curva:0};
   const tick = (dt,activos,dV,giro,premio) => {
     if (!dt || g.userData.ride || g.userData.post) {
       terreno(0,0,0,true);
@@ -1002,6 +1029,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     gesto.retardo=-.116*torsion*peso*k;
     gesto.vaiven=vaiven*(.61+.39*correr);
     gesto.curva=curva*peso*k;
+    gesto.peso=peso; gesto.correr=correr;
     gesto.palmas=recoge*pausa*palmas;
     return gesto;
   };
@@ -1009,7 +1037,16 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   // siguiente mezcla. Los dedos y las muñecas conservan el agarre.
   const cruzar = () => {
     if (!aplicado) return;
-    for(const {p,lado} of hombros) girar(p,acompana*lado*(gesto.vaiven+.41*gesto.curva)-gesto.palmas);
+    for(const o of hombros) {
+      const {p,c,lado}=o;
+      // El pepino del kappa está unido al cuerpo: ese brazo solo acompaña.
+      if(!o.propio || id==='kappa' && lado<0) { girar(p,acompana*lado*(gesto.vaiven+.41*gesto.curva)-gesto.palmas); continue; }
+      // Brazo contrario a la pierna que avanza. En carrera los codos se
+      // recogen y el recorrido crece; al soltar la palanca se apaga con el paso.
+      const va=-lado*(gesto.vaiven+.41*gesto.curva);
+      girar(p,braceo*(1+.35*gesto.correr)*va+gesto.palmas);
+      if(c) girar(c,codos*(gesto.peso*(.25+.75*gesto.correr)+.45*va));
+    }
   };
   return { muestra,ritmo,tick,cruzar,plantar,undo };
 };

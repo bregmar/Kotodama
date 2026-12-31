@@ -6,8 +6,7 @@
 const G = K.games = K.games || {}; const T = () => window.THREE;
 const A = G.FZ_ANIM = { ARM: 38, DAMP: { Hips: .7, Spine02: .45, Spine01: .45, Spine: .45, neck: .4, Head: .4 }, on: localStorage.kFzAnim !== '0', skip: ['monje', 'buda', 'tanuki'] };
 // nuestro nombre → [paquete, animación(es)]. Las propias de cada personaje (shiko, push, wave, bow) se quedan.
-A.MAP = { idle: [1, 'Idle_Loop'], walk: [1, 'Walk_Loop'], run: [1, 'Jog_Fwd_Loop'], dance: [1, 'Dance_Loop'], fall: [2, 'Hit_Knockback'], throw: [2, 'OverhandThrow'], punch: [1, 'Punch_Cross'], hurt: [1, 'Hit_Chest'], push: [1, 'Push_Loop', { keep: 1 }],
-  jump: [1, ['Jump_Start', 'Jump_Loop', 'Jump_Land'], { arc: .55 }] }; // el salto del paquete no despega: se le suma un arco a la cadera
+A.MAP = { idle: [1, 'Idle_Loop'], walk: [1, 'Walk_Loop'], run: [1, 'Jog_Fwd_Loop'], dance: [1, 'Dance_Loop'], fall: [2, 'Hit_Knockback'], push: [1, 'Push_Loop', { keep: 1 }] }; // jump, hurt, punch y throw se hacen aquí (acciones)
 const BONES = { 1: { 'DEF-hips': 'Hips', 'DEF-spine.001': 'Spine02', 'DEF-spine.002': 'Spine01', 'DEF-spine.003': 'Spine', 'DEF-neck': 'neck', 'DEF-head': 'Head' },
   2: { pelvis: 'Hips', spine_01: 'Spine02', spine_02: 'Spine01', spine_03: 'Spine', neck_01: 'neck', Head: 'Head' } };
 [['shoulder', 'Shoulder'], ['upper_arm', 'Arm'], ['forearm', 'ForeArm'], ['hand', 'Hand'], ['thigh', 'UpLeg'], ['shin', 'Leg'], ['foot', 'Foot'], ['toe', 'ToeBase']].forEach(([a, b]) => { BONES[1][`DEF-${a}.L`] = 'Left' + b; BONES[1][`DEF-${a}.R`] = 'Right' + b; });
@@ -263,35 +262,104 @@ const golpe = [A.GOLPE.fin, (t, q, piernas, id) => {
 // Mario 2026-12-31: que los dedos no se deformen al saltar. Medido por
 // personaje. codo: cuánto acompaña el antebrazo al brazo [izquierdo, derecho]
 // (1 = de una pieza). calma: cuánto se queda cada brazo en su postura inicial
-// (molde: en la postura en que se modeló, sin doblez). baja: cuánto se agacha antes de saltar. salto: cuánto
-// del gesto original conservan las piernas en el clip «jump».
-const cuidaBase = { baja: .6, salto: .6 };
+// (molde: en la postura en que se modeló, sin doblez). baja: cuánto dobla las piernas al agacharse y saltar.
+const cuidaBase = { baja: .6 };
 A.CUIDA = {
-  kappa: { codo: [.3, .3], calma: [0, .92], molde: true, baja: .45, salto: .5 }, // el pepino está unido al cuerpo: ese brazo casi no se mueve
-  grulla: { calma: [.4, .4], baja: .6, salto: .6 }, ryu: { calma: [.3, .3], baja: .6, salto: .6 },
-  raijin: { codo: [.6, .6], baja: .4, salto: .5 },
-  neko: { codo: [.3, .3], baja: .55, salto: .55 },
-  kitsune: { calma: [.15, .3], baja: .45, salto: .5 }, komaun: { baja: .3, salto: .4 },
-  geisha: { codo: [.3, .3], baja: .35, salto: .4 }, fenix: { baja: .5, salto: .35 },
-  zumian: { baja: .5, salto: .45 }, samurai: { baja: .55, salto: .55 },
-  buda: { codo: [.35, .35], baja: .35, salto: .6 }, monje: { codo: [.4, .4], baja: .4, salto: .6 }
+  kappa: { codo: [.3, .3], calma: [0, .92], molde: true, baja: .45 }, // el pepino está unido al cuerpo: ese brazo casi no se mueve
+  grulla: { calma: [.4, .4], baja: .6 }, ryu: { calma: [.3, .3], baja: .6 },
+  raijin: { codo: [.6, .6], baja: .4 },
+  neko: { codo: [.3, .3], baja: .55 },
+  kitsune: { calma: [.15, .3], baja: .45 }, komaun: { baja: .3 },
+  geisha: { codo: [.3, .3], baja: .35 }, fenix: { baja: .5 },
+  zumian: { baja: .5 }, samurai: { baja: .55 },
+  buda: { codo: [.35, .35], baja: .35 }, monje: { codo: [.4, .4], baja: .4 }
 };
 const cuida = id => A.CUIDA[id] || cuidaBase;
-A.cuidaSalto = (clips, id) => {
-  const f = cuida(id).salto, clip = clips.find(c => c.name === 'jump'), idle = clips.find(c => c.name === 'idle');
-  if (f === undefined || !clip || !idle || clip.cuidado) return;
-  clip.cuidado = true;
-  const TH = T(), a = new TH.Quaternion(), b = new TH.Quaternion(), c = new TH.Quaternion();
-  for (const tr of clip.tracks) {
-    if (!/(UpLeg|Leg|Foot|ToeBase)\.quaternion$/.test(tr.name)) continue;
-    const base = idle.tracks.find(x => x.name === tr.name); if (!base) continue;
-    a.fromArray(base.values);
-    tr.values = tr.values.slice();
-    for (let i = 0; i < tr.values.length; i += 4) b.copy(a).slerp(c.fromArray(tr.values, i), f).toArray(tr.values, i);
+// ---------- acciones de juego (Mario 2026-12-31: mejores movimientos en tablero y minijuegos) ----------
+// Los clips del paquete para saltar, golpear, lanzar y recibir un golpe casi
+// no se leían en cuerpos cabezones: brazos quietos y solo un ladeo. Estas
+// siluetas son del juego. Preparación corta, acción clara y recuperación.
+// El cuerpo se inclina entero desde la cadera (giro rígido, no estira tela).
+A.ACCIONES = { jump: 1.0, hurt: .62, punch: .62, throw: .9 };
+const tramoT = (t, a, b) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+const onda = (t, a, b, c) => tramoT(t, a, b) - tramoT(t, b, c);
+// Postura desde la guardia natural (brazos a -63°, antebrazos a -56°).
+// brazos: [hombro, codo, frente del hombro, frente del codo] en grados que se
+// suman; piernas: [adelanta el muslo, dobla la rodilla] en radianes.
+const postura = (q, piernas, id, c) => {
+  const cuerpo = q('y', c.giro || 0).multiply(q('x', c.pecho || 0)).multiply(q('z', c.lado || 0));
+  const pose = { hip: c.hip || 0, Hips: cuerpo, Head: cuerpo.clone().multiply(q('x', c.cabeza || 0)).multiply(q('z', c.ladeo || 0)) };
+  const blando = cuida(id).baja, aj = alcance[id] || [0, 0, 0]; let baja = 0;
+  for (const [signo, p] of [[1, 'Left'], [-1, 'Right']]) {
+    const [h, k, fh, fk] = c[p];
+    const sube = Math.max(0, Math.min(1, h / 110)); // cuanto más arriba, más se respeta el alcance de cada malla
+    pose[p + 'Arm'] = cuerpo.clone().multiply(q('y', signo * (-12 - fh) * DEG)).multiply(q('z', signo * (-63 + h + aj[0] * sube) * DEG));
+    pose[p + 'ForeArm'] = cuerpo.clone().multiply(q('y', -signo * (27 + fk) * DEG)).multiply(q('z', signo * (-56 + k + aj[1] * sube) * DEG));
+    const l = piernas[p]; if (!l) continue;
+    const [m, r] = c['p' + p], muslo = -m * blando, rodilla = r * blando;
+    const base = c.suelto ? cuerpo : q('x', 0);
+    pose[p + 'UpLeg'] = base.clone().multiply(q('x', muslo));
+    pose[p + 'Leg'] = base.clone().multiply(q('x', muslo + rodilla));
+    pose[p + 'Foot'] = base.clone().multiply(q('x', (c.suelto ? .35 : 0) * (muslo + rodilla)));
+    baja += .5 * (l.muslo * (1 - Math.cos(muslo)) + l.tibia * (1 - Math.cos(muslo + rodilla)));
   }
+  if (!c.suelto) pose.hip -= baja;
+  return pose;
+};
+const acciones = {
+  // 0–0,14 se agacha · 0,14–0,72 vuela (brazos arriba, luego abiertos) · recibe el suelo con las rodillas
+  jump: [A.ACCIONES.jump, (t, q, piernas, id) => {
+    const [tipo, guia] = perfilVictoria(id), calma = tipo === 'reverencia' || tipo === 'abanico' ? .62 : 1;
+    const carga = onda(t, 0, .09, .2), sube = onda(t, .1, .3, .6), abre = onda(t, .36, .6, .82), cae = onda(t, .68, .8, 1);
+    const u = Math.min(1, Math.max(0, (t - .13) / .6)), aire = tramoT(t, .12, .24) * (1 - tramoT(t, .6, .74));
+    const c = { hip: .5 * calma * 4 * u * (1 - u), pecho: .13 * carga - .09 * sube + .05 * abre + .12 * cae,
+      cabeza: -.1 * sube + .1 * abre + .07 * cae, lado: guia * .05 * aire, giro: guia * .1 * aire };
+    for (const [signo, p] of [[1, 'Left'], [-1, 'Right']]) {
+      const lider = signo === guia, a = calma * (lider ? 1 : .82);
+      c[p] = [-6 * carga + 104 * a * sube + 62 * a * abre + 20 * cae, 26 * carga + 112 * a * sube + 58 * a * abre + 26 * cae, -14 * carga + 10 * sube, 26 * carga + 12 * sube];
+      const pliega = aire * (lider ? .8 : .28) * calma;
+      c['p' + p] = [.5 * carga + pliega + .52 * cae, .95 * carga + aire * (lider ? 1.25 : .85) * calma + 1.0 * cae];
+    }
+    return postura(q, piernas, id, c);
+  }],
+  // Encoge y se va hacia atrás; los brazos llegan tarde y vuelve con un rebote
+  hurt: [A.ACCIONES.hurt, (t, q, piernas, id) => {
+    const guia = perfilVictoria(id)[1], golpe = onda(t, 0, .09, .4), sigue = onda(t, .03, .17, .52), vuelve = onda(t, .3, .43, .62);
+    const c = { pecho: -.3 * golpe + .13 * vuelve, cabeza: .26 * golpe - .12 * sigue, lado: guia * .1 * golpe, giro: guia * .2 * golpe, ladeo: guia * .1 * sigue, hip: .05 * golpe };
+    for (const [signo, p] of [[1, 'Left'], [-1, 'Right']]) {
+      const a = signo === guia ? 1 : .72;
+      c[p] = [66 * a * sigue + 8 * vuelve, 74 * a * sigue + 20 * vuelve, 0, 30 * golpe + 18 * vuelve];
+      c['p' + p] = signo === guia ? [.62 * golpe + .18 * vuelve, .75 * golpe + .36 * vuelve] : [.14 * golpe + .18 * vuelve, .3 * golpe + .36 * vuelve];
+    }
+    return postura(q, piernas, id, c);
+  }],
+  // Recoge el puño con la cadera, lo suelta al frente y se queda un instante
+  punch: [A.ACCIONES.punch, (t, q, piernas, id) => {
+    const [tipo, guia] = perfilVictoria(id), mano = tipo === 'abanico' ? 1 : guia;
+    const carga = onda(t, 0, .13, .22), pega = tramoT(t, .15, .24) - tramoT(t, .36, .6);
+    const c = { giro: mano * (.34 * carga - .42 * pega), pecho: .03 * carga + .13 * pega, cabeza: -.05 * pega, hip: 0 };
+    for (const [signo, p] of [[1, 'Left'], [-1, 'Right']]) {
+      c[p] = signo === mano ? [18 * carga + 54 * pega, 62 * carga + 50 * pega, -26 * carga + 66 * pega, 20 * carga + 52 * pega]
+        : [16 * carga + 6 * pega, 48 * carga + 40 * pega, 16 * carga - 18 * pega, 40 * carga + 22 * pega];
+      c['p' + p] = signo === mano ? [.1 * carga - .12 * pega, .4 * carga + .1 * pega] : [.26 * carga + .42 * pega, .4 * carga + .62 * pega];
+    }
+    return postura(q, piernas, id, c);
+  }],
+  // Lleva la mano atrás y arriba, gira la cadera y suelta por encima
+  throw: [A.ACCIONES.throw, (t, q, piernas, id) => {
+    const [tipo, guia] = perfilVictoria(id), mano = tipo === 'abanico' ? 1 : guia;
+    const carga = onda(t, 0, .26, .4), suelta = onda(t, .3, .42, .8);
+    const c = { giro: mano * (.36 * carga - .4 * suelta), pecho: -.14 * carga + .24 * suelta, cabeza: .08 * carga - .12 * suelta, hip: 0 };
+    for (const [signo, p] of [[1, 'Left'], [-1, 'Right']]) {
+      c[p] = signo === mano ? [88 * carga + 46 * suelta, 118 * carga + 34 * suelta, -34 * carga + 60 * suelta, -30 * carga + 58 * suelta]
+        : [56 * carga + 8 * suelta, 58 * carga + 26 * suelta, 40 * carga - 16 * suelta, 24 * carga + 20 * suelta];
+      c['p' + p] = signo === mano ? [.05 * carga - .1 * suelta, .34 * carga + .16 * suelta] : [.5 * carga + .34 * suelta, .62 * carga + .56 * suelta];
+    }
+    return postura(q, piernas, id, c);
+  }]
 };
 const PROC = {
-  listo, golpe,
+  listo, golpe, ...acciones,
   triunfoL: victoria(1), triunfoR: victoria(-1), orgullo: victoria(0),
   banzai: [2.4, (t, q) => { const p = Math.sin(Math.PI * t / .8) ** 2, a = (68 + 18 * p) * DEG; return { LeftArm: q('z', a), RightArm: q('z', -a), Head: q('x', -12 * DEG * p), hip: .14 * p }; }],
   fist: [2.4, (t, q) => { const p = (Math.sin(Math.PI * 2 * t / .8 - Math.PI / 2) + 1) / 2; return { RightArm: q('z', -(25 + 65 * p) * DEG), RightForeArm: q('z', -(115 + 45 * p) * DEG), LeftArm: q('z', -62 * DEG), Spine: q('x', -8 * DEG * p), hip: -.04 * p }; }],
@@ -322,7 +390,7 @@ const procs = (tgt, K3, fps = 30, soloVictoria = false, id) => { const TH = T(),
     };
   }
   for (const [name, [dur, fn]] of Object.entries(PROC)) {
-    if (soloVictoria && name !== 'listo' && name !== 'golpe' && (name === "spin" || !A.CHEERS.includes(name))) continue;
+    if (soloVictoria && name !== 'listo' && name !== 'golpe' && !A.ACCIONES[name] && (name === "spin" || !A.CHEERS.includes(name))) continue;
     // Los huesos que el gesto no mueve quedan fijos: bastan dos claves. Solo se
     // calculan los que se mueven y sus padres (carga y memoria a la mitad).
     const { codo, calma, molde } = cuida(id), P0 = calma && fn(0, q, piernas, id);
@@ -406,7 +474,7 @@ A.apply = async (gl, k) => { if (!A.on || !gl || !gl.animations.length) return f
     if (k === 'monje' || k === 'buda') {
       const cache = A._victorias || (A._victorias = new Map());
       if (!cache.has(k)) cache.set(k, Object.values(procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }, 30, true, k)));
-      gl.animations = gl.animations.concat(cache.get(k));
+      const propias = cache.get(k); gl.animations = gl.animations.filter(c => !propias.some(p => p.name === c.name)).concat(propias);
     }
     return false;
   }
