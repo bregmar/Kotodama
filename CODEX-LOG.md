@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1062](https://github.com/bregmar/Kotodama/pull/1062) · Apple TV · Dos canchas y una sola decisión por tiro
+
+Fútbol del Cometa da el gol solo en una zona sin defensa. El muro del Fuji conserva la eliminación. Aviso de juego limpio en ambos idiomas. Probé las cuatro posiciones del delantero, mandos mezclados, tiempos de espera y 400 000 partidas de lógica. La exportación pasó con 222 guiones. Falta observarlo en una tele con cuatro mandos.
+
 ## 2026-12-31 · [PR #1061](https://github.com/bregmar/Kotodama/pull/1061) · Shibuya · Ocho direcciones y Pozo de luna
 
 En fiesta-pixel-3d.js se iluminan 21 personajes de la cabina sobre el tablero de fiesta-pixel-ciudad.js y solo en Pozo de luna del salón. El módulo lee una hoja compacta por actor desde img/fiesta/pixel3d. Exportar/juego.sh las copia para tvOS. Tanuki y Hakuryū conservan el dibujo anterior. La trama, los choques y la puntuación no cambian. Pasaron las pruebas de los 35 arcade, ocho direcciones, liberación de hojas, capturas y 222 guiones del exportador, horno 64cfaa9e50. Comprobar la fluidez del farol en la tele. Pendiente el visto bueno de Mario antes de extenderlo.

@@ -10,6 +10,10 @@ Mario pidió a Codex integrar y enviar esta tanda de Apple TV. Incluye #1042 a #
 
 En fiesta-pixel-3d.js se iluminan 21 personajes de la cabina sobre el tablero de fiesta-pixel-ciudad.js y solo en Pozo de luna del salón. El módulo lee una hoja compacta por actor desde img/fiesta/pixel3d. Exportar/juego.sh las copia para tvOS. Tanuki y Hakuryū conservan el dibujo anterior. La trama, los choques y la puntuación no cambian. Pasaron las pruebas de los 35 arcade, ocho direcciones, liberación de hojas, capturas y 222 guiones del exportador, horno 64cfaa9e50. Comprobar la fluidez del farol en la tele. Pendiente el visto bueno de Mario antes de extenderlo.
 
+### PR #1062 · Apple TV · Dos canchas y una sola decisión por tiro
+
+Fútbol del Cometa da el gol solo en una zona sin defensa. El muro del Fuji conserva la eliminación. Aviso de juego limpio en ambos idiomas. Probé las cuatro posiciones del delantero, mandos mezclados, tiempos de espera y 400 000 partidas de lógica. La exportación pasó con 222 guiones. Falta observarlo en una tele con cuatro mandos.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
@@ -29,7 +33,7 @@ En fiesta-pixel-3d.js se iluminan 21 personajes de la cabina sobre el tablero de
 | `estelas.py` y `estelas.js` | viajes del tablero, huellas del ciervo de Nara y rayo compartido con Nube Veloz |
 | `continuidad.py` | límite de giro de las articulaciones al cambiar de gesto |
 | `vestuario.py` y `App/motor/vestuario.js` | ropa temporal de prueba, pañuelos de retratos y sprites de arcade |
-| `App/motor/cometa.js` y `cometa.css` | Fútbol del Cometa, solo Apple TV |
+| `App/motor/cometa.js` y `cometa.css` | Fútbol del Cometa y El muro del Fuji, solo Apple TV |
 | `horno.py` | cuentas largas de tableros y personajes que se leen ya hechas |
 | `fluidez.py`, `esperas.py`, `carga.py` | tirones, cortinas, pantalla de carga, modelos preparados mientras se leen las instrucciones |
 | `mandos.py`, `elige.py`, `apuesta.py` | botones según el control, selección con varios controles a la vez, apuesta en la casilla VS |
@@ -42,7 +46,7 @@ En fiesta-pixel-3d.js se iluminan 21 personajes de la cabina sobre el tablero de
 1. Codex trabaja en `codex/<tema>` desde `main` y abre el PR sin unirlo, con el resultado de `revisa.sh`.
    Si Mario le pide a Codex que publique, Codex mismo sube la versión y une el PR, con los pasos de «Publicar la web» de `AGENTS.md`.
 2. Si no lo publicó Codex, Claude lo revisa, sube la versión web y lo une a `main`. Después Claude pasa `main` a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
-3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 89 minijuegos en dos lotes de 45 y 44 y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `64cfaa9e50`. Sin horno la app funciona, pero abre más despacio.
+3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 90 minijuegos en dos lotes de 45 y 45 y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `64cfaa9e50`. Sin horno la app funciona, pero abre más despacio.
 4. Envío: sumar uno a `ENVIO.txt` y subirlo a esa rama (`fiesta-testflight.yml`). Para ver el estado: sumar uno a `GRUPO.txt` (`fiesta-grupo.yml`). Los siguientes son `ENVIO.txt` = 11 y `GRUPO.txt` = 19.
 
 Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los hace Claude: Codex no cambia `ENVIO.txt`, `GRUPO.txt` ni `MOTOR.txt`, y no sube nada a la rama de Claude. Así no salen dos envíos a la vez.

@@ -17,3 +17,7 @@
 .fc-fila small{color:#ffdf95;font-size:1.16vw}
 #fzov .fc-fila.listo{background:#13434a}
 #fzov .fc-fila.fuera section{visibility:hidden}
+
+#fzov .fc-pads.cuatro .fc-fila button{width:2.6vw}
+#fzov .fc-pads.cuatro .fc-fila section{gap:.21vw}
+#fzov .fc-pads.cuatro .fc-fila>div{width:5.8vw}
