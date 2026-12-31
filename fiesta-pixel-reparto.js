@@ -239,14 +239,14 @@ F.pintar=(ctx,pj,x,y,alto=48,pose='idle',tiempo=0,d=1)=>{
   const n=pose==='correr'?6:8,f=Math.floor(tiempo*(pose==='correr'?12:4))%n;
   const clave=pj+'/'+pose+'/'+f;
   if(!hojas.has(clave)){
-    if(hojas.size>=92){
+    if(hojas.size>=180){
       const k=hojas.keys().next().value;
       hojas.get(k).width=0;hojas.delete(k);
     }
     hojas.set(clave,dibujo(pj,pose,f));
   }
   const s=alto/44;
-  ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(x),Math.round(y));
+  ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(x*2)/2,Math.round(y*2)/2);
   ctx.scale(d<0?-s:s,s);ctx.drawImage(hojas.get(clave),-24,-45);ctx.restore();
 };
 F.limpiar=()=>{for(const h of hojas.values())h.width=0;hojas.clear();};

@@ -16,6 +16,7 @@ const oro='#ffd864', blanco='#fff8de', tinta='#19122e', coral='#ff6275', aqua='#
 const limitar=(x,a,b)=>Math.max(a,Math.min(b,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const circulo=Math.PI*2;
+const comunes=['punto','perfecto','mal'],notas=[1,1.122,1.26,1.498,1.682,2];
 function simular(id,jugadores,semilla=777,sonar=()=>{}) {
   const {ficha,crear}=retos[id];
   const n=jugadores.length;
@@ -28,14 +29,22 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
     tecla:{},mente:{},pulso:false,pulsado:false,proximo:0,mirar:1
   }));
   const confeti=[],rotulos=[],ecos=[];
+  let temblor=0,quieto=0;
   const A={id,n,p,ficha,azar,rango,dado,t:0,sonar,fin:false,
     ai:()=>({}),paso:()=>{},pintar:()=>{},
     chispas(x,y,c,k=9) {
       for(let j=0;j<k&&confeti.length<74;j++){
-        const a=circulo*j/k;
-        confeti.push({x,y,c,dx:Math.cos(a)*(24+j*4),dy:Math.sin(a)*(32+j*3)-19,t:.38});
+        const a=circulo*j/k+j*.7,v=1+j%3*.45;
+        confeti.push({x,y,c,dx:Math.cos(a)*34*v,dy:Math.sin(a)*36*v-24,t:.34+j%4*.07});
       }
     },
+    // Voz de un efecto. Las compus suenan más bajo para que cada quien
+    // reconozca en la sala lo que hizo su propio personaje.
+    son(k,q,tono=1,vol=1){sonar(k,(q&&q.cpu?.35:1)*vol,tono);},
+    // Sacudida del dibujo (nunca de la física) y congelado breve de la
+    // simulación en los golpes grandes. Es igual para las cuatro plazas.
+    tiembla(k){if(!A.reducido)temblor=Math.max(temblor,k);},
+    pausa(s){quieto=Math.max(quieto,s);},
     // Cada impacto se registra una vez en el paso fijo. Los fotogramas pueden
     // omitirse o repetirse sin sortear nada ni cambiar la trayectoria siguiente.
     efecto(x,y,c,tipo='luz',radio=17){
@@ -48,15 +57,37 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       A.jugada?.(q,v,fx,fy);
       q.ultimoCambio=v;
       q.destello=.38;
-      if(rotulos.length<18)rotulos.push({x:limitar(x,16,W-16),y:limitar(y,26,H-9),s:(v>0?'+':'')+v,c:v>0?oro:coral,t:.68});
-      A.chispas(x,y,v>0?q.color:coral);
-      sonar(v>0?650+q.i*72:178);
+      q.racha=v>0?(q.racha||0)+1:0;
+      const gordo=v>=3;
+      if(rotulos.length<18)rotulos.push({x:limitar(x,16,W-16),y:limitar(y,26,H-9),s:(v>0?'+':'')+v,c:v>0?gordo?blanco:oro:coral,t:.72,k:gordo?13:10});
+      A.chispas(x,y,v>0?q.color:coral,gordo?14:8);
+      if(gordo)A.chispas(x,y,oro,8);
+      const voz=R.voces?.[id]||comunes,k=voz[v<0?2:gordo?1:0];
+      // La moneda sube de nota con la racha: se oye que vas bien.
+      const nota=notas[Math.min(notas.length-1,q.racha-1)]||1;
+      A.son(k,q,k==='punto'?nota:1);
+      if(v>0&&k!=='punto'&&k!=='perfecto')A.son('punto',q,nota,.45);
+    },
+    // Cinco aciertos seguidos dan dos puntos más.
+    bono(q,x,y){
+      const k=q.racha;
+      if(k<5||k%5)return;
+      A.sumar(q,2,x,y-13);q.racha=k;
+      const r=rotulos[rotulos.length-1];
+      if(r){r.s='¡Racha! +2';r.k=11;r.c=aqua;r.t=.95;r.x=limitar(x,40,W-40);}
+      A.son('racha',q);A.chispas(x,y,aqua,14);
     }
   };
   crear(A);
   function avanzar(dt,entradas,demostracion=false) {
     if(A.fin)return;
-    A.t+=dt;
+    if(quieto>0){
+      // El reloj también espera. Un toque dado aquí se cumple al soltar.
+      quieto-=dt;temblor=Math.max(0,temblor-dt*14);
+      for(const q of p)if(entradas[q.i]?.a&&!q.pulsado)q.guardado=true;
+      return;
+    }
+    A.t+=dt;temblor=Math.max(0,temblor-dt*14);
     for(const q of p){
       if(q.cpu||demostracion){
         // Solo ve el estado de ahora. Una intención a la vez con la
@@ -72,7 +103,8 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
         }
         q.tecla=q.mente;
       } else q.tecla=entradas[q.i]||{};
-      const {x=0,y=0,a=false}=q.tecla;
+      const {x=0,y=0}=q.tecla,a=q.tecla.a||q.guardado&&!q.cpu;
+      q.guardado=false;
       q.dx=limitar(x,-1,1);q.dy=limitar(y,-1,1);
       if(Math.abs(q.dx)>.1)q.mirar=Math.sign(q.dx);
       q.pulso=a&&!q.pulsado;q.pulsado=!!a;
@@ -82,18 +114,21 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
     A.paso(dt);
     for(let i=ecos.length-1;i>=0;i--)if(A.t-ecos[i].inicio>=.38)ecos.splice(i,1);
     for(let i=confeti.length-1;i>=0;i--){
-      const k=confeti[i];k.t-=dt;k.x+=k.dx*dt;k.y+=k.dy*dt;k.dy+=175*dt;
+      const k=confeti[i];k.t-=dt;k.x+=k.dx*dt;k.y+=k.dy*dt;k.dy+=190*dt;
       if(k.t<=0)confeti.splice(i,1);
     }
     for(let i=rotulos.length-1;i>=0;i--){
-      const k=rotulos[i];k.t-=dt;k.y-=18*dt;
+      const k=rotulos[i];k.t-=dt;k.y-=(k.t>.5?52:9)*dt;
       if(k.t<=0)rotulos.splice(i,1);
     }
     if(A.t+1e-7>=ficha.segs)A.fin=true;
   }
   A.avanzar=avanzar;
   A.dibujar=(g)=>{
-    if(!A.reducido)for(let i=0;i<22;i++){
+    const mueve=temblor>.2;
+    g.quieto=A.reducido;
+    if(mueve){g.c.save();g.c.translate(Math.round(Math.sin(A.t*71)*temblor),Math.round(Math.cos(A.t*57)*temblor));}
+    if(!A.reducido)for(let i=0;i<12;i++){
       const a=A.t*(.67+i%4*.24)+i;
       const x=i*71%W+Math.sin(a)*14,y=i*57%H+Math.cos(a)*7;
       g.r(x,y,i%4?1:2,1,i%3?'#ffe8ae8a':'#a1fef480');
@@ -103,9 +138,10 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       const u=(A.t-e.inicio)/.38,d=e.radio*(1-(1-u)**2),a=1-u;
       const {tipo,x,y,c}=e;
       if(tipo==='onda'||tipo==='agua'){
-        for(let i=0;i<34;i++){
-          const b=circulo*i/34;
-          g.r(x+Math.cos(b)*d,y+Math.sin(b)*d*(tipo==='agua'?.45:1),2,1,a>.5?blanco:c);
+        if(tipo==='onda'){g.aro(x,y,d,a>.5?blanco:c);if(d>9)g.aro(x,y,d-5,c);}
+        else for(let i=0;i<22;i++){
+          const b=circulo*i/22;
+          g.r(x+Math.cos(b)*d,y+Math.sin(b)*d*.45,3,1,a>.5?blanco:c);
         }
       }else if(tipo==='hojas'){
         for(let i=0;i<7;i++){
@@ -121,8 +157,10 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
         if(u<.32)g.luz(x,y,blanco,5);
       }
     }
-    if(!A.reducido)for(const k of confeti)g.r(k.x,k.y,2,2,k.c);
-    for(const k of rotulos)g.texto(k.s,k.x,k.y,k.c,10);
+    // Cada chispa nace blanca, toma el color del jugador y se apaga pequeña.
+    if(!A.reducido)for(const k of confeti){const m=k.t>.26?3:k.t>.12?2:1;g.r(k.x,k.y,m,m,k.t>.33?blanco:k.c);}
+    for(const k of rotulos)g.texto(k.s,k.x,k.y,k.c,k.t>.63&&!A.reducido?k.k+5:k.k);
+    if(mueve)g.c.restore();
   };
   return A;
 }
@@ -141,25 +179,74 @@ const paletas={
   nieve:['#245884','#8fcbd1','#fff2c2','#7387ac','#364c83','#18345f'],
   bosque:['#15565e','#5eac81','#f8df87','#247967','#1b544f','#173a44']
 };
-// Pincel en píxeles lógicos. Se dibuja el fondo una vez por partida.
-function pincel(c) {
-  c.imageSmoothingEnabled=false;c.textAlign='center';c.textBaseline='middle';
-  function r(x,y,w,h,color){
-    c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
+// Tramos de un aro y de un disco, calculados una sola vez por radio: el dibujo
+// de cada cuadro solo recorre rectángulos ya unidos.
+const aros=new Map(),discos=new Map();
+function tramosAro(t){
+  let v=aros.get(t);
+  if(v)return v;
+  const filas=new Map(),n=Math.ceil(7*t);
+  for(let i=0;i<n;i++){
+    const a=circulo*i/n,x=Math.round(t*Math.cos(a)),y=Math.round(t*Math.sin(a));
+    if(!filas.has(y))filas.set(y,new Set());
+    filas.get(y).add(x);
   }
-  function linea(x,y,u,v,color,k=1){
-    const n=Math.max(1,Math.ceil(Math.max(Math.abs(x-u),Math.abs(y-v))));
-    for(let i=0;i<=n;i++)r(x+(u-x)*i/n,y+(v-y)*i/n,k,k,color);
-  }
-  function disco(x,y,t,color){
-    for(let i=-Math.floor(t);i<=t;i++){
-      const a=Math.floor(Math.sqrt(t*t-i*i));
-      r(x-a,y+i,2*a+1,1,color);
+  v=[];
+  const abiertos=new Map();
+  for(const y of [...filas.keys()].sort((a,b)=>a-b)){
+    const xs=[...filas.get(y)].sort((a,b)=>a-b);
+    for(let i=0;i<xs.length;){
+      let j=i;while(xs[j+1]===xs[j]+1)j++;
+      const x=xs[i],w=j-i+1,k=x+','+w,ant=abiertos.get(k);
+      if(ant!==undefined&&v[ant+1]+v[ant+3]===y)v[ant+3]++;
+      else{abiertos.set(k,v.length);v.push(x,y,w,1);}
+      i=j+1;
     }
   }
+  aros.set(t,v);return v;
+}
+function tramosDisco(t){
+  let v=discos.get(t);
+  if(v)return v;
+  v=[];
+  const m=Math.floor(t),ancho=i=>Math.floor(Math.sqrt(Math.max(0,t*t-i*i)));
+  for(let i=-m;i<=m;){
+    const a=ancho(i);let j=i;
+    while(j<m&&ancho(j+1)===a)j++;
+    v.push(-a,i,2*a+1,j-i+1);i=j+1;
+  }
+  discos.set(t,v);return v;
+}
+// Pincel en píxeles lógicos. Se dibuja el fondo una vez por partida. Con z=2
+// el lienzo tiene el doble de puntos: los personajes salen enteros, a su tamaño
+// real de 48 puntos, y el movimiento avanza de medio en medio píxel.
+function pincel(c,z=1) {
+  c.imageSmoothingEnabled=false;c.textAlign='center';c.textBaseline='middle';
+  function r(x,y,w,h,color){
+    c.fillStyle=color;c.fillRect(Math.round(x*z)/z,Math.round(y*z)/z,Math.round(w*z)/z,Math.round(h*z)/z);
+  }
+  function linea(x,y,u,v,color,k=1){
+    // Une los puntos de una misma fila o columna en un solo rectángulo.
+    const dx=u-x,dy=v-y,h=Math.abs(dx)>=Math.abs(dy),n=Math.max(1,Math.ceil(h?Math.abs(dx):Math.abs(dy)));
+    const s=(h?dx:dy)/n,m=(h?dy:dx)/n;
+    let desde=0,fila=0;
+    for(let i=1;i<=n+1;i++){
+      const f=i>n?NaN:Math.round(m*i);
+      if(f===fila)continue;
+      const a=(h?x:y)+Math.min(s*desde,s*(i-1)),l=Math.abs(s)*(i-1-desde)+k,b=(h?y:x)+fila;
+      if(h)r(a,b,l,k,color);else r(b,a,k,l,color);
+      desde=i;fila=f;
+    }
+  }
+  function disco(x,y,t,color){
+    if(t<0)return;
+    const v=tramosDisco(Math.round(t*4)/4);
+    for(let i=0;i<v.length;i+=4)r(x+v[i],y+v[i+1],v[i+2],v[i+3],color);
+  }
   function aro(x,y,t,color,k=1){
-    const n=Math.ceil(7*t);
-    for(let i=0;i<n;i++)r(x+t*Math.cos(i*circulo/n),y+t*Math.sin(i*circulo/n),k,k,color);
+    if(t<=0)return;
+    const v=tramosAro(Math.round(t*2)/2);
+    for(let i=0;i<v.length;i+=4)r(x+v[i],y+v[i+1],v[i+2]+k-1,v[i+3]+k-1,color);
   }
   function texto(s,x,y,col=blanco,t=9,max=305){
     c.font='900 '+t+'px system-ui,sans-serif';c.lineJoin='round';c.lineWidth=2.6;
@@ -176,8 +263,14 @@ function pincel(c) {
     disco(x,y,t+1,tinta);disco(x,y,t,col);r(x-t*.48,y-t*.48,Math.max(1,t*.54),Math.max(1,t*.4),blanco);
   }
   function pj(q,x=q.x,y=q.y,h=18,pose='idle',t=0) {
-    x=Math.round(x);y=Math.round(y);
-    r(x-7,y+1,15,2,tinta);r(x-6,y+1,13,1,q.color);
+    x=Math.round(x*z)/z;y=Math.round(y*z)/z;
+    const s=Math.max(7,Math.round(h*.34));
+    if(q.suelo==null){r(x-s,y+1,2*s+1,2,tinta);r(x-s+1,y+1,2*s-1,1,q.color);}
+    // Al sumar da un brinco. Al perder, tiembla. Es dibujo, no física.
+    if(!pj.quieto&&q.destello>0&&q.suelo==null){
+      if(q.ultimoCambio>0)y-=Math.round(Math.sin(Math.min(1,(.38-q.destello)/.3)*Math.PI)*h*.18);
+      else x+=Math.round(Math.sin(q.destello*70)*2);
+    }
     if(G.FZ_PIXEL?.pintar){
       c.save();G.FZ_PIXEL.pintar(c,q.pj,x,y,h,pose,t,q.mirar);c.restore();
     }else{
@@ -188,7 +281,7 @@ function pincel(c) {
       u(-4,-11,9,4,'#ffd4a9');u(-2,-11,1,2,tinta);u(3,-11,1,2,tinta);
       u(-5,-6,10,3,orojo);u(-2,-5,3,2,oro);u(-4,-2,3,2,q.borde);u(1,-2,3,2,q.borde);
     }
-    r(x-3,y-h-4,7,2,q.color);r(x-1,y-h-2,3,1,q.color);
+    if(q.suelo==null){r(x-4,y-h-5,9,4,tinta);r(x-3,y-h-4,7,2,q.color);r(x-1,y-h-2,3,1,q.color);}
   }
   function luz(x,y,col=blanco,t=3){
     r(x-t,y,t*2+1,1,col);r(x,y-t,1,2*t+1,col);
@@ -201,13 +294,13 @@ function pincel(c) {
     }
   }
   function arco(x,y,radio,proporcion,col){
-    const n=Math.ceil(radio*4),m=Math.round(n*limitar(proporcion,0,1));
+    const n=Math.ceil(radio*3.2),m=Math.round(n*limitar(proporcion,0,1));
     for(let i=0;i<m;i++){
       const a=circulo*i/n;
       r(x+Math.sin(a)*radio,y-Math.cos(a)*radio,2,2,col);
     }
   }
-  return {c,r,linea,disco,aro,texto,gema,bola,pj,luz,flecha,arco};
+  return {c,r,linea,disco,aro,texto,gema,bola,pj,luz,flecha,arco,get quieto(){return pj.quieto;},set quieto(v){pj.quieto=v;}};
 }
 function fondo(g,clima){
   const {r,disco,linea}=g, [alto,medio,bajo,f1,f2,f3]=paletas[clima];
@@ -256,5 +349,32 @@ function fondo(g,clima){
   for(let i=0;i<69;i++)r(i*43%W,150+(i*37)%38,3+i%22,1,i%2?'#fcce9377':'#aaddff66');
   r(0,0,W,H,'#160e2a44');
 }
-G.FZ_ARCADE={lista,juego,simular,resultado,pincel,fondo,W,H,colores,oro,blanco,tinta,coral,aqua,limitar,dist,circulo};
+// Capa guardada para lo que casi no cambia (baldosas, tierra de la mina). Una
+// por clave en toda la sesión; quien la pide después la recibe en blanco.
+const capas=new Map();
+function capa(clave,A,w=W,h=H){
+  if(typeof document==='undefined')return null;
+  let v=capas.get(clave);
+  if(!v){
+    const cv=document.createElement('canvas'),c=cv.getContext?.('2d');
+    if(!c)return null;
+    capas.set(clave,v={cv,g:null,de:null});
+  }
+  if(v.de!==A){v.de=A;v.cv.width=w;v.cv.height=h;v.g=pincel(v.cv.getContext('2d'));v.nueva=true;}
+  return v;
+}
+// Sello: una pieza fija (barril, farol, tejado) se pinta una vez y luego se
+// estampa entera. Las claves son pocas y conocidas, nunca valores continuos.
+const sellos=new Map();
+function sello(g,clave,x,y,w,h,pinta){
+  if(typeof document==='undefined'||!g.c.drawImage){pinta(g,x,y);return;}
+  const a=w>>1,b=h>>1;
+  let cv=sellos.get(clave);
+  if(!cv){
+    cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    pinta(pincel(cv.getContext('2d')),a,b);sellos.set(clave,cv);
+  }
+  g.c.drawImage(cv,Math.round(x*2)/2-a,Math.round(y*2)/2-b);
+}
+const R=G.FZ_ARCADE={capa,sello,lista,juego,simular,resultado,pincel,fondo,W,H,colores,oro,blanco,tinta,coral,aqua,limitar,dist,circulo};
 })(K.games=K.games||{});

@@ -10,7 +10,10 @@
   const TR = {
     inicio: { ls: 0, d: 80.07 }, sensoji: { ls: 1.75, d: 86.25 }, chureito: { ls: 1, d: 85.25 }, katsuoji: { ls: 0, d: 89.25 },
     kinkakuji: { ls: 0, d: 90.04 }, ginkakuji: { ls: 0, d: 87.75 }, nara: { ls: 0, d: 88.5 }, yasaka: { ls: .75, d: 86.75 },
-    minijuego: { ls: .75, d: 56.75 }, duelo: { ls: 0, d: 60 }
+    minijuego: { ls: .75, d: 56.75 }, duelo: { ls: 0, d: 60 },
+    // Salón de Shibuya: temas de 8 bits hechos por tools/arcade-audio/hacer.py
+    'arcade-carrera': { ls: 0, d: 51.7 }, 'arcade-feria': { ls: 0, d: 61.2 }, 'arcade-espacio': { ls: 0, d: 56.1 },
+    'arcade-patio': { ls: 0, d: 62.2 }, 'arcade-mina': { ls: 0, d: 50 }
   };
   const VOL = { inicio: .5, minijuego: .42, duelo: .42 }; // los tableros van a .46; los minijuegos más bajito porque tienen muchos efectos
   const XF = 2.5, FADE = 1.1;
@@ -90,7 +93,7 @@
   const mezclar = c => {
     const S = G_fz();
     if (!S && !c?.eq) { junto = false; plano = 'paseo'; return plano; }
-    const tabla = c?.k !== 'duelo' && c?.k !== 'minijuego';
+    const tabla = c?.k !== 'duelo' && c?.k !== 'minijuego' && !c?.k?.startsWith('arcade-');
     plano = situacion(S, tabla);
     const escena=mundo(S);
     if (!c?.eq || (c.modo===plano && c.escena===escena)) return plano;
