@@ -111,7 +111,7 @@ function tamborRio(A){
         if(o.oro)luz(x,y,blanco,4);
       }
       const u=t-q.dicho;
-      if(q.juicio&&u<.5)texto(q.juicio,X+60,y-h/2+10-Math.min(3,u*18),q.tono,11);
+      if(q.juicio&&u<.5)texto(q.juicio,X+82,y-h/2+10-Math.min(3,u*18),q.tono,11);
       if(q.racha>=4)texto('x'+q.racha,W-20,y-h/2+9,oro,10);
       g.pj(q,27,y+Math.min(16,h/2-3),Math.min(26,h-14),ya<.18?'correr':u<.5&&q.tono===coral?'perder':q.racha>=10?'ganar':'idle',t);
       linea(37,y+2,ya<.12?X-8:X-20,ya<.12?y:y-12,'#ffe0a6',2);

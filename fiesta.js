@@ -5440,15 +5440,15 @@ const miniIntro = async (M, pl, tag, tp = null) => { G.FZ_CURPL = pl; /* tutoria
   }
 };
 const miniTime = async (pick, M, RG = MINI) => { // ruleta tipo tragamonedas: tarjetas grandes que pasan por la ventana del centro y frenan poco a poco
-  const quiet = calmMini(), at = quiet ? 3 : 20;
+  const quiet = calmMini(), at = quiet ? 3 : 14;
   const others = Object.keys(RG).filter(k => k !== pick).sort(() => Math.random() - .5).slice(0, 11), seq = []; if (!others.length) others.push(pick); while (seq.length < at) seq.push(others[seq.length % others.length]); seq.push(pick); for (let k = 0; k < 3; k++) seq.push(others[(k + 5) % others.length]);
   const cols = ['#ff6b8a', '#ffd45a', '#5ed3ff', '#7ee08a', '#c39bff', '#ffa45a', '#ff8ad8', '#8ab4ff'];
   const o = ovl(`<div class="fz-mtime"><div class="fz-mt1">¡HORA DEL<br>MINIJUEGO!</div><div class="fz-reel"><div class="fz-strip">${seq.map((k, j) => `<div class="fz-rcd" style="--c:${cols[j % 8]}"><b>${G.FZ_ICONH ? G.FZ_ICONH(k, RG[k]) : RG[k].e}</b><i>${esc(RG[k].n)}</i></div>`).join('')}</div><div class="fz-rwin"></div></div><div class="fz-rname"></div></div>`, 'fz-mtov');
-  sfx.fan(); !quiet && S.st.confetti && S.st.confetti(S.st.camT ? S.st.camT.clone() : new (T().Vector3)(), 60); await sleep(quiet ? 820 : 400); o.classList.add('spin');
+  sfx.fan(); !quiet && S.st.confetti && S.st.confetti(S.st.camT ? S.st.camT.clone() : new (T().Vector3)(), 60); await sleep(quiet ? 820 : 260); o.classList.add('spin');
   const reel = $('.fz-reel', o), strip = $('.fz-strip', o), cards = $$('.fz-rcd', o);
   const CW = cards[1].offsetLeft - cards[0].offsetLeft || 150;
   const center = cards[at].offsetLeft + cards[at].offsetWidth / 2;
-  const DUR = quiet ? 1 : 2100;
+  const DUR = quiet ? 1 : 1450;
   let W = reel.clientWidth;
   const resize = () => { W = reel.clientWidth; strip.style.transform = `translateX(${W / 2 - center}px)`; };
   window.addEventListener('resize', resize);
@@ -5457,8 +5457,8 @@ const miniTime = async (pick, M, RG = MINI) => { // ruleta tipo tragamonedas: ta
     const c = Math.floor((x + W / 2) / CW); if (c !== last) { last = c; tone(700 + (c % 2) * 120, 0, .03, 'square', .035 + (1 - e) * .02); }
     cards.forEach((el, j) => { const d = Math.abs(j * CW + CW / 2 - (x + W / 2)) / CW; el.style.transform = `scale(${Math.max(.72, 1.22 - d * .32)})`; el.style.opacity = Math.max(.35, 1 - d * .3); });
     if (k < 1) requestAnimationFrame(f); else res(); }; f(); });
-  sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${G.FZ_ICONH ? G.FZ_ICONH(pick, M, 'fz-i3d big') : M.e} ${esc(M.n)}`; await sleep(quiet ? 1520 : 900);
-  if (!quiet && o.animate) await o.animate([{opacity:1},{opacity:0}], {duration:180,fill:'forwards'}).finished.catch(() => {});
+  sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${G.FZ_ICONH ? G.FZ_ICONH(pick, M, 'fz-i3d big') : M.e} ${esc(M.n)}`; await sleep(quiet ? 1520 : 700);
+  if (!quiet && o.animate) await o.animate([{opacity:1},{opacity:0}], {duration:120,fill:'forwards'}).finished.catch(() => {});
   window.removeEventListener('resize', resize);
   o.remove(); };
 // La bolsa depende del número de jugadores. Quienes empatan comparten
