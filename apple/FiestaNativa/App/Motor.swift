@@ -41,7 +41,13 @@ final class Motor {
   func puntero(_ n: String) -> UnsafeMutablePointer<Float> { let v = js.objectForKeyedSubscript(n)!; return JSObjectGetTypedArrayBytesPtr(js.jsGlobalContextRef, v.jsValueRef, nil)!.assumingMemoryBound(to: Float.self) }
   func bytes(_ v: JSValue) -> (UnsafeMutableRawPointer, Int)? { guard v.isObject, let o = v.jsValueRef else { return nil }; let c = js.jsGlobalContextRef; let n = JSObjectGetTypedArrayByteLength(c, o, nil); guard n > 0, let p = Motor.sitio(c, o) else { return nil }; return (p, n) }
   func buf(_ v: JSValue, _ n: Int, _ relleno: Float) -> MTLBuffer { if let (p, l) = bytes(v), l >= n { return dev.makeBuffer(bytes: p, length: l)! }; let b = dev.makeBuffer(length: max(16, n))!; if relleno != 0 { let f = b.contents().assumingMemoryBound(to: Float.self); for i in 0..<n / 4 { f[i] = relleno } }; return b }
-  func pon<T>(_ n: String, _ b: T) { js.setObject(b, forKeyedSubscript: n as NSString) }
+  // Los dos tipos de puente comparten un único espacio de nombres en JS.
+  private func verificaPuente(_ n: String) {
+    let c = js.jsGlobalContextRef, s = JSStringCreateWithUTF8CString(n)!
+    defer { JSStringRelease(s) }
+    precondition(!JSObjectHasProperty(c, JSContextGetGlobalObject(c), s), "función nativa repetida: \(n)")
+  }
+  func pon<T>(_ n: String, _ b: T) { verificaPuente(n); js.setObject(b, forKeyedSubscript: n as NSString) }
   /// Datos que cambian en cada cuadro: tres turnos de memoria por pieza, sin pedir memoria nueva.
   final class Turnos { var b: [MTLBuffer] = [], k = 0; func pon(_ d: MTLDevice, _ p: UnsafeRawPointer, _ n: Int) -> MTLBuffer { k += 1; if b.count < 4 || b[0].length < n { if !b.isEmpty && b[0].length < n { b = [] }; let x = d.makeBuffer(bytes: p, length: max(16, n))!; b.append(x); return x }; let x = b[k % b.count]; memcpy(x.contents(), p, n); return x } }
   static weak var actual: Motor?
@@ -53,7 +59,7 @@ final class Motor {
       if let v = JSEvaluateScript(c, s, nil, nil, 0, nil), let q = JSObjectGetTypedArrayBytesPtr(c, JSValueToObject(c, v, nil), nil) { suma = q.load(as: UInt8.self) == 7 } }
     return suma == false ? p : p + k }
   static func dato(_ c: JSContextRef?, _ v: JSValueRef?) -> (UnsafeRawPointer, Int)? { guard let v = v, JSValueIsObject(c, v) else { return nil }; let o = JSValueToObject(c, v, nil); let n = JSObjectGetTypedArrayByteLength(c, o, nil); guard n > 0, let p = Motor.sitio(c, o) else { return nil }; return (UnsafeRawPointer(p), n) }
-  func directo(_ n: String, _ f: @escaping JSObjectCallAsFunctionCallback) { let c = js.jsGlobalContextRef, s = JSStringCreateWithUTF8CString(n)!; if JSObjectHasProperty(c, JSContextGetGlobalObject(c), s) { fatalError("función nativa repetida: \(n)") }; let o = JSObjectMakeFunctionWithCallback(c, s, f); JSObjectSetProperty(c, JSContextGetGlobalObject(c), s, o, JSPropertyAttributes(kJSPropertyAttributeNone), nil); JSStringRelease(s) }
+  func directo(_ n: String, _ f: @escaping JSObjectCallAsFunctionCallback) { verificaPuente(n); let c = js.jsGlobalContextRef, s = JSStringCreateWithUTF8CString(n)!; let o = JSObjectMakeFunctionWithCallback(c, s, f); JSObjectSetProperty(c, JSContextGetGlobalObject(c), s, o, JSPropertyAttributes(kJSPropertyAttributeNone), nil); JSStringRelease(s) }
   func directos() { Motor.actual = self
     directo("nIns") { c, _, _, n, a, _ in guard let m = Motor.actual, n > 3, let a = a else { return JSValueMakeUndefined(c) }; let id = Int(JSValueToNumber(c, a[0], nil)), k = Int(JSValueToNumber(c, a[1], nil)); guard let (p, l) = Motor.dato(c, a[2]) else { return JSValueMakeUndefined(c) }; let t = m.turnos[id] ?? { let t = Turnos(); m.turnos[id] = t; return t }(); let mb = t.pon(m.dev, p, min(l, max(1, k) * 64)); var cb = m.copias[id]?.1
       if let (q, cl) = Motor.dato(c, a[3]) { let f = q.assumingMemoryBound(to: Float.self), nc = min(k, cl / 12); let b = m.dev.makeBuffer(length: max(16, k * 16))!, o = b.contents().assumingMemoryBound(to: Float.self); for i in 0..<nc { o[i * 4] = f[i * 3]; o[i * 4 + 1] = f[i * 3 + 1]; o[i * 4 + 2] = f[i * 3 + 2]; o[i * 4 + 3] = 1 }; cb = b } else if cb == nil || cb!.length < k * 16 { let b = m.dev.makeBuffer(length: max(16, k * 16))!, o = b.contents().assumingMemoryBound(to: Float.self); for i in 0..<k * 4 { o[i] = 1 }; cb = b }
@@ -74,7 +80,7 @@ final class Motor {
     directo("nFlota") { c, _, _, n, a, _ in guard n > 7, let a = a, let (p, l) = Motor.dato(c, a[0]), let (o, lo) = Motor.dato(c, a[7]) else { return JSValueMakeBoolean(c, false) }; let v = (1..<7).map { Int(JSValueToNumber(c, a[$0], nil)) }, t = Int32(v[0]), k = v[3], m = v[4]
       guard k > 0, m > 0, v[1] >= k, v[2] >= 0, ((m - 1) * v[1] + v[2] + k) * Int(geo_ancho(t)) <= l, m * k * 4 <= lo else { return JSValueMakeBoolean(c, false) }; geo_flotantes(p, t, Int32(v[1]), Int32(v[2]), Int32(k), Int32(m), Int32(v[5]), UnsafeMutableRawPointer(mutating: o).assumingMemoryBound(to: Float.self)); return JSValueMakeBoolean(c, true) }
     // Y de vuelta, de tres en tres: (destino, tipo, paso, desde, n, normalizado, entrada)
-    directo("nGuarda") { c, _, _, n, a, _ in guard n > 6, let a = a, let (p, l) = Motor.dato(c, a[0]), let (e, le) = Motor.dato(c, a[6]) else { return JSValueMakeBoolean(c, false) }; let v = (1..<6).map { Int(JSValueToNumber(c, a[$0], nil)) }, t = Int32(v[0]), m = v[3]
+    directo("nGuardaMalla") { c, _, _, n, a, _ in guard n > 6, let a = a, let (p, l) = Motor.dato(c, a[0]), let (e, le) = Motor.dato(c, a[6]) else { return JSValueMakeBoolean(c, false) }; let v = (1..<6).map { Int(JSValueToNumber(c, a[$0], nil)) }, t = Int32(v[0]), m = v[3]
       guard t >= 0, t < 4 || t == 6, m > 0, v[1] >= 3, v[2] >= 0, ((m - 1) * v[1] + v[2] + 3) * Int(geo_ancho(t)) <= l, m * 12 <= le else { return JSValueMakeBoolean(c, false) }; geo_guarda(UnsafeMutableRawPointer(mutating: p), t, Int32(v[1]), Int32(v[2]), Int32(m), Int32(v[4]), e.assumingMemoryBound(to: Float.self)); return JSValueMakeBoolean(c, true) }
     // Pesos de los huesos que suman uno: (pesos, tipo, paso, desde, n)
     directo("nPesos") { c, _, _, n, a, _ in guard n > 4, let a = a, let (p, l) = Motor.dato(c, a[0]) else { return JSValueMakeBoolean(c, false) }; let v = (1..<5).map { Int(JSValueToNumber(c, a[$0], nil)) }, t = Int32(v[0])

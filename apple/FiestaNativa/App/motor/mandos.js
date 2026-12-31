@@ -25,6 +25,16 @@ var REMOTO=null,MARCAS=['Extended Gamepad (STANDARD GAMEPAD)','Siri Remote (STAN
 var ABRE=0;
 function ocupado(){ if(document.getElementById('fzov')||document.querySelector('.fz-cs')){ABRE=0;return true} if(ABRE&&performance.now()-ABRE<8000&&!document.querySelector('.fz-ov,.kt,[role=dialog]'))return true; ABRE=0; return false }
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('#fjJ,#ft1,#ft2');if(b)ABRE=performance.now()},true);
-function mandosEntra(a){ {const z=document.getElementById('app'),v=ocupado();if(z&&z.hasAttribute('inert')!==v)v?z.setAttribute('inert',''):z.removeAttribute('inert')} const L=[]; for(let q=0;q+7<a.length;q+=8){const i=a[q],m=a[q+2],g=a[q+7]; if(m)VISTOS.add(i+'-'+a[q+1]); if(!VISTOS.has(i+'-'+a[q+1]))continue; L[i]={id:MARCAS[a[q+1]]||MARCAS[0],index:i,connected:true,mapping:'standard',timestamp:performance.now(),axes:[a[q+3],a[q+4],a[q+5],a[q+6]],buttons:Array.from({length:17},(_,k)=>({pressed:!!(m>>k&1),touched:!!(m>>k&1),value:m>>k&1})),vibrationActuator:null,kG:g===228?null:[g&3,g>>2&3,g>>4&3,g>>6&3]}} if(L.length){const r=/Siri/.test((L.find(Boolean)||{}).id);if(r!==REMOTO){REMOTO=r;document.body.classList.toggle('remoto',r);document.body.classList.toggle('tele-en',!!(window.KFJ&&KFJ.en))}} const antes=PADS; PADS=kMandos=L; for(let i=0;i<Math.max(L.length,antes.length);i++)if(!!L[i]!==!!antes[i])window.dispatchEvent(Object.assign(new Event(L[i]?'gamepadconnected':'gamepaddisconnected'),{gamepad:L[i]||antes[i]})) }
+function mandosEntra(a){ {const z=document.getElementById('app'),v=ocupado();if(z&&z.hasAttribute('inert')!==v)v?z.setAttribute('inert',''):z.removeAttribute('inert')} const L=[]; for(let q=0;q+7<a.length;q+=8){const i=a[q],m=a[q+2],g=a[q+7]; if(m||Math.max(Math.abs(a[q+3]),Math.abs(a[q+4]))>.6)VISTOS.add(i+'-'+a[q+1]); if(!VISTOS.has(i+'-'+a[q+1]))continue; L[i]={id:MARCAS[a[q+1]]||MARCAS[0],index:i,connected:true,mapping:'standard',timestamp:performance.now(),axes:[a[q+3],a[q+4],a[q+5],a[q+6]],buttons:Array.from({length:17},(_,k)=>({pressed:!!(m>>k&1),touched:!!(m>>k&1),value:m>>k&1})),vibrationActuator:null,kG:g===228?null:[g&3,g>>2&3,g>>4&3,g>>6&3]}} if(L.length){const r=/Siri/.test((L.find(Boolean)||{}).id);if(r!==REMOTO){REMOTO=r;document.body.classList.toggle('remoto',r);document.body.classList.toggle('tele-en',!!(window.KFJ&&KFJ.en))}} const antes=PADS; PADS=kMandos=L; for(let i=0;i<Math.max(L.length,antes.length);i++){
+    const nuevo=L[i],anterior=antes[i];
+    if(nuevo&&anterior&&nuevo.id===anterior.id)continue;
+    if(anterior){
+      anterior.connected=false;
+      VISTOS.delete(i+'-'+MARCAS.indexOf(anterior.id));
+      window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:anterior}));
+    }
+    if(nuevo)window.dispatchEvent(Object.assign(new Event('gamepadconnected'),{gamepad:nuevo}));
+  }
+}
 function enInicio(){ return !document.getElementById('fzov')&&!!document.querySelector('#fjJ')&&!document.querySelector('.fz,.fz-cs,.kt,.ar-ov,.fz-ov,[role=dialog]') }
 function aFondo(si){ kOculta=si; document.dispatchEvent(new Event('visibilitychange')); if(si)window.dispatchEvent(new Event('pagehide')) }

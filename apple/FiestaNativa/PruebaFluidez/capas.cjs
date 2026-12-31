@@ -1,0 +1,54 @@
+// Prueba el motor y el método real con una escena mínima. Cuenta preparaciones, no fps.
+'use strict';
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+const path = require('node:path');
+const leer = f => fs.readFileSync(path.resolve(__dirname, f==='fiesta'?'../../../':'../App/motor',f+'.js'),'utf8');
+const h = vm.createContext({ nDi(){}, TextDecoder,TextEncoder,URL,URLSearchParams,assert });
+const usa = t => vm.runInContext(t,h);
+for(const f of ['libera','nav','dom'])usa(leer(f));
+const juego=leer('fiesta'), dib=leer('dibujo');
+usa('var etapa={s:{},cam:{},r:{domElement:{width:1920,height:1080,isConnected:true}},'+
+    juego.slice(juego.indexOf('  cubierto(now) {'),juego.indexOf('  loop(now) { if (this.dead)'))+'};');
+usa('var PANTALLA={vivas:[etapa.r]},MED=[],HUL=[],G={_fz:()=>({st:etapa})},MOV=[],nReloj=()=>0,aire=()=>{},vigila=()=>{},tomaDe=()=>pedidos++,LIBERA={cuadro(){}},ENTIBIA=0,CUA=0,TF=0,TU=0,MEDN=10000,pedidos=0,explicito=false; etapa.keep=new Set([etapa.s]); function pulso(dt){AHORA+=dt*1000;etapa.r._dio=explicito}');
+usa(dib.slice(dib.indexOf('function cuadro(dt)'),dib.indexOf('// Foto de un lienzo')));
+const S=h.etapa, frame=()=>h.cuadro(1/60);
+for(const cls of ['fz-mpov','kc-vs','fq-ov','ru-ov']){
+  S.tapado=null; assert.equal(S.cubierto(h.AHORA),false);
+  const capa=h.document.createElement('div');
+  capa.className=cls; h.document.body.appendChild(capa);
+  if(cls==='ru-ov')S.tapado=capa;
+  frame(); assert.equal(S.cubierto(h.AHORA),false);
+  h.AHORA+=420;
+  const a=h.pedidos;
+  for(let i=0;i<60;i++)frame();
+  assert.equal(h.pedidos-a,0,cls);
+  S.r.domElement.width++; frame(); assert.equal(h.pedidos,a+1);
+  h.explicito=true; frame(); h.explicito=false; assert.equal(h.pedidos,a+2);
+  S.filmando=true; frame(); S.filmando=false; assert.equal(h.pedidos,a+3);
+  h.AHORA+=450; frame(); h.AHORA+=450; frame();assert.equal(h.pedidos,a+4);
+  capa.classList.add('out'); frame();assert.equal(h.pedidos,a+5);
+  capa.remove(); frame();assert.equal(h.pedidos,a+6);
+  console.log(cls,'0/60 solicitudes de fondo, entrada, tamaño, toma explícita, foto y regreso correctos');
+}
+const tele=leer('tele');
+usa('var cobros=[],suelta=()=>{},nBasura=n=>cobros.push(n);'+tele.slice(tele.indexOf('let habia=false'),tele.indexOf('\n};',tele.indexOf('let habia=false'))+3)+'; globalThis.rec=recoge');
+const tab=h.document.createElement('div');tab.id='fzov';h.document.body.appendChild(tab);
+const cambio=j=>{h.G.FZ_CURM=j;h.rec(h.G)};
+const fin=()=>usa('TMO.splice(0).forEach(t=>t.f())');
+cambio(true);cambio(false);cambio(true);fin();assert.equal(h.cobros.length,0);
+cambio(false);fin();assert.equal(h.cobros.join(','),'700');
+cambio(true);cambio(false);tab.remove();cambio(false);fin();assert.equal(h.cobros.join(','),'700,0');
+console.log('Sin recogida tardía al reentrar ni dos recogidas al salir.');
+const m=leer('mandos');
+usa(m.slice(m.indexOf('var REMOTO='),m.indexOf('function enInicio()')));
+usa("var señales=[]; addEventListener('gamepadconnected',e=>señales.push('+'+e.gamepad.index)); addEventListener('gamepaddisconnected',e=>señales.push('-'+e.gamepad.index))");
+const entrar=(id,x,boton=0)=>h.mandosEntra([0,id,boton,x,0,0,0,228]);
+entrar(2,.1);assert.equal(h.PADS.length,0);
+entrar(2,.85);assert.equal(h.PADS.length,1);
+entrar(2,0);assert.equal(h.PADS.length,1);
+entrar(3,0,1);assert.equal(h.señales.join(','),'+0,-0,+0');
+h.mandosEntra([]);entrar(3,0);assert.equal(h.PADS.length,0);
+const borradas=[]; h.nOlvida=k=>borradas.push(k);
+usa("localStorage.uno='1';localStorage.dos='2';localStorage.clear()");
+assert.equal(borradas.join(','),'uno,dos');
+console.log('Mando por palanca, cambio en la misma plaza, desconexión y borrado correctos.');

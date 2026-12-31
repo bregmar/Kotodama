@@ -24,5 +24,6 @@ s = s.replace(a, "const pjCrudo = async k => { const gl = await pjParse(k); if (
   "  for (const p of pl) { const k = p.c && p.c.pj; if (n !== pjTanda || S !== partida) return; if (!k || k === 'hakuryu' || PJ_LISTOS.has(k)) continue;\n"
   "    const c = await pjCrudo(k).catch(() => null); if (S !== partida) return; if (c) PJ_LISTOS.set(k, { c, partida }); await new Promise(r => setTimeout(r, 60)); } };\n" + a)
 open(p, 'w', encoding='utf8').write(s)
+v(F, ("soltarMini(S.st); G.FZ_OIDO?.salir?.();", "pjTanda++; PJ_LISTOS.clear(); soltarMini(S.st); G.FZ_OIDO?.salir?.();"))
 v(F, ("sfx.event(); const r = await new Promise(res => { $('#go', o).onclick", "sfx.event(); pjPrepara(pl); const r = await new Promise(res => { $('#go', o).onclick"),
   ("o.remove(); if (S?.st !== S0.st || r === 'go') return;", "pjTanda++; o.remove(); if (S?.st !== S0.st || r === 'go') return;"))

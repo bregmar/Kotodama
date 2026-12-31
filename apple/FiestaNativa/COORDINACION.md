@@ -1,6 +1,6 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
-Actualizado el 2026-12-31 (web v485, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+Actualizado el 2026-12-31 (web v486, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
 
 ## Lo que hay que saber primero
 
@@ -27,7 +27,7 @@ Actualizado el 2026-12-31 (web v485, envío 10 de TestFlight). Quien cambie algo
 1. Codex trabaja en `codex/<tema>` desde `main` y abre el PR sin unirlo, con el resultado de `revisa.sh`.
    Si Mario le pide a Codex que publique, Codex mismo sube la versión y une el PR, con los pasos de «Publicar la web» de `AGENTS.md`.
 2. Si no lo publicó Codex, Claude lo revisa, sube la versión web y lo une a `main`. Después Claude pasa `main` a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
-3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 76 minijuegos y guarda el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `1423249901`. Sin horno la app funciona, pero abre más despacio.
+3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 84 minijuegos en dos lotes y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `1423249901`. Sin horno la app funciona, pero abre más despacio.
 4. Envío: sumar uno a `ENVIO.txt` y subirlo a esa rama (`fiesta-testflight.yml`). Para ver el estado: sumar uno a `GRUPO.txt` (`fiesta-grupo.yml`). Los siguientes son `ENVIO.txt` = 11 y `GRUPO.txt` = 19.
 
 Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los hace Claude: Codex no cambia `ENVIO.txt`, `GRUPO.txt` ni `MOTOR.txt`, y no sube nada a la rama de Claude. Así no salen dos envíos a la vez.
@@ -59,6 +59,14 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 - No crear objetos, recorrer listas grandes ni cambiar estilos en cada cuadro.
 - No dejar escenas, teclas ni temporizadores vivos al salir de un minijuego.
 - Un cartel entre compus no puede esperar un botón: usar `wait: false` en `KCINE.card`.
+
+## Para Claude · Preparado desde main, después del envío 10
+
+- La geometría usa nGuardaMalla. Al abrir con datos antiguos solo se retiran las 39 combinaciones de clave y valor de geometría conocidas. La partida se escribe en serie con revisión, copia comprimida en ajustes y vaciado al suspender. Probar con una partida del envío 10, salir a Inicio y volver. No desinstalar para esa prueba.
+- La previa, el duelo, los equipos y la ruleta opaca dejan de pedir el tablero. Revisar que se destape sin negro y que el primer botón llegue. Medir con sonido y mando sin acelerar. La carga tiene su propia categoría. El recuento de cuadros tardíos respeta el objetivo del momento (60 o 30).
+- En Shibuya, si vuelve la pausa, anotar ronda y última acción. La bitácora distingue «cuadro», «espera» y «reanuda», con casilla, pantalla y animaciones. Una espera sin avance observado no confirma un cuelgue.
+- Probar primero con la caché que se entrega. En cada lote de Hermes comprobar «REPASO FIN 42 de 42», «REPASO ARCADE 35 de 35» y «RULETAS FIN». Los 35 juegos arcade se simulan, los 84 regulares ejecutan la partida. No enviar a TestFlight con un lote interrumpido.
+- Verificaciones locales desde la raíz: node apple/FiestaNativa/PruebaFluidez/capas.cjs, python3 apple/FiestaNativa/PruebaGuardado/revisa.py, node apple/FiestaNativa/Hermes/repaso-node.cjs. En macOS también bash apple/FiestaNativa/PruebaFluidez/ritmo.sh.
 
 ## Estado y pendientes
 
