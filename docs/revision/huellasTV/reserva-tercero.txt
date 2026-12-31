@@ -1,0 +1,4 @@
+1800 rutas simuladas, 25200 turnos, 10 mapas, 18 personajes. Sin diferencias en el ingreso final.
+Diferencia entre medias 1.130
+Turno medio del cobro en estos recorridos raijin 2.45, ryu 2.79, kappa 1.78, tengu 1.90, grulla 1.72, fenix 2.44, buda 2.58, geisha 2.71, kodama 2.13, monje 2.48, kitsune 2.50, neko 2.83, samurai 2.85, zumian 2.79, inoshishi 2.07, komaa 2.71, komaun 2.51, hakuryu 2.45
+2500 pasos, dos geometrías, seis marcas visibles como máximo, sin temporizadores. Traductor de Metal correcto.

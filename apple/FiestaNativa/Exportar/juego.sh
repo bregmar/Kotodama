@@ -34,6 +34,7 @@ N.insert(N.index('fiesta-japon'),'entrada')
 N.insert(N.index('fiesta-japon'),'coleccion')
 N.insert(N.index('fiesta-japon'),'vestuario')
 N.insert(N.index('fiesta-japon'),'cometa')
+N.insert(N.index('fiesta-japon'),'huellas')
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
@@ -53,6 +54,7 @@ python3 apple/FiestaNativa/Exportar/preguntas.py "$D"
 python3 apple/FiestaNativa/Exportar/fluidez.py "$D"
 python3 apple/FiestaNativa/Exportar/vestuario.py "$D"
 python3 apple/FiestaNativa/Exportar/esperas.py "$D"
+python3 apple/FiestaNativa/Exportar/huellas.py "$D"
 python3 apple/FiestaNativa/Exportar/continuidad.py "$D"
 # voces: solo grabaciones y a su velocidad; sin sílabas ni murmullos fabricados
 python3 - "$D" <<'P'
