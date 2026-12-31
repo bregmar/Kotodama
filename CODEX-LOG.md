@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1065](https://github.com/bregmar/Kotodama/pull/1065) · Apple TV · Diamante del atardecer
+
+Un bateador contra tres jardineros, un botón y un aro de tiempo. Un golpe temprano va a la izquierda y uno tardío a la derecha. En 100 000 partidas automatizadas el bateador ganó 50 030 veces. Reparto y vestuario de 91 minijuegos comprobados. Exportación de 224 guiones correcta. Falta comprobar la dificultad en familia.
+
 ## 2026-12-31 · [PR #1064](https://github.com/bregmar/Kotodama/pull/1064) · Apple TV · Remate y arco del cometa
 
 Espiral, estallido y cono curvo con núcleo luminoso y cuatro bandas helicoidales siguiendo el disparo. El modo de movimiento reducido conserva la cámara anterior. Grabación local WebGL de una parada y un gol con comprobación de limpieza al cerrar. Exportación con 223 guiones. Falta verificar el ritmo en el dispositivo.

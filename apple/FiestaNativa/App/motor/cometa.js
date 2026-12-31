@@ -40,7 +40,7 @@ function iniciar(equipos,cpu,rng=Math.random,mural=false){
   };
   abrir();return j;
 }
-G.FZ_COMETA={iniciar};
+G.FZ_COMETA={iniciar,gradas:(sc,C,T)=>campo(sc,C,T,'gradas')};
 const lados=[L('Izquierda','Left'),L('Centro','Middle'),L('Derecha','Right')];
 const cuatro=[lados[0],L('Centro izquierda','Center left'),L('Centro derecha','Center right'),lados[2]];
 function controles(S,j){
@@ -159,6 +159,7 @@ function campo(sc,C,T,mural){
     for(let x=0;x<1536;x+=32)c.fillRect(x,459,4,53);
   });
   plano(33,11,estadio,0,5.32,-6);
+  if(mural==='gradas')return;
   const campo=C.canvasTex(1536,1024,c=>{
     c.fillStyle=mural?'#804337':'#137360';c.fillRect(0,0,1536,1024);
     for(let i=0;i<18;i++){
