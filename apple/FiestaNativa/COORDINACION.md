@@ -42,6 +42,10 @@ Añadí cuenta atrás a Jan-ken-pon, Rivalidad legendaria y apuestas. Reubiqué 
 
 Agregué el juego de memoria 3 contra 1. Un farol cambia al apagarse las luces, dos votos acertados suman para el trío. Corregí el dibujo del botón sobre cada zona también para fútbol y muro. Verifiqué los cuatro puestos, vencimiento, 50 123 victorias del oni en 100 000 simulaciones y mandos mixtos. Exportación correcta de 225 guiones. El repaso de TV pasa a 92 juegos en dos lotes de 46 y 35 arcades. Falta jugar en familia.
 
+### PR #1070 · Apple TV · Dar tiempo para cerrar los ojos y repartir papeles privados
+
+Cada persona recibe un aviso de cuatro segundos con su nombre y cara. El papel solo se ve al mantener su botón. Al soltar se cierra el sobre y se avisa cuándo mirar de nuevo. Al último detective le quedan 1,75 segundos para acusar. Redibujé flechas y faroles y aclaré ambas reglas. Verifiqué 15 combinaciones, límite de lectura y acusación final. Exportación correcta de 225 guiones. Falta validar los tiempos con niños.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
