@@ -4604,7 +4604,7 @@ const festejoMini = async (st, mons, plata, quiet, title, reward, gain) => {
     });
     mons.forEach(m => { m.userData.noFace = true; });
     try {
-      await enlaceCamara(st, 860, k => mons.forEach((m, i) => {
+      await enlaceCamara(st, 620, k => mons.forEach((m, i) => {
         const { desde, hasta } = giros[i];
         m.rotation.y = desde + (hasta - desde) * k;
         // Bajar la vista al tomar impulso, levantarla al encontrar la cámara.
@@ -4623,10 +4623,10 @@ const festejoMini = async (st, mons, plata, quiet, title, reward, gain) => {
   });
   jingle('gana');
   // Dejar ver el inicio del gesto antes de presentar el nombre.
-  await sleep(260);
+  await sleep(160);
   if (!S || S.st !== st) return;
   if (!quiet && gain > 0) G.FZ_JUICE?.coin?.laurel?.(st, mons);
-  await banner(title + reward, mons.length > 1 ? 2860 : 2500, 'fz-victoria');
+  await banner(title + reward, mons.length > 1 ? 2300 : 1900, 'fz-victoria');
 };
 // Volver durante el barrido y completar el aterrizaje antes del nuevo turno.
 const boardBack = async (winners, skip, panel) => {
@@ -4657,7 +4657,7 @@ const boardBack = async (winners, skip, panel) => {
       st.camP.copy(st.camT);
       if (!quiet) {
         st.camP.addScaledVector(eje, 6.2);
-        await enlaceCamara(st, 920);
+        await enlaceCamara(st, 640);
       }
     }
     if (S !== game) return;
@@ -4670,7 +4670,7 @@ const boardBack = async (winners, skip, panel) => {
       if (!quiet) st.burst(p.obj.position.clone().setY(p.obj.position.y + 2), ['#ffd45a', '#fff'], 12, { spd: 3 });
     });
     sfx.coin(3);
-    await sleep(skip || quiet ? 420 : 740);
+    await sleep(skip || quiet ? 300 : 380);
   };
   if (skip) return reveal();
   await wipe(reveal, window.KCINE && !window.KCINE.off() ? 'tablero' : 'Fiesta');
@@ -4930,7 +4930,7 @@ const jugarTurno = async (i) => {
   if (!multitud && G.FZ_MECA && !S.forceTile) { await G.FZ_MECA.land(i, mecA()); if (S !== turno) return; }
   const t = multitud ? 'jct' : S.forceTile || S.nodes[p.pos].k;
   if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
-  await sleep(250); if(S?.pl[i]!==p)return; if (G.FZ_JUICE) { G.FZ_JUICE.label(t === 'shop' && S.nodes[p.pos].exclusiva ? 'solo' : t); await sleep(590); } // nombre de la casilla con brillo
+  await sleep(120); if(S?.pl[i]!==p)return; if (G.FZ_JUICE) { G.FZ_JUICE.label(t === 'shop' && S.nodes[p.pos].exclusiva ? 'solo' : t); await sleep(420); } // nombre de la casilla con brillo
   if (S?.pl[i] !== p) return;
   const trazo=G.FZ_CUENTOS?.pintar(S,i,t);
   if(trazo){
@@ -4991,7 +4991,7 @@ const jugarTurno = async (i) => {
   else if (t === 'fox' && G.FZ_MECA && G.FZ_MECA.fox) { p.sx.bad++; G.FZ_ALBUM?.travesura(S,i,'zorro'); await G.FZ_MECA.fox(i, mecA()); }
   else if (t === 'fox') { p.sx.bad++; await banner('🦊 <b>¡El zorro travieso!</b><small>Se lleva 5 fichas… o un artículo</small>', 1400, 'bad'); if (p.items.length && Math.random() < .5) { p.items.splice(ri(p.items.length), 1); hud(); } else addF(i, -5); }
   if (S && t !== 'vs' && S.round > S.rounds - 3) await clashSpace(i); // últimos 3 turnos: si caes donde está otro, ¡batalla!
-  await sleep(500); if (S) S.fastCpu = false;
+  await sleep(220); if (S) S.fastCpu = false;
 };
 // Brenda (2026-12-18): en los últimos 3 turnos, si dos caen en la misma casilla hay batalla (duelo 1 contra 1 por 10 fichas)
 const clashSpace = async (i) => { const p = S.pl[i]; if (!p || !G.FZ_DUEL || G.FZ_SORA?.activo(S,i) || G.FZ_MIYAJIMA?.activo?.(S,i)) return; const os = S.pl.map((q, j) => j).filter(j => j !== i && S.pl[j].pos === p.pos && !G.FZ_SORA?.activo(S,j)&&!G.FZ_MIYAJIMA?.activo?.(S,j)); if (!os.length) return;
@@ -5334,7 +5334,7 @@ const play = async () => {
     }
     S.who = null; G.FZ_ALBUM?.puestos(S); fzSave('m');
     S.st.margen?.(S,'previa');
-    if (!S.test) await sleep(420);
+    if (!S.test) await sleep(150);
     if (S!==actual) return;
     await miniRound();
     if(S!==actual)return;
@@ -5397,11 +5397,11 @@ const miniTime = async (pick, M, RG = MINI) => { // ruleta tipo tragamonedas: ta
   const others = Object.keys(RG).filter(k => k !== pick).sort(() => Math.random() - .5).slice(0, 11), seq = []; if (!others.length) others.push(pick); while (seq.length < at) seq.push(others[seq.length % others.length]); seq.push(pick); for (let k = 0; k < 3; k++) seq.push(others[(k + 5) % others.length]);
   const cols = ['#ff6b8a', '#ffd45a', '#5ed3ff', '#7ee08a', '#c39bff', '#ffa45a', '#ff8ad8', '#8ab4ff'];
   const o = ovl(`<div class="fz-mtime"><div class="fz-mt1">¡HORA DEL<br>MINIJUEGO!</div><div class="fz-reel"><div class="fz-strip">${seq.map((k, j) => `<div class="fz-rcd" style="--c:${cols[j % 8]}"><b>${G.FZ_ICONH ? G.FZ_ICONH(k, RG[k]) : RG[k].e}</b><i>${esc(RG[k].n)}</i></div>`).join('')}</div><div class="fz-rwin"></div></div><div class="fz-rname"></div></div>`, 'fz-mtov');
-  sfx.fan(); !quiet && S.st.confetti && S.st.confetti(S.st.camT ? S.st.camT.clone() : new (T().Vector3)(), 60); await sleep(820); o.classList.add('spin');
+  sfx.fan(); !quiet && S.st.confetti && S.st.confetti(S.st.camT ? S.st.camT.clone() : new (T().Vector3)(), 60); await sleep(quiet ? 820 : 400); o.classList.add('spin');
   const reel = $('.fz-reel', o), strip = $('.fz-strip', o), cards = $$('.fz-rcd', o);
   const CW = cards[1].offsetLeft - cards[0].offsetLeft || 150;
   const center = cards[at].offsetLeft + cards[at].offsetWidth / 2;
-  const DUR = quiet ? 1 : 3050;
+  const DUR = quiet ? 1 : 2100;
   let W = reel.clientWidth;
   const resize = () => { W = reel.clientWidth; strip.style.transform = `translateX(${W / 2 - center}px)`; };
   window.addEventListener('resize', resize);
@@ -5410,7 +5410,7 @@ const miniTime = async (pick, M, RG = MINI) => { // ruleta tipo tragamonedas: ta
     const c = Math.floor((x + W / 2) / CW); if (c !== last) { last = c; tone(700 + (c % 2) * 120, 0, .03, 'square', .035 + (1 - e) * .02); }
     cards.forEach((el, j) => { const d = Math.abs(j * CW + CW / 2 - (x + W / 2)) / CW; el.style.transform = `scale(${Math.max(.72, 1.22 - d * .32)})`; el.style.opacity = Math.max(.35, 1 - d * .3); });
     if (k < 1) requestAnimationFrame(f); else res(); }; f(); });
-  sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${G.FZ_ICONH ? G.FZ_ICONH(pick, M, 'fz-i3d big') : M.e} ${esc(M.n)}`; await sleep(1520);
+  sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${G.FZ_ICONH ? G.FZ_ICONH(pick, M, 'fz-i3d big') : M.e} ${esc(M.n)}`; await sleep(quiet ? 1520 : 900);
   if (!quiet && o.animate) await o.animate([{opacity:1},{opacity:0}], {duration:180,fill:'forwards'}).finished.catch(() => {});
   window.removeEventListener('resize', resize);
   o.remove(); };

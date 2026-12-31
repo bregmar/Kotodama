@@ -7,24 +7,24 @@
 
 /* ---------- transición ---------- */
 .kc-wipe{position:fixed;inset:0;z-index:640;pointer-events:all;overflow:hidden}
-.kc-wipe .kc-base{position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,#3a1424,#0c060a 72%);opacity:0;animation:kcBase .2s .3s forwards}
+.kc-wipe .kc-base{position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,#3a1424,#0c060a 72%);opacity:0;animation:kcBase .14s .24s forwards}
 @keyframes kcBase{to{opacity:1}}
-.kc-wipe .kc-band{position:absolute;left:-60%;width:220%;height:36%;transform:skewY(-12deg) translateX(-112%);animation:kcBandIn .46s cubic-bezier(.75,0,.25,1) forwards;box-shadow:inset 0 .5vmin 0 #f6c95a88;will-change:transform}
+.kc-wipe .kc-band{position:absolute;left:-60%;width:220%;height:36%;transform:skewY(-12deg) translateX(-112%);animation:kcBandIn .3s cubic-bezier(.75,0,.25,1) forwards;box-shadow:inset 0 .5vmin 0 #f6c95a88;will-change:transform}
 .kc-wipe .kc-band:nth-of-type(1){top:-26%;background:linear-gradient(180deg,#1a0d14,#2e1323);animation-delay:0s}
-.kc-wipe .kc-band:nth-of-type(2){top:4%;background:linear-gradient(180deg,#e03246,#8f0f22);animation-delay:.04s}
-.kc-wipe .kc-band:nth-of-type(3){top:34%;background:linear-gradient(180deg,#ffd77a,#c98a1f 70%,#8a5510);animation-delay:.08s}
-.kc-wipe .kc-band:nth-of-type(4){top:64%;background:linear-gradient(180deg,#c21c33,#6d0a19);animation-delay:.12s}
-.kc-wipe .kc-band:nth-of-type(5){top:94%;background:linear-gradient(180deg,#2e1323,#0c060a);animation-delay:.16s}
+.kc-wipe .kc-band:nth-of-type(2){top:4%;background:linear-gradient(180deg,#e03246,#8f0f22);animation-delay:.025s}
+.kc-wipe .kc-band:nth-of-type(3){top:34%;background:linear-gradient(180deg,#ffd77a,#c98a1f 70%,#8a5510);animation-delay:.05s}
+.kc-wipe .kc-band:nth-of-type(4){top:64%;background:linear-gradient(180deg,#c21c33,#6d0a19);animation-delay:.075s}
+.kc-wipe .kc-band:nth-of-type(5){top:94%;background:linear-gradient(180deg,#2e1323,#0c060a);animation-delay:.1s}
 @keyframes kcBandIn{to{transform:skewY(-12deg) translateX(0)}}
 @keyframes kcBandOut{from{transform:skewY(-12deg) translateX(0)}to{transform:skewY(-12deg) translateX(112%)}}
-.kc-wipe.out .kc-band{animation:kcBandOut .5s cubic-bezier(.75,0,.25,1) forwards}
+.kc-wipe.out .kc-band{animation:kcBandOut .36s cubic-bezier(.75,0,.25,1) forwards}
 .kc-wipe.out .kc-band:nth-of-type(2){animation-delay:.03s}.kc-wipe.out .kc-band:nth-of-type(3){animation-delay:.06s}.kc-wipe.out .kc-band:nth-of-type(4){animation-delay:.09s}.kc-wipe.out .kc-band:nth-of-type(5){animation-delay:.12s}
 .kc-wipe.out .kc-base{animation:kcBaseOut .25s forwards;opacity:1}
 @keyframes kcBaseOut{to{opacity:0}}
 .kc-wipe .kc-rays{position:absolute;left:50%;top:46%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,#fff0 0deg 5deg,#ffe2a022 5deg 6.5deg);opacity:0;animation:kcRays .25s .3s forwards,kcSpin 8s linear infinite}
 @keyframes kcRays{to{opacity:1}}
 .kc-wipe.out .kc-rays{animation:kcBaseOut .2s forwards,kcSpin 8s linear infinite;opacity:1}
-.kc-wipe .kc-emb{position:absolute;left:50%;top:46%;width:min(30vmin,210px);height:min(30vmin,210px);transform:translate(-50%,-50%) scale(0) rotate(-25deg);animation:kcEmb .5s .26s cubic-bezier(.3,1.7,.5,1) forwards}
+.kc-wipe .kc-emb{position:absolute;left:50%;top:46%;width:min(30vmin,210px);height:min(30vmin,210px);transform:translate(-50%,-50%) scale(0) rotate(-25deg);animation:kcEmb .34s .14s cubic-bezier(.3,1.7,.5,1) forwards}
 .kc-wipe .kc-emb>.kc-svg{position:relative;filter:drop-shadow(0 1vmin 0 #0007) drop-shadow(0 0 2.5vmin #ffb84a88)}
 .kc-wipe .kc-ring{position:absolute;inset:-22%;border-radius:50%;background:conic-gradient(from 0deg,#fff3c2,#c98a1f,#fff3c2,#8a5510,#fff3c2,#c98a1f,#fff3c2);-webkit-mask:radial-gradient(circle,#0000 64%,#000 65%,#000 69%,#0000 70%,#0000 76%,#000 77%,#000 78%,#0000 79%);mask:radial-gradient(circle,#0000 64%,#000 65%,#000 69%,#0000 70%,#0000 76%,#000 77%,#000 78%,#0000 79%);animation:kcSpin 4s linear infinite}
 .kc-wipe .kc-lab{position:absolute;left:50%;top:118%;transform:translateX(-50%);text-align:center;white-space:nowrap;line-height:1}

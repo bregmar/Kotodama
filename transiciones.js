@@ -29,7 +29,7 @@ const reveal = (col = '#2b2340', x, y) => {
   const bg = ov.firstChild, ring = ov.children[1];
   const set = (r) => { const m = `radial-gradient(circle at ${x}px ${y}px, #0000 ${r}px, #000 ${r + 1}px)`; bg.style.webkitMaskImage = m; bg.style.maskImage = m; ring.style.width = ring.style.height = (2 * r) + 'px'; ring.style.opacity = r > R * .85 ? (R - r) / (R * .15) : 1; };
   set(0); document.body.appendChild(ov); whoosh();
-  const HOLD = 110, MS = 520, t0 = now();
+  const HOLD = 40, MS = 360, t0 = now();
   const f = () => { const k = Math.min(1, Math.max(0, (now() - t0 - HOLD) / MS)), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
     set(e * R); if (k < 1 && ov.isConnected) requestAnimationFrame(f); else ov.remove(); };
   requestAnimationFrame(f); setTimeout(() => ov.remove(), HOLD + MS + 400); // por si la pestaña se queda quieta

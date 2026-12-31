@@ -9,7 +9,7 @@ function ciervo(A){
   const doble=()=>A.t>A.ficha.segs-8;
   const suelta=(de,a)=>{
     guia=-1;gema.dueno=-1;gema.dx=de.x;gema.dy=de.y;gema.vuelo=.55;gema.espera=0;aviso=A.t;
-    de.mareo=.85;de.tiempo=0;A.efecto(de.x,de.y,oro,'corte',30);A.chispas(de.x,de.y,oro,14);sonar(815);
+    de.mareo=.85;de.tiempo=0;A.efecto(de.x,de.y,oro,'corte',30);A.chispas(de.x,de.y,oro,14);A.son('mazo',de);
     a.logro=A.t;
   };
   A.ai=q=>{
@@ -33,7 +33,7 @@ function ciervo(A){
       if(q.pulso&&!q.cd&&!q.mareo){
         const m=Math.hypot(q.dx,q.dy);
         q.vx=m>.1?q.dx/m:q.mirar;q.vy=m>.1?q.dy/m:0;q.carrera=.2;q.cd=1.05;q.salio=A.t;
-        A.efecto(q.x,q.y+5,q.color,'hojas',13);sonar(330);
+        A.efecto(q.x,q.y+5,q.color,'hojas',13);A.son('viento',q);
       }
       if(q.mareo)continue;
       if(q.carrera>0){
@@ -49,13 +49,13 @@ function ciervo(A){
       if(!o||q.mareo)return;
       q.carrera=0;
       if(o.i===guia)suelta(o,q);
-      else if(!lanzados.includes(o)){o.mareo=.32;o.x=L(o.x+q.vx*13,10,W-10);o.y=L(o.y+q.vy*13,16,H-10);A.efecto(o.x,o.y,blanco,'onda',15);sonar(240);}
+      else if(!lanzados.includes(o)){o.mareo=.32;o.x=L(o.x+q.vx*13,10,W-10);o.y=L(o.y+q.vy*13,16,H-10);A.efecto(o.x,o.y,blanco,'onda',15);A.son('golpe',q);}
     });
     if(guia<0&&!gema.vuelo&&!gema.espera){
       const L2=p.filter(q=>!q.mareo&&dist(q,gema)<14).sort((a,b)=>dist(a,gema)-dist(b,gema));
       // En un empate exacto nadie la toma hasta que uno se adelanta.
       if(L2.length&&!(L2[1]&&Math.abs(dist(L2[0],gema)-dist(L2[1],gema))<1e-6)){
-        const q=L2[0];guia=gema.dueno=q.i;q.escudo=.8;q.tiempo=0;A.efecto(q.x,q.y,oro,'luz',30);sonar(960);
+        const q=L2[0];guia=gema.dueno=q.i;q.escudo=.8;q.tiempo=0;A.efecto(q.x,q.y,oro,'luz',30);A.son('recoge',q);
       }
     }
     if(guia>=0){
