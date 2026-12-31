@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1040](https://github.com/bregmar/Kotodama/pull/1040) · Fiesta v488 · Variedad al reanudar
+
+- En fiesta-equipos.js y fiesta.js conservé el orden pendiente de equipos al guardar y separé las apariciones del mismo juego de equipo por un mínimo de diez rondas. Se mantienen el catálogo, la selección manual y los premios. Actualicé COORDINACION.md, version.json y sw.js.
+- tools/fiesta-rotacion.js compara el sorteo al recargar y al seguir sin salir. Pasaron 7.500 recargas y 60.000 sorteos por versión. Las capturas de docs/revision/fiesta-tv488 comparan las dos versiones con el mismo generador. Otras pruebas cubrieron el guardado, los cierres, la IA y 60 recorridos de tablero con 150 reanudaciones.
+- Fiesta Japón abrió en ambos idiomas sin errores. Exportar/revisa.sh terminó en BIEN con 214 guiones y horno b4ffc1c6cd. Queda probar el ritmo en familia, con mandos y sonido en el dispositivo físico. El envío 10 de TestFlight sigue sin cambios.
+
 ## 2026-12-31 · [PR #1039](https://github.com/bregmar/Kotodama/pull/1039) · Fiesta v487 · Voces, mandos y fluidez
 
 - En voces.js y Exportar/juego.sh recuperé las respuestas breves de los 18 personajes con las grabaciones de voces4 en español e inglés. En fiesta-anim.js mejoré la lectura frontal del golpe de Kitsune. Comparativas en docs/revision/fiesta-tv487.

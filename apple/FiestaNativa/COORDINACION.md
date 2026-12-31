@@ -1,6 +1,6 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
-Actualizado el 2026-12-31 (web v487, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+Actualizado el 2026-12-31 (web v488, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
 
 ## Lo que hay que saber primero
 
@@ -73,6 +73,11 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 - Rehacer el horno `b4ffc1c6cd` en la rama de entrega al incorporar main. Cambió el golpe de Kitsune en fiesta-anim.js. La caché de otra rama puede no estar disponible.
 - Mantener las grabaciones de voces4 en ambos idiomas. Los gestos cortos usan solo audio ya preparado. Probar en partida con narración, acierto, sorpresa, fallo y pausa. Comprobar la katana con dos controles distintos y tras cambiar los botones. Pruebas desde la raíz con `node tools/fiesta-tv-mandos.js` y `node tools/fiesta-kitsune.js`.
 - En una sesión a velocidad normal ejecutar `python3 apple/FiestaNativa/PruebaFluidez/resumen.py medidas.txt` sobre la bitácora local. Los intervalos se agrupan por pantalla cada cinco segundos. «A tiempo» admite hasta 20 ms a 60 Hz y 40 ms a 30 Hz. «A 60 Hz» solo cuenta el primer grupo sobre el total. Comparar el peor intervalo, los saltos de más de 250 ms y el p95 de los turnos de la CPU sin interrupción. Revisar también tableroListo y el primer dado. Conservar por separado la carga y las partidas aceleradas.
+
+### Tercera revisión · PR #1040
+
+- La web v488 conserva los 84 minijuegos y los 35 de Shibuya. Al reanudar se conservan los juegos de equipo pendientes de salir y las últimas rondas en que salieron. Durante diez rondas consecutivas se evita repetir el mismo juego de equipo. Si no hay opciones se comprueba la otra modalidad compatible y luego se juega todos contra todos.
+- Probar una salida tras un resultado por equipos con tres y cuatro plazas. Las partidas anteriores a v488 comienzan a recordar el sorteo de equipos desde que se reanudan. Se conserva el horno b4ffc1c6cd de la v487. El PR #1039 compiló para tvOS y el simulador de esa rama se sigue en [Hermes](https://github.com/bregmar/Kotodama/actions/runs/52964203224). Al integrar en la rama de entrega, repetir los dos lotes con la última versión.
 
 ## Estado y pendientes
 
