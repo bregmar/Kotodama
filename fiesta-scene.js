@@ -483,7 +483,7 @@ const SAT = { g1: 0x5fc94a, g2: 0x8ade4f, dirt: 0xc9a86a, rock: 0x8c8378, sand: 
 
 // ---------- 1. Sensō-ji (Asakusa): losas de piedra, calle Nakamise, río Sumida con puente rojo, jardín con cascada ----------
 Object.assign(BD('sensoji'), { sky: ['#3aa8ff', '#a9e0ff', '#fff0c8'], ground: 0x5fc94a,
-  d: 'Por la puerta del Trueno y la calle Nakamise hasta el gran salón. El río Sumida tiene un puente rojo y el jardín una cascada.', rules: ['Tienda en la calle Nakamise (atajo de compras)', 'Desvío por el río Sumida y su puente rojo', 'El templo está arriba de la escalinata'] });
+  d: 'Por la puerta del Trueno y la calle Nakamise hasta el gran salón. El río Sumida tiene un puente rojo y el jardín una cascada.', rules: ['La calle Nakamise es el camino corto al templo', 'Desvío por el río Sumida y su puente rojo', 'El templo está arriba de la escalinata'] });
 G.FZ_LAYOUT[BI('sensoji')] = () => layout({ n: 24, pat: 'bbebbrbbibbebbrbbebbibbr', start: 0, shrine: 12, kinds: { 9: 'shop' },
   loop: [[0, 15.5], [-9, 15], [-17, 10], [-20.5, 1], [-17, -8], [-9, -12.5], [0, -11.5], [9, -12.5], [15.5, -8], [16.5, 1], [14, 9.5], [8, 15]],
   br: [{ a: 1, b: 10, via: [[-1.5, 7], [-1.5, -1], [-2.5, -6.5]], n: 5, pat: 'sibeb' },
@@ -613,7 +613,7 @@ G.FZ_SCENE.chureito = {
 
 // ---------- 3. Katsuō-ji (Minoh): adoquín, terrazas con escaleras, estanque con puente rojo, cascada de Minoh y cientos de daruma ----------
 Object.assign(BD('katsuoji'), { sky: ['#ff8a4a', '#ffc98f', '#fff0d0'], ground: 0xc3d65a,
-  d: 'El templo de los miles de darumas de la victoria, en el bosque de arces de Minoh: terrazas con escaleras, el estanque con su puente rojo y la gran cascada.', rules: ['Cuatro cruces con flechas (uno por la montaña con peaje)', '⭐ Casillas especiales: darumón rodante, monos ladrones y omikuji', 'Remolinos 🌀 que te hacen retroceder', 'Dos tiendas', 'Cientos de darumas por todos lados'] });
+  d: 'El templo de los miles de darumas de la victoria, en el bosque de arces de Minoh: terrazas con escaleras, el estanque con su puente rojo y la gran cascada.', rules: ['Cuatro cruces con flechas (uno por la montaña)', '⭐ Casillas especiales: darumón rodante, monos ladrones y omikuji', 'Remolinos 🌀 que te hacen retroceder', 'Cientos de darumas por todos lados'] });
 G.FZ_LAYOUT[BI('katsuoji')] = () => layout({ n: 28, pat: 'bbrbebvbbsbbrbebbibvbbebrbbi', start: 0, shrine: 14, kinds: { 23: 'shop' },
   loop: [[0, 15.5], [-9, 15], [-16.5, 11], [-21, 3], [-20, -5], [-14.5, -10], [-7, -13], [0, -14.5], [7, -13], [14, -9.5], [19.5, -3], [20.5, 5], [15, 12], [8, 15.5]],
   br: [{ a: 3, b: 11, via: [[-12, 7], [-10, 0], [-7, -6]], n: 4, pat: 'evib' },

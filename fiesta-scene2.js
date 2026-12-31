@@ -1403,7 +1403,7 @@ G.FZ_SCENE.kinkakuji = {
 };
 Object.assign(G.FZ_BOARDS.find(b => b.id === 'kinkakuji') || {}, {
   d: 'El Pabellón Dorado sobre el estanque del espejo, con la colina de la cascada del Dragón. Cinco cruces, puente rojo y senderos de grava.',
-  rules: ['Cada goshuin gira el puente del cruce sur. Un camino pasa por arriba y el otro por debajo', 'Atajo del puente rojo sobre el estanque (peaje 6)', 'Subida a la cima por la cascada (peaje 8)', 'Cinco cruces y caminos de grava con borde de bambú', 'Zorros 🦊 que roban fichas', 'Casillas ⭐: la carpa dorada y la cascada del Dragón'],
+  rules: ['Cada goshuin gira el puente del cruce sur. Un camino pasa por arriba y el otro por debajo', 'El puente rojo da un rodeo, pero allí está el Puesto del sendero', 'El atajo junto al estanque cobra peaje (5)', 'Cinco cruces y caminos de grava con borde de bambú', 'Zorros 🦊 que roban fichas', 'Casillas ⭐: la carpa dorada y la cascada del Dragón'],
   bevTxt: 'Casilla ⭐ del Kinkaku-ji: la carpa dorada te cruza el estanque hasta el pabellón, o la cascada del Dragón te sube a la cima.' });
 
 // =====================================================================
@@ -1551,7 +1551,7 @@ G.FZ_SCENE.ginkakuji = {
 };
 Object.assign(G.FZ_BOARDS.find(b => b.id === 'ginkakuji') || {}, {
   d: 'El favorito de la familia: el Pabellón Plateado, el mar de arena con el cono de la luna, el jardín de musgo y la cascada. El agua del estanque sube y baja y abre o cierra el puente de piedras.',
-  rules: ['Puente de piedras directo al templo: solo con el agua baja', 'Seis cruces: arena, musgo, cima del monte (peaje 8) y costa (peaje 5)', 'Casillas ⭐: la compuerta cambia el agua, la luna da fichas y la cascada te lleva', 'Zorros 🦊 y remolinos 🌀'],
+  rules: ['Puente de piedras directo al templo: solo con el agua baja', 'Seis cruces: arena, musgo, cima del monte (peaje 4) y costa', 'Casillas ⭐: la compuerta cambia el agua, la luna da fichas y la cascada te lleva', 'Zorros 🦊 y remolinos 🌀'],
   bevTxt: 'Casilla ⭐ del Ginkaku-ji: la compuerta sube o baja el agua del estanque (¡abre o cierra el puente de piedras!), el mirador de la luna regala fichas y la cascada te lleva a la salida.' });
 const _tide0 = G.FZ_TIDE; G.FZ_TIDE = (S, low) => { const X = G.FZ_SCENE[G.FZ_BOARDS[S.bi].id]; if (X && X.tide) return X.tide(S, low); return _tide0 && _tide0(S, low); };
 
