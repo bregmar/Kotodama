@@ -703,7 +703,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     let enJuego=false;
     const retirar = b => { b.visible=false; reserva.push(b); };
     const fire = (i) => { if (!enJuego) return; const p = P[i]; p.queue = 0; p.rel = .7; const s = shot(i), ball = reserva.pop() || makeBall(); ball.visible=true;
-      ball.position.copy(s.from); if (!ball.parent) sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
+      ball.position.copy(s.from); if (!ball.parent) sc.add(ball); G.FZ_JUGO?.bola(ball, { estela: 0, polvo: false }); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
       // Proyección horizontal sobre la normal del muro. La altura se obtiene de
       // la misma curva que dibuja la guía, sin adelantar el impacto en diagonal.
       let crossing = 1;
@@ -795,7 +795,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
             retirar(b.ball); balls.splice(k, 1); continue;
           }
         }
-        if (u >= 1 && !q) { retirar(b.ball); balls.splice(k, 1); st.burst(b.to.clone().setY(.2), ['#ffffff', '#e4ecff'], 16, { spd: 2.2, size: .3 }); C.tone(160, 0, .08, 'triangle', .04); pop(st, sc, b.to.clone().setY(1.4), 'Fallaste', '#cfd8ee'); continue; }
+        if (u >= 1 && !q) { retirar(b.ball); balls.splice(k, 1); st.burst(b.to.clone().setY(.2), ['#ffffff', '#e4ecff'], 16, { spd: 2.2, size: .3 }); G.FZ_JUGO?.piso(b.to, .7, 0xffffff); C.tone(160, 0, .08, 'triangle', .04); pop(st, sc, b.to.clone().setY(1.4), 'Fallaste', '#cfd8ee'); continue; }
         if (u >= 1) { const to = b.to;
             if (!enJuego) st.toma?.destacar?.('Sobre la bocina','El tiro salió a tiempo',to,4);
             retirar(b.ball); balls.splice(k, 1); st.burst(to, ['#ffffff', '#cfe0ff'], 26, { spd: 4, size: .4 }); P[b.by].sc++; q.got++; P[b.by].mon.userData.mood?.('smile',.52);
