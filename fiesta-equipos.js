@@ -82,7 +82,7 @@ const EQ = G.FZ_EQ = {
     const human = S.pl.some(p => p.kind === 'human'); let done = false; const t0 = performance.now();
     const go = () => { if (done || performance.now() - t0 < 700) return; done = true; despedir?.(); o.classList.add('out'); try { G.KCINE && G.KCINE.SND && G.KCINE.SND.back(0); } catch (e) { } setTimeout(() => o.remove(), 520); setTimeout(res, 300); };
     if (human) setTimeout(() => { if (done) return; const b = document.createElement('button'); b.className = 'btn kc-go fzq-go fq-go'; b.id = 'ok'; b.innerHTML = '<span>Seguir</span><i aria-hidden="true"></i>'; b.onclick = (e) => { e.stopPropagation(); go(); }; o.appendChild(b);
-      const RT = G.FZ_RITMO, au = RT && RT.autoMs && RT.autoMs(); if (au) setTimeout(go, au + 1200); }, 1100);
+      const RT = G.FZ_RITMO, au = RT && RT.autoMs && RT.autoMs(); if (au) setTimeout(go, au + 1200); }, 700);
     else setTimeout(go, 2600);
     o.addEventListener('pointerdown', () => { if (performance.now() - t0 > 1300) go(); }); }),
 };

@@ -23,7 +23,7 @@ S.pl[2].obj.visible=false;
 const flujo=(a,b,m)=>{duenos.push(b);S.pl[a].f-=m;S.pl[b].f+=m;};
 const noop=()=>{};
 const A={S,G,T:()=>T,K:{},COLS:['#123456','#abcdef','#444444','#111111'],esc:String,
-  sleep:noop,focus:noop,bell:noop,fxNoise:noop,tone:noop,act:noop,banner:noop,sfx:{fan:noop,event:noop},
+  sleep:noop,leer:noop,focus:noop,bell:noop,fxNoise:noop,tone:noop,act:noop,banner:noop,sfx:{fan:noop,event:noop},
   sealTex:()=>null,flowF:flujo,addF:()=>assert.fail('Cobro genérico'),mecA:()=>({S}),
   human:()=>false, nexts:k=>S.nodes[k].nx,distTo:b=>b===1?0:10,feedB:()=>false,sello:()=>1,
   cpuLv:()=>2,ri:()=>0,ask:()=>pregunta++};

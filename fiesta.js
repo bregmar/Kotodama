@@ -5,6 +5,8 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // ritmo (Mario 2026-12-18, «nada de esperas largas»): en el turno de la compu todo va más rápido (fiesta-ritmo.js); en los minijuegos nunca
 const RIT = () => { try { return S && S.fastCpu && !G.FZ_CURM ? (G.FZ_RITMO ? G.FZ_RITMO.cpuK : .6) : 1; } catch (e) { return 1; } };
+// Letreros: en el turno de la compu no bajan de seis décimas de su tiempo, para que se alcancen a leer.
+const leer = (ms) => new Promise(r => setTimeout(r, ms * Math.max(.6, RIT())));
 const sleep = (ms) => new Promise(r => setTimeout(r, ms * RIT()));
 const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.random() * n);
 const ease = (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, eOut = (t) => 1 - Math.pow(1 - t, 3), eBack = (t) => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
@@ -2442,7 +2444,7 @@ const hud = () => {
 };
 // Mario (2026-12-17): «¡TERMINÓ!» se cortaba en el iPad («TERMI»). Las letras grandes se achican hasta caber en cualquier pantalla
 const fitBig = (b) => { const ov = b.parentNode; if (!ov) return; const W = ov.clientWidth * .92, H = ov.clientHeight * .4; b.querySelectorAll('.big').forEach(e => { e.style.fontSize = ''; const f = parseFloat(getComputedStyle(e).fontSize) || 110, w = e.scrollWidth, h = e.scrollHeight; const k = Math.min(1, w ? W / w : 1, h ? H / h : 1); if (k < 1) e.style.fontSize = Math.floor(f * k) + 'px'; }); };
-const banner = async (html, ms = 1500, cls = '') => { const KC = window.KCINE && !window.KCINE.off() ? window.KCINE : null; if (KC && !G.FZ_CURM && !cls) { const ev = KC.event(html, ms); if (ev) { G.FZ_NET && G.FZ_NET.msg(KC.clean(html)); return ev; } } const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on; if (KC && !CQ) html = KC.clean(html); G.FZ_NET && G.FZ_NET.msg(KC ? KC.clean(html) : html); const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); const wq = G.FZ_CUADRO && G.FZ_CUADRO.ban(b, html, cls); fitBig(b); if (wq) await wq; else await sleep(/\bnb\b/.test(cls) && CQ ? Math.max(ms, 1500) : ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(250); };
+const banner = async (html, ms = 1500, cls = '') => { const KC = window.KCINE && !window.KCINE.off() ? window.KCINE : null; if (KC && !G.FZ_CURM && !cls) { const ev = KC.event(html, ms); if (ev) { G.FZ_NET && G.FZ_NET.msg(KC.clean(html)); return ev; } } const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on; if (KC && !CQ) html = KC.clean(html); G.FZ_NET && G.FZ_NET.msg(KC ? KC.clean(html) : html); $$('#fzov .fz-ban.turno').forEach(e => e.remove()); /* el aviso de turno de la compu puede seguir a la vista: no se enciman */ const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); const wq = G.FZ_CUADRO && G.FZ_CUADRO.ban(b, html, cls); fitBig(b); if (wq) await wq; else await leer(/\bnb\b/.test(cls) && !/\bturno\b/.test(cls) && CQ ? Math.max(ms, 1300) : ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(120); };
 const localRect = (el, frame) => K.tv?.rect(el, frame) || el?.getBoundingClientRect();
 const float = (i, txt, cls = '') => { if (!S?.pl[i]?.obj) return; const p = S.pl[i]; const v = p.obj.position.clone(); v.y += 2.6; const q = v.project(S.st.cam), r = localRect(S.st.r.domElement);
   const e = document.createElement('div'); e.className = 'fz-float ' + cls; e.innerHTML = txt; e.style.left = ((q.x + 1) / 2 * r.width + r.left) + 'px'; e.style.top = ((1 - q.y) / 2 * r.height + r.top) + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
@@ -3528,7 +3530,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
       await mapPeek(i);
       if (S && S.st === st) plano = planoDado(i, nd, slow);
     } : null);
-    else await sleep(slow ? 700 + ri(2800) : 900 + ri(500));
+    else await sleep(slow ? 700 + ri(2800) : 600 + ri(400));
     stopDrum(); if (slow) { clearInterval(ft); }
     const die = dice[d], o = p.obj, x0 = o.position.x, y0 = o.position.y, tilt = o.rotation.x;
     // El dado mide 1,2 y gira a 3,6 del suelo. El salto llega a la cara inferior.
@@ -3600,7 +3602,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   if (nd > 1 && DZ && !dbl) { await S.st.tween(260, k => { espacio = separacionDado + (1.4 - separacionDado) * k; }, miniEase); await DZ.clack(dice); } // varios dados: chocan entre sí antes de sumar
   // Usar el tiempo de lectura para aproximarse al personaje y al número.
   // No intervenir en el plano especial del dragón ni en la cámara manual.
-  const lectura = nd > 1 ? 750 : 720;
+  const lectura = nd > 1 ? 650 : 520;
   if (!dbl && propio()) {
     const ojo = st.camT.clone(), aspecto = st.cam.aspect;
     const avance = nd > 1 && st.portrait ? .32 : .68;
@@ -3638,7 +3640,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   // Al empezar a andar no quedan temporizadores que cambien la mirada.
   const base = o0.rotation.x;
   const amplitud = reducido ? 0 : o0.userData.flyer ? .5 : 1;
-  await Promise.all([enlaceCamara(st, 700, null, -.62), st.tween(700, k => {
+  await Promise.all([enlaceCamara(st, 560, null, -.62), st.tween(560, k => {
     const u = k < .4 ? miniEase(k / .4) : miniEase((1 - k) / .6);
     o0.userData.gaze = (bajo ? -.9 : celebra ? .55 : -.4) * u;
     o0.rotation.x = base + amplitud * (bajo ? .14 : celebra ? -.055 : .08) * u;
@@ -4293,7 +4295,7 @@ const diceAway = async ({ dice, f }) => { // se desvanece con calma al empezar a
   }); const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); };
 const enterBoard = async (i, more) => { const p = S.pl[i], L = S.lobby; p.out = 0; if (!L || !p.obj) return; sfx.coin && sfx.coin(1); S.st.burst(p.obj.position.clone().setY(p.obj.position.y + 1.2), [COLS[i], '#fff', '#ffd45a'], 22, { spd: 3.5, size: .5 }); S._w0 = 1; S._wPrev = null; await hopTo(i, S.startAt, !more, L.salida); S._wPrev = null; };
 const walk = async (i, n, num) => {
-  const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); if(S?.pl[i]!==p)return; } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
+  const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; const seVan = diceAway(dd); if (!S.fastCpu) await seVan; if(S?.pl[i]!==p)return; } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
   if(S?.pl[i]!==p)return;
   if (p.out) await enterBoard(i, n > 0); // primer dado: de la plataforma a la casilla de salida
   if(S?.pl[i]!==p)return;
@@ -4877,7 +4879,9 @@ const jugarTurno = async (i) => {
   S.st.rostrosMesa?.marcar(i,'turno',saludo?S.pl.findIndex(q=>q.obj===saludo.vecino):-1);
   planoFicha(i, saludo?.vecino);
   const pistaTurno = G.FZ_SENDAS_SECRETAS?.titulo(S)||(human(i) ? G.FZ_CUENTOS?.pista?.(S,i)||'' : '');
-  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>${pistaTurno}`, pistaTurno ? 1950 : 1000, 'nb turno'); } finally { saludo?.termina(); }
+  // La compu empieza a jugar con su letrero todavía a la vista. Las personas tienen el dado al terminar de presentarse.
+  const avisoTurno = banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>${pistaTurno}`, pistaTurno ? 1700 : S.fastCpu ? 1000 : 750, 'nb turno');
+  try { await (S.fastCpu ? leer(500) : avisoTurno); } finally { saludo?.termina(); }
   if (S?.pl[i]!==p) return;
   if (G.FZ_PASAJES) {
     await G.FZ_PASAJES.turno(i, mecA());
@@ -5587,7 +5591,7 @@ const countdown = async (mode) => {
   const face = drum.querySelector('b'), lamps = drum.querySelectorAll('i');
   if (!short && G.FZ_PRIMER_GESTO) drum.insertAdjacentHTML('beforeend', G.FZ_PRIMER_GESTO(G.FZ_CURM));
   ov.appendChild(drum);
-  enGuardia(short ? .8 : 2.31);
+  enGuardia(short ? .68 : 1.8);
   try {
     for (let n = short ? 1 : 3; n >= 0; n--) {
       if (!drum.isConnected || game !== S || game?.st?.dead) return;
@@ -5600,7 +5604,7 @@ const countdown = async (mode) => {
       face.replaceChildren(digit);
       if (n) sfx.beep(); else sfx.go();
       G.FZ_NET?.msg(`<b class="big">${label}</b>`);
-      if (n) await sleep(short ? 800 : 770); // Misma cadencia que el aviso anterior (520 + 250 ms).
+      if (n) await sleep(short ? 680 : 600);
     }
   } finally {
     if (drum.classList.contains('ya')) setTimeout(() => drum.remove(), 630);

@@ -101,8 +101,8 @@ G.FZ_RONDA = async (S, n, tot, subs = []) => { font();
   await nap(330); if (!skip) { taiko(0, .4); noise(0, .2, .06, 2600); }
   if (k && load.has(k)) await Promise.race([load.get(k), sleep(250)]);
   if (!skip) { await nap(160); if (!skip) { const dur = play(k || ''); chime(.05); if (last && dur) setTimeout(() => { if (!skip && d.isConnected) play('ult'); }, dur * 1000 + 150); } }
-  if (!skip) await nap(last ? 2900 : 1800);
-  d.classList.add('out'); await sleep(skip ? 260 : 420); d.remove();
+  if (!skip) await nap(last ? 2600 : 1200);
+  d.classList.add('out'); await sleep(260); d.remove();
 };
 G.FZ_RONDA.kan = kan;
 })();
