@@ -127,10 +127,26 @@ jobs:
           # Todos los minijuegos seguidos.
           J=$(sed "s/DONDE/0/; s/PARTES/2/; s/LISTA/$LISTA/; s/=PARTE )/=$PARTE)/; s/^\/\/.*//" apple/FiestaNativa/Hermes/repaso.js)
           # Al cerrar una partida el simulador puede dejar la siguiente en segundo plano: se vuelve a abrir si no arranca.
-          for v in 1 2 3; do abre --rapido 3 --js 2 "$J" > salida/repaso.txt & P=$!; sleep 75; grep -q 'REPASO' salida/repaso.txt && break; kill $P || true; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true; sleep 15; done
-          for i in $(seq 1 130); do sleep 20; [ $((i % 6)) = 0 ] && foto "repaso-$i"; grep -qE 'REPASO (FIN|ROTO)' salida/repaso.txt && break; kill -0 $P 2>/dev/null || break; done; kill $P 2>/dev/null || true
+          for v in 1 2 3; do inicio=$(date +%s); abre --rapido 3 --js 2 "$J" > salida/repaso.txt & P=$!; sleep 75; grep -q 'REPASO' salida/repaso.txt && break; kill $P || true; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true; sleep 15; done
+          for i in $(seq 1 130); do
+            sleep 20
+            grep -qE 'REPASO (FIN|ROTO)' salida/repaso.txt && break
+            kill -0 "$P" 2>/dev/null || break
+            [ $((i % 6)) != 0 ] || foto "repaso-$i"
+          done
+          if ! grep -q 'REPASO FIN' salida/repaso.txt; then
+            if kill -0 "$P" 2>/dev/null; then
+              echo "REPASO sin final al agotar el tiempo o con error de juego"
+            else
+              codigo=0
+              wait "$P" || codigo=$?
+              echo "REPASO terminó el simulador, estado=$codigo"
+            fi
+            sleep 5
+            python3 apple/FiestaNativa/PruebaFluidez/diagnostico.py "$inicio" REPASO
+          fi
+          kill "$P" 2>/dev/null || true
           echo "===== repaso $M $PARTE"; grep KTV salida/repaso.txt | cut -d' ' -f4- | cut -c1-500 | grep -E 'REPASO|JS |error|recoge' | head -400; tail -3 salida/repaso.txt | cut -c1-300
-          find ~/Library/Logs/DiagnosticReports -name 'FiestaNativa*' -exec sh -c 'echo "===== cierre $1"; head -c 6000 "$1"' _ {} \; 2>/dev/null || true
       - name: Exigir el final de todas las pruebas
         if: ${{ !inputs.recorridos }}
         run: bash apple/FiestaNativa/PruebaFluidez/validar.sh salida

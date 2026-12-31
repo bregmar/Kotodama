@@ -16,7 +16,10 @@ sed -n '/^final class Calidad /,/^\/\/\/ El dibujante:/p' Fiesta.swift
 cat <<'SWIFT'
 let calidad = Calidad(), paso = Cadencia(), reloj = Ritmo()
 let turnos = TurnosMetal()
-for _ in 0..<3 { precondition(turnos.pide(0)) }
+// Una superficie sigue visible al terminar una ruleta. La tercera
+// solicitud debe aplazarse antes de tocar nextDrawable.
+precondition(TurnosMetal.superficies == 3)
+for _ in 0..<2 { precondition(turnos.pide(0)) }
 for i in 0..<600 { precondition(!turnos.pide(Double(i) / 60)) }
 precondition(turnos.repetidas == 600)
 turnos.suelta()
@@ -29,7 +32,16 @@ for i in 0..<12000 {
   precondition(turnos.pide(Double(i)))
   precondition(turnos.corta(Double(i)+0.5) == 0.5)
 }
-for _ in 0..<3 { turnos.suelta() }
+for _ in 0..<2 { turnos.suelta() }
+for i in 0..<12000 {
+  let t = Double(i) / 60
+  precondition(turnos.pide(t))
+  precondition(turnos.pide(t))
+  precondition(!turnos.pide(t))
+  turnos.suelta()
+  turnos.suelta()
+  precondition(turnos.corta(t) == 0 && turnos.repetidas == 0)
+}
 let ocupado = Ritmo()
 ocupado.pant = 4
 for i in 0..<60 {
@@ -40,7 +52,7 @@ precondition(ocupado.cortes() == "4,60,30,30,0,17")
 precondition(ocupado.tabla(60)[0].contains("30 tarde"))
 precondition(ocupado.tabla(60)[0].contains("repetidas 30"))
 precondition(ocupado.linea(false).contains("30 fps · 33 ms"))
-print("Tres envíos simultáneos, 600 intentos sin hueco y 12.000 recuperaciones correctas.")
+print("Dos envíos y una superficie de reserva, 600 intentos sin hueco y 12.000 recuperaciones correctas.")
 var t = 0.0
 for _ in 0..<600 {
   t += 1.0 / 30

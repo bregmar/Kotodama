@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1093](https://github.com/bregmar/Kotodama/pull/1093) · Apple TV · Reservar una superficie para la imagen visible
+
+En la salida de la Ruleta del Destino, el simulador 53032730124 registró una espera de 596 ms al pedir una superficie de pantalla. Cuando Core Animation retiene una imagen, Metal tiene otras dos disponibles. Limitamos a dos los envíos pendientes antes de pedir otra imagen. Los mandos, la interfaz y el audio siguen avanzando. Las reservas de datos del motor no cambian.
+
+El lote de juegos 0 se interrumpió en Memoria sin traza. La prueba compartida de diagnóstico ahora da el estado de salida y los símbolos del fallo si existen, sin volcar informes privados. La validación sigue exigiendo ambos lotes completos. Pasaron la exportación de 228 guiones, el reloj de 60 fases, las pruebas de rutas y la lectura de dos diagnósticos sintéticos. Las capturas ilustran la cola con una imagen visible. Faltan la nueva medición del simulador y la comprobación en la tele. Integrar en el envío único de #1086.
+
 ## 2026-12-31 · [PR #1092](https://github.com/bregmar/Kotodama/pull/1092) · Apple TV · Preparar los primeros planos, el acantilado y el sushi
 
 Preparé otros diez programas en la biblioteca de Metal. Ocho cubren el cuerpo y los ojos de Raijin, Kodama, Fénix, Grulla, Buda, Abuelo, Shafu, Mono y Yukata. Los otros dos son el acantilado y el arroz translúcido de Kaiten Sushi. Al entrar en ese duelo, el registro 53025403297 había señalado una pausa de 2050 ms junto a la compilación. En cada tablero de la muestra aparecía la firma del material de Raijin.

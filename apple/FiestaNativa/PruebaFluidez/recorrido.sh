@@ -33,21 +33,7 @@ diagnostico() {
     echo "RUTA SALIDA $bi sin final al agotar el tiempo"
   fi
   sleep 4
-  python3 - "$inicio" <<'PYTHON'
-import json,pathlib,sys
-for f in (pathlib.Path.home()/'Library/Logs/DiagnosticReports').glob('FiestaNativa*.ips'):
-    if f.stat().st_mtime < int(sys.argv[1]): continue
-    try:
-        datos=json.loads(f.read_text().split('\n',1)[1])
-        e=datos.get('exception',{}); t=datos.get('termination',{})
-        print('RUTA DIAGNÓSTICO',e.get('type'),e.get('signal'),t.get('namespace'),t.get('code'))
-        for h in datos.get('threads',[]):
-            if h.get('triggered'):
-                for marco in h.get('frames',[])[:12]:
-                    print('RUTA TRAZA',str(marco.get('symbol',''))[:140],marco.get('imageOffset'))
-    except (OSError,ValueError,IndexError):
-        print('RUTA DIAGNÓSTICO no disponible')
-PYTHON
+  python3 apple/FiestaNativa/PruebaFluidez/diagnostico.py "$inicio" RUTA
 }
 fallos=0
 for ((bi=lote; bi<10; bi+=2)); do

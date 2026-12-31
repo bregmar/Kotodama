@@ -156,6 +156,12 @@ Preparé otros diez programas en la biblioteca de Metal. Ocho cubren el cuerpo y
 
 Exportar/revisa.sh pasó con 228 guiones. La prueba de sushi usa el modelo del pedido y su traductor. La prueba de reparto carga los GLB en seis grupos y simula el puente nativo, sin medir FPS. Se conservan los 117 programas y las 159 combinaciones anteriores. Ahora hay 127 y 169. Capturas del recuento de la biblioteca. Pendientes Xcode, el repaso completo y la tele física. Para Claude, va con #1086 a #1091 en un único envío interno.
 
+### PR #1093 · Apple TV · Reservar una superficie para la imagen visible
+
+En la salida de la Ruleta del Destino, el simulador 53032730124 registró una espera de 596 ms al pedir una superficie de pantalla. Cuando Core Animation retiene una imagen, Metal tiene otras dos disponibles. Limitamos a dos los envíos pendientes antes de pedir otra imagen. Los mandos, la interfaz y el audio siguen avanzando. Las reservas de datos del motor no cambian.
+
+El lote de juegos 0 se interrumpió en Memoria sin traza. La prueba compartida de diagnóstico ahora da el estado de salida y los símbolos del fallo si existen, sin volcar informes privados. La validación sigue exigiendo ambos lotes completos. Pasaron la exportación de 228 guiones, el reloj de 60 fases, las pruebas de rutas y la lectura de dos diagnósticos sintéticos. Las capturas ilustran la cola con una imagen visible. Faltan la nueva medición del simulador y la comprobación en la tele. Integrar en el envío único de #1086.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

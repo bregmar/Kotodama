@@ -126,11 +126,13 @@ final class Cadencia {
   }
 }
 
-/// El juego y Core Animation no tienen que esperar a que Metal acabe las tres
-/// imágenes pendientes. Un turno corresponde a un único envío de la cola.
-/// La señal llega de Metal. Las medidas sólo las modifica el hilo principal.
+/// Core Animation puede seguir mostrando la imagen anterior. Pedir las
+/// tres superficies en ese momento bloquea nextDrawable en el hilo del mando.
+/// Conservar la tercera para el compositor y reintentar en el siguiente pulso.
+/// El semáforo cuenta envíos de toda la cola, incluso con varios lienzos.
 final class TurnosMetal {
-  private let huecos = DispatchSemaphore(value: 3)
+  static let superficies = 3
+  private let huecos = DispatchSemaphore(value: TurnosMetal.superficies - 1)
   private(set) var repetidas = 0
   private var inicio = 0.0
   func pide(_ ahora: Double) -> Bool {
@@ -156,7 +158,7 @@ final class Pintor: NSObject {
   override init() { cola = dev.makeCommandQueue()!; lib = dev.makeDefaultLibrary()!; aca = try! Acabado(dev, lib); let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 2048, height: 2048, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sViva = dev.makeTexture(descriptor: q)!
     let z = MTLDepthStencilDescriptor(); z.depthCompareFunction = .lessEqual; z.isDepthWriteEnabled = true; prof = dev.makeDepthStencilState(descriptor: z)!; z.isDepthWriteEnabled = false; profNo = dev.makeDepthStencilState(descriptor: z)!; z.depthCompareFunction = .always; profNada = dev.makeDepthStencilState(descriptor: z)!; super.init() }
   /// Una superficie por lienzo 3D: su capa y su imagen en alta gama.
-  final class Sup { let capa = CAMetalLayer(), aca: Acabado; init(_ p: Pintor) { aca = Acabado(p.aca); capa.device = p.dev; capa.pixelFormat = .bgra8Unorm; capa.colorspace = Tinta.esp; capa.maximumDrawableCount = 3; capa.actions = Capa.quieto; capa.anchorPoint = .zero } }
+  final class Sup { let capa = CAMetalLayer(), aca: Acabado; init(_ p: Pintor) { aca = Acabado(p.aca); capa.device = p.dev; capa.pixelFormat = .bgra8Unorm; capa.colorspace = Tinta.esp; capa.maximumDrawableCount = TurnosMetal.superficies; capa.actions = Capa.quieto; capa.anchorPoint = .zero } }
   var sups: [Int: Sup] = [:], sombras: [MTLTexture] = []
   func capa(_ i: Int) -> CAMetalLayer { let s = Sup(self); sups[i] = s; return s.capa }
   func sombra(_ k: Int) -> MTLTexture { if k == 0 { return sViva }; while sombras.count < k { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 1024, height: 1024, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sombras.append(dev.makeTexture(descriptor: q)!) }; return sombras[k - 1] }
