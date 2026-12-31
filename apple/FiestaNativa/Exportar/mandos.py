@@ -115,7 +115,7 @@ v('gamepad-ayuda.js',
     return LET[j];
   };
   G.FZ_GPSVG = { principal, mandoDe, trio,"""),
-  ("const M = G.FZ_CURM, n = M && G.GP ? pads().length : 0;", "const M = G.FZ_CURM, mandos = M && G.GP && M !== G.FZ_TEAM?.mikoshi && M !== G.FZ_TEAM?.cometaGol ? pads() : [], n = mandos.length;"),
+  ("const M = G.FZ_CURM, n = M && G.GP ? pads().length : 0;", "const M = G.FZ_CURM, mandos = M && G.GP && M !== G.FZ_TEAM?.mikoshi && M !== G.FZ_TEAM?.cometaGol && M !== G.FZ_TEAM?.muroFuji && M !== G.FZ_TEAM?.diamante && M !== G.FZ_TEAM?.farolFalso ? pads() : [], n = mandos.length;"),
   ("const f = famOf(pads()[k]); if (bs.length", "const gp = mandos[k], f = famOf(gp); if (bs.length"),
   ("const P = PO(b), key = P ? 'p' + f + P : 'o' + f + j;", "const P = PO(b); if (P === '-') return; const key = (P ? 'p' + f + P : 'o' + f + j) + (gp.kG || '');"),
   ("P ? pos(P, f) : one(j, f)", "P ? pos(P, f, gp) : one(j, f, gp)"))
@@ -328,3 +328,6 @@ v('gamepad.js', ("return $$('button:not(:disabled):not(#fztx)', sala).filter(vis
 
 # En el remate en pareja el lanzamiento ya no existe y la gema enlazada cortaba el dibujo.
 v('fiesta-shuriken.js', ("limitar((f.t-.185)*4)", "limitar(((f?f.t:9)-.185)*4)"))
+# Solo el estado «Listo» puede delatar una elección simultánea. No
+# encender durante un cuadro la tecla que se acaba de pulsar.
+v('gamepad.js', ("b.classList.add('gp-hit');", "if(!b.dataset.secreto)b.classList.add('gp-hit');"))

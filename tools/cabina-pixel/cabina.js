@@ -73,12 +73,13 @@ window.hornear=async(pj,G)=>{
     if(!tipo||!g.userData.sienes||!g.userData.vigneta||!cabeza)return null;
     g.userData.sienes(oa,ob);cabeza.getWorldPosition(oc);
     const pts=[oa,ob].map(v=>{const z=v.z-oc.z;v.project(cam);return {x:Math.round((v.x+1)*W/2),y:Math.round((1-v.y)*H/2),z};});
-    const ven=pts.filter(q=>q.z>0);
+    if(!tipo)return null;const ven=pts.filter(q=>q.z>0);
     if(ven.length===2&&Math.abs(ven[0].x-ven[1].x)<5)ven.sort((a,b)=>b.z-a.z).pop();
     return {tipo,ven};
   }
   for(const [nombre,p] of Object.entries(G.poses)){
     const q={...p,...(G.propias?.[pj]?.[nombre]||{})},has=g.userData.has;
+    g.rotation.y=q.angulo??G.giros?.[pj]??G.giro;
     const clip=has?.(q.clip)?q.clip:has?.(q.si_falta)?q.si_falta:null;
     if(!clip){faltan.push(nombre);continue;}
     poses[nombre]={ini:color.length,n:q.cuadros.length,...(q.bucle?{fps:q.fps,bucle:true}:{ms:q.ms}),

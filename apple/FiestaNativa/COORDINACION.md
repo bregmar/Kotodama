@@ -1,10 +1,76 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
-Actualizado el 2026-12-31 (integración web v490, último envío confirmado 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+Actualizado el 2026-12-31 (integración web v491, último envío confirmado 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+
+## Entrega #1075
+
+Mario pidió a Codex integrar y enviar la versión de la tele. No lanzar otro envío en paralelo. Comprobar Hermes, TestFlight y Grupo en Actions para conocer el resultado. Esta tanda amplía #1060 con #1061 a #1074. El catálogo suma 92 pruebas, 11 opciones de tres contra uno, 5 de dos contra dos y 7 de dos contra uno, además de las 35 arcade. El reparto de las rondas prioriza todos contra todos.
+
+La comprobación local dio 226 guiones y horno `64cfaa9e50`. Para las pruebas en casa, mirar las caras del guiño, los faroles en los extremos y la mezcla de mandos en las dos canchas. Las cifras de equilibrio de CPU no predicen cómo votan las personas. Las capturas son de ensayos del código exportado en WebGL y Canvas. Falta medir tiempos y fotogramas en hardware.
 
 ## Integración #1060
 
 Mario pidió a Codex integrar y enviar esta tanda de Apple TV. Incluye #1042 a #1058 y las novedades de la web hasta v489. No iniciar un segundo envío de esta tanda. Comprobar el último estado en los flujos de Hermes, TestFlight y Grupo antes de publicar de nuevo. El número de la app lo asigna el flujo de envío, no la versión web. Se mantiene Hermes.
+
+### PR #1061 · Shibuya · Ocho direcciones y Pozo de luna
+
+En fiesta-pixel-3d.js se iluminan 21 personajes de la cabina sobre el tablero de fiesta-pixel-ciudad.js y solo en Pozo de luna del salón. El módulo lee una hoja compacta por actor desde img/fiesta/pixel3d. Exportar/juego.sh las copia para tvOS. Tanuki y Hakuryū conservan el dibujo anterior. La trama, los choques y la puntuación no cambian. Pasaron las pruebas de los 35 arcade, ocho direcciones, liberación de hojas, capturas y 222 guiones del exportador, horno 64cfaa9e50. Comprobar la fluidez del farol en la tele. Pendiente el visto bueno de Mario antes de extenderlo.
+
+### PR #1062 · Apple TV · Dos canchas y una sola decisión por tiro
+
+Fútbol del Cometa da el gol solo en una zona sin defensa. El muro del Fuji conserva la eliminación. Aviso de juego limpio en ambos idiomas. Probé las cuatro posiciones del delantero, mandos mezclados, tiempos de espera y 400 000 partidas de lógica. La exportación pasó con 222 guiones. Falta observarlo en una tele con cuatro mandos.
+
+### PR #1063 · Apple TV · Final de práctica de Fiesta y Shibuya
+
+El cartel de fin de práctica se mantiene 1,55 segundos y devuelve el control sin premio. En Shibuya deja Jugar seleccionado y limpia el tanteo del ensayo. Probé el botón en 35 arcades exportados, reloj agotado, volver y cierre interrumpido. Exportación correcta con 223 guiones. Queda probar los mandos físicos.
+
+### PR #1064 · Apple TV · Remate y arco del cometa
+
+Espiral, estallido y cono curvo con núcleo luminoso y cuatro bandas helicoidales siguiendo el disparo. El modo de movimiento reducido conserva la cámara anterior. Grabación local WebGL de una parada y un gol con comprobación de limpieza al cerrar. Exportación con 223 guiones. Falta verificar el ritmo en el dispositivo.
+
+### PR #1065 · Apple TV · Diamante del atardecer
+
+Un bateador contra tres jardineros, un botón y un aro de tiempo. Un golpe temprano va a la izquierda y uno tardío a la derecha. En 100 000 partidas automatizadas el bateador ganó 50 030 veces. Reparto y vestuario de 91 minijuegos comprobados. Exportación de 224 guiones correcta. Falta comprobar la dificultad en familia.
+
+### PR #1066 · Apple TV · Red abierta, parada y elecciones secretas
+
+La portería se teje con huecos y se hunde al marcar. El defensor recibe el rebote y en el muro del Fuji se ven las estrellas al quedar eliminado. En la fase secreta cada zona lleva los mandos presentes. El código de gamepad omite el estado de pulsación individual y el reloj cambia de color al final. Comprobé los cuatro extremos del tiro y que la red en reposo no sube geometría. Falta tele física.
+
+### PR #1067 · Apple TV · Ampliar los jardines y correr para atrapar la pelota
+
+Diamante amplía el campo y deja 1,67 a 1,99 s para correr. Hakuryū tiene el mismo alcance que los demás. Verifiqué 36 combinaciones a 30, 60 y 120 Hz, cuatro mandos simulados y una captura de Hakuryū. El bateador ganó 50 202 de 100 000 simulaciones. Exportación correcta de 224 guiones. Falta probar el ritmo en familia.
+
+### PR #1068 · Apple TV · Dar tiempo para elegir sin revelar la respuesta
+
+Añadí cuenta atrás a Jan-ken-pon, Rivalidad legendaria y apuestas. Reubiqué los segundos del guiño y Cuatro faroles. Los retos rápidos de Sendas, Espejos y Fuegos muestran décimas. Los mandos ocultan la dirección mientras se vota. Probé la pausa, el vencimiento sin gasto, la elección compartida y el retiro de controles. Exportación de 224 guiones correcta. Falta comprobar en el aparato.
+
+### PR #1069 · Apple TV · El farol impostor
+
+Agregué el juego de memoria 3 contra 1. Un farol cambia al apagarse las luces, dos votos acertados suman para el trío. Corregí el dibujo del botón sobre cada zona también para fútbol y muro. Verifiqué los cuatro puestos, vencimiento, 50 123 victorias del oni en 100 000 simulaciones y mandos mixtos. Exportación correcta de 225 guiones. El repaso de TV pasa a 92 juegos en dos lotes de 46 y 35 arcades. Falta jugar en familia.
+
+### PR #1070 · Apple TV · Dar tiempo para cerrar los ojos y repartir papeles privados
+
+Cada persona recibe un aviso de cuatro segundos con su nombre y cara. El papel solo se ve al mantener su botón. Al soltar se cierra el sobre y se avisa cuándo mirar de nuevo. Al último detective le quedan 1,75 segundos para acusar. Redibujé flechas y faroles y aclaré ambas reglas. Verifiqué 15 combinaciones, límite de lectura y acusación final. Exportación correcta de 225 guiones. Falta validar los tiempos con niños.
+
+### PR #1071 · Apple TV · Mayoría de todos contra todos y equilibrio 3 contra 1
+
+Reparto por grupos de tres con restauración y dos libres. Ajustes de la CPU y menos consultas de geometría nativa en controles por color. En 12 600 simulaciones de los siete clásicos el jugador solitario obtuvo entre 46,0 % y 53,7 % según juego y nivel. Probé 10 000 calendarios y revisa.sh terminó con 225 guiones. Falta comparar con familias.
+
+### PR #1072 · Apple TV · La postal de los seis sellos de Katsuō-ji
+
+Antes no había postal. Ahora cuesta seis fichas y seis estaciones distintas dibujan un daruma y dan un goshuin al completar la hoja. La captura reúne las seis fases del juego. Pasaron doce rutas, dos sentidos, dos vueltas y restauraciones. Queda probarlo en televisor.
+
+### PR #1073 · Apple TV · El guiño secreto en las cuatro esquinas
+
+Ajusté los párpados de los 19 retratos, el recorte de Kodama y la apertura de los dos monjes. El guiño dura 290 ms, sin pista de cabeza ni de reloj. El duelo final pide reflejos. Pasaron 15 combinaciones, 100 desfases a 30 y 60 Hz y 1800 partidas CPU. La imagen prueba-antigua reproduce el retrato heredado. Falta medir percepción en familia.
+
+### PR #1074 · Apple TV · Faroles que se mezclan con el dibujo impreso
+
+Cuatro retos de memoria con siete colores y siete dibujos. El oni elige qué cambia o se conserva. Las pruebas cubren los nueve cambios de lugar, 100 000 partidas y 18 000 comprobaciones de superficie a 30 y 60 Hz. Capturas WebGL con las fases del juego. Falta probar en familia en Apple TV.
+
+### PR #1075 · Apple TV · Integrar los juegos de equipo, Shibuya y Katsuō-ji · v491
+
+Integra #1061 a #1074 con el detalle de archivos y pruebas de cada mejora más abajo. Actualicé version.json y sw.js a v491, la coordinación de Apple TV y el vídeo de la red. Pasaron revisa.sh, 226 guiones, los dos lotes sintéticos de 46, la lógica de 35 arcade, mandos, reparto, postales, guiños, Shibuya y las pruebas de los cuatro juegos 3 contra 1. Faltan el simulador con Hermes, el envío a TestFlight y la prueba física.
 
 ## Lo que hay que saber primero
 
@@ -25,7 +91,7 @@ Mario pidió a Codex integrar y enviar esta tanda de Apple TV. Incluye #1042 a #
 | `estelas.py` y `estelas.js` | viajes del tablero, huellas del ciervo de Nara y rayo compartido con Nube Veloz |
 | `continuidad.py` | límite de giro de las articulaciones al cambiar de gesto |
 | `vestuario.py` y `App/motor/vestuario.js` | ropa temporal de prueba, pañuelos de retratos y sprites de arcade |
-| `App/motor/cometa.js` y `cometa.css` | Fútbol del Cometa, solo Apple TV |
+| `App/motor/cometa.js` y `cometa.css` | Fútbol del Cometa y El muro del Fuji, solo Apple TV |
 | `horno.py` | cuentas largas de tableros y personajes que se leen ya hechas |
 | `fluidez.py`, `esperas.py`, `carga.py` | tirones, cortinas, pantalla de carga, modelos preparados mientras se leen las instrucciones |
 | `mandos.py`, `elige.py`, `apuesta.py` | botones según el control, selección con varios controles a la vez, apuesta en la casilla VS |
@@ -38,7 +104,7 @@ Mario pidió a Codex integrar y enviar esta tanda de Apple TV. Incluye #1042 a #
 1. Codex trabaja en `codex/<tema>` desde `main` y abre el PR sin unirlo, con el resultado de `revisa.sh`.
    Si Mario le pide a Codex que publique, Codex mismo sube la versión y une el PR, con los pasos de «Publicar la web» de `AGENTS.md`.
 2. Si no lo publicó Codex, Claude lo revisa, sube la versión web y lo une a `main`. Después Claude pasa `main` a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
-3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 89 minijuegos en dos lotes de 45 y 44 y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `64cfaa9e50`. Sin horno la app funciona, pero abre más despacio.
+3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 92 minijuegos en dos lotes de 46 y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `64cfaa9e50`. Sin horno la app funciona, pero abre más despacio.
 4. Envío: sumar uno a `ENVIO.txt` y subirlo a esa rama (`fiesta-testflight.yml`). Para ver el estado: sumar uno a `GRUPO.txt` (`fiesta-grupo.yml`). Los siguientes son `ENVIO.txt` = 11 y `GRUPO.txt` = 19.
 
 Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los hace Claude: Codex no cambia `ENVIO.txt`, `GRUPO.txt` ni `MOTOR.txt`, y no sube nada a la rama de Claude. Así no salen dos envíos a la vez.
@@ -95,7 +161,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 - La geometría usa nGuardaMalla. Al abrir con datos antiguos solo se retiran las 39 combinaciones de clave y valor de geometría conocidas. La partida se escribe en serie con revisión, copia comprimida en ajustes y vaciado al suspender. Probar con una partida del envío 10, salir a Inicio y volver. No desinstalar para esa prueba.
 - La previa, el duelo, los equipos y la ruleta opaca dejan de pedir el tablero. Revisar que se destape sin negro y que el primer botón llegue. Medir con sonido y mando sin acelerar. La carga tiene su propia categoría. El recuento de cuadros tardíos respeta el objetivo del momento (60 o 30).
 - En Shibuya, si vuelve la pausa, anotar ronda y última acción. La bitácora distingue «cuadro», «espera» y «reanuda», con casilla, pantalla y animaciones. Una espera sin avance observado no confirma un cuelgue.
-- Probar primero con la caché que se entrega. En cada lote de Hermes comprobar «REPASO FIN 42 de 42», «REPASO ARCADE 35 de 35» y «RULETAS FIN». Los 35 juegos arcade se simulan, los 84 regulares ejecutan la partida. No enviar a TestFlight con un lote interrumpido.
+- Probar primero con la caché que se entrega. En cada lote de Hermes comprobar «REPASO FIN 46 de 46», «REPASO ARCADE 35 de 35» y «RULETAS FIN». Los 35 juegos arcade se simulan, los 92 regulares ejecutan la partida. No enviar a TestFlight con un lote interrumpido.
 - Verificaciones locales desde la raíz: node apple/FiestaNativa/PruebaFluidez/capas.cjs, python3 apple/FiestaNativa/PruebaGuardado/revisa.py, node apple/FiestaNativa/Hermes/repaso-node.cjs. En macOS también bash apple/FiestaNativa/PruebaFluidez/ritmo.sh.
 
 ### Segunda revisión · PR #1039

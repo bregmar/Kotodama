@@ -373,3 +373,16 @@
 .estSol img{position:absolute;left:0;top:0;width:320px;height:320px}
 .estSol .estLuz{position:absolute;left:0;top:320px;width:320px;bottom:0;overflow:hidden}
 .estSol .estLuz img{width:5120px;max-width:none}
+
+/* El ensayo acaba sobre la jugada y deja visible la ficha al salir. */
+.tv-fin-practica{position:absolute;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(11,11,43,.48);pointer-events:auto}
+.tv-fin-practica>div{min-width:610px;padding:18px 54px 21px;border:3px solid #ffe28d;border-radius:24px;text-align:center;background:linear-gradient(115deg,#192356,#272054 68%,#143459);color:#fff8df;box-shadow:0 6px 0 #101132,0 14px 28px #0c0a294a}
+.tv-fin-practica i{display:block;margin:0 auto 6px;width:12px;height:12px;transform:rotate(45deg);background:#ffda78}
+.tv-fin-practica b{display:block;font-size:43px;line-height:1.22;letter-spacing:.3px;font-weight:900}
+.tv-fin-practica span{display:block;margin-top:7px;font-size:23px;line-height:1.2;color:#96f3e8;font-weight:700}
+
+/* Postal del templo. Apertura lateral para no cubrir al personaje. */
+#fzov .kt-postal{position:absolute;z-index:9;left:4%;top:29%;width:17vw;padding:.7vw;border-radius:1.2vw;text-align:center;color:#381c3a;background:#fff1cf;border:.24vw solid #eab35a;box-shadow:0 .45vw #321837a6;pointer-events:none}
+.kt-postal canvas{display:block;width:14vw;height:14vw;margin:0 auto}
+.kt-postal b,.kt-postal strong{display:block;white-space:nowrap;font:900 1.44vw/1.25 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis}
+.kt-postal strong{color:#9b1f36}

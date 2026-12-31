@@ -194,6 +194,7 @@ function capa(s){
   cv.className='fp-neon';cv.setAttribute('aria-hidden','true');
   st.host.appendChild(cv);
   const quieto=st.rescate||st.ahorro||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const reparto=F.luz3?.abrir(s.pl);
   const datos=s.pl.map(p=>({x:p.obj.position.x,z:p.obj.position.z,d:1,corre:0,f:p.f}));
   let X,Y,zona=0,ultimo=0,t=0,anterior,meta,objetivo=1;
   function sueloVivo([x,y],z){
@@ -389,7 +390,10 @@ function capa(s){
       const pose=ganador?'ganar':vuela>.8?'saltar':!quieta?'correr':d.hasta>t?(d.cambio>0?'ganar':'perder'):'idle';
       const pies=rr(y+3-(plano?0:vuela*11*k));
       o(x,y+3,rr(alto*.35),rr(alto*.09),noche);o(x,y+2,rr(alto*.32),rr(alto*.08),colores[i]);
-      F.pintar(g,p.c?.pj,x,pies,alto,pose,t+.48*i,d.d);
+      // El rumbo sale del desplazamiento en el mapa, nunca del movimiento de la cámara.
+      const actor=p.c?.pj;
+      if(!reparto||!F.luz3.ciudad(g,actor,x,pies,alto,pose,t+.48*i,d,ex*dx,ez*dz))
+        F.pintar(g,actor,x,pies,alto,pose,t+.48*i,d.d);
       if(plano)continue;
       const top=pies-alto;
       if(activo&&!dado&&!todos){
@@ -420,7 +424,7 @@ function capa(s){
     return true;
   }
   return {cv,dibujar,soltar(){
-    cv.remove();base.width=cv.width=0;F.limpiar();
+    reparto?.soltar();cv.remove();base.width=cv.width=0;F.limpiar();
   }};
 }
 const fruta='#ff929e',crema='#fff3cf';

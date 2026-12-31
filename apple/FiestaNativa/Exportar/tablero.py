@@ -23,3 +23,17 @@ v('gamepad.js', "    const gp = activePad(gps), f = famOf(gp);", "    const gp =
 v('fiesta-dado.js', "if (!gp.length) return '<i class=\"fz-key tap\"><b></b></i>'; const id = gp[0].id || '';", "if (!gp.length) return '<i class=\"fz-key tap\"><b></b></i>'; const V = G.FZ_GPSVG; if (V) return `<i class=\"fz-key\" style='box-shadow:none;background:url(\"data:image/svg+xml;charset=utf-8,${encodeURIComponent(V.one(0, V.actFam())).replace(/'/g, '%27')}\") center/contain no-repeat'></i>`; const id = gp[0].id || '';")
 v('fiesta-como.js', "  const glyph = (t, M) => { const S = G.FZ_GPSVG, f = G.FZ_GPFAM && G.FZ_GPFAM();", "  const glyph = (t, M) => { const V = G.FZ_GPSVG, F = V && V.jugando ? V.jugando() : [G.FZ_GPFAM && G.FZ_GPFAM()]; return [...new Set(F.map(f => glyph1(t, M, f)))].join(''); };\n  const glyph1 = (t, M, f) => { const S = G.FZ_GPSVG;")
 v('fiesta-como.js', "G.GP.familyName[pad] :", "(G.FZ_GPSVG?.jugando?.() || [pad]).map(x => G.GP.familyName[x]).join(' · ') :")
+
+# Comprobar al avanzar, no solo al caer. El coste y la visita pertenecen al
+# mismo paso y al mismo jugador. La postal se guarda en MEC.snap.
+v('fiesta.js',
+  "    if (S.mec?.lago?.peces?.includes(p.pos)",
+  """    if(S.mec && G.FZ_BOARDS[S.bi]?.id==='katsuoji' && G.FZ_POSTAL?.estacion(p.pos)>=0){
+      await G.FZ_POSTAL.pasar(mecA(),i);
+      if(S?.pl[i]!==p)return;
+    }
+    if (S.mec?.lago?.peces?.includes(p.pos)""")
+v('fiesta.js',
+  "    turno.textContent = cielo<0 ? aviso : cielo+'/'+G.FZ_SORA.total;",
+  """    const postal=G.FZ_POSTAL?.progreso(S,i);
+    turno.textContent = cielo<0 ? [aviso,postal].filter(Boolean).join(' ') : cielo+'/'+G.FZ_SORA.total;""")

@@ -21,6 +21,8 @@ def v(f,a,b):
 v('fiesta-look.js','const relieves = new Map(), pendientes = new Map();','const relieves = new Map(), pendientes = new Map(); L._relieves = relieves; L._huecos = d => calcularHuecos(d);')
 v('vendor/three.js','window.THREE={','window.THREE={AnimationClip:Ui,QuaternionKeyframeTrack:Jn,VectorKeyframeTrack:pi,NumberKeyframeTrack:jn,')
 P
+# Las hojas compactas se leen como ArrayBuffer en la raíz de juego, sin pasar por HEIC.
+cp img/fiesta/pixel3d/s1-*.bin "$D/" || exit 1
 # la página completa: los mismos guiones y en el mismo orden que fiesta-japon.html
 python3 - "$D" <<'P'
 import re,sys,shutil
@@ -34,7 +36,11 @@ N.insert(N.index('fiesta-japon'),'entrada')
 N.insert(N.index('fiesta-japon'),'coleccion')
 N.insert(N.index('fiesta-japon'),'vestuario')
 N.insert(N.index('fiesta-japon'),'cometa')
+N.insert(N.index('fiesta-japon'),'diamante')
+N.insert(N.index('fiesta-japon'),'farol')
+N.insert(N.index('fiesta-japon'),'postal')
 N.insert(N.index('fiesta-japon'),'huellas')
+N.insert(N.index('fiesta-japon'),'practica')
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
@@ -50,6 +56,8 @@ python3 apple/FiestaNativa/Exportar/azar.py "$D"
 python3 apple/FiestaNativa/Exportar/tablero.py "$D"
 python3 apple/FiestaNativa/Exportar/previa.py "$D"
 python3 apple/FiestaNativa/Exportar/pixel.py "$D"
+python3 apple/FiestaNativa/Exportar/elecciones.py "$D"
+python3 apple/FiestaNativa/Exportar/equilibrio.py "$D"
 python3 apple/FiestaNativa/Exportar/preguntas.py "$D"
 python3 apple/FiestaNativa/Exportar/fluidez.py "$D"
 python3 apple/FiestaNativa/Exportar/vestuario.py "$D"
@@ -80,6 +88,9 @@ for m in re.finditer(r'<style>(.*?)</style>|<link rel="stylesheet" href="(?!http
 open(sys.argv[1]+'/pagina.css','w').write('\n'.join(r))
 P
 mkdir -p "$D/ui/img/tele" && cp apple/FiestaNativa/Exportar/arte/tren.png "$D/ui/img/tele/" && find "$D/ui" -name '*.heic' -delete; rsync -a --include='*/' --include='*.webp' --include='*.png' --include='*.svg' --include='*.jpg' --include='*.mp4' --exclude='*' --exclude='pj3d' img/fiesta img/inicio img/titulo img/lugares "$D/ui/img/" && rm -rf "$D/ui/img/fiesta/pj3d" && cp img/*.png img/*.webp "$D/ui/img/" 2>/dev/null; du -sh "$D/ui"
+# El retrato antiguo de Kodama recorta la hoja y conserva un suelo blanco.
+# También los lectores antiguos de la silueta deben recibir el cuerpo completo.
+cp "$D/ui/img/fiesta/pj-cut/kodama-luz.webp" "$D/ui/img/fiesta/pj-cut/kodama.webp" || exit 1
 # tvOS no siempre abre WebP: pasan a HEIC con transparencia
 heic() { sips -s format heic -s formatOptions 85 "$1" --out "${1%.webp}.heic" > /dev/null 2>&1 && rm "$1"; }; export -f heic
 swift apple/FiestaNativa/Exportar/fotos.swift img/fiesta/clips "$D/ui/img/fiesta/fotos" && cp apple/FiestaNativa/Exportar/fotos/*.jpg "$D/ui/img/fiesta/fotos/" # fotos de la lista: de los videos y, los juegos sin video, de la pantalla

@@ -1,5 +1,65 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1075](https://github.com/bregmar/Kotodama/pull/1075) · Apple TV · Integrar los juegos de equipo, Shibuya y Katsuō-ji · v491
+
+Integra #1061 a #1074 con el detalle de archivos y pruebas de cada mejora más abajo. Actualicé version.json y sw.js a v491, la coordinación de Apple TV y el vídeo de la red. Pasaron revisa.sh, 226 guiones, los dos lotes sintéticos de 46, la lógica de 35 arcade, mandos, reparto, postales, guiños, Shibuya y las pruebas de los cuatro juegos 3 contra 1. Faltan el simulador con Hermes, el envío a TestFlight y la prueba física.
+
+## 2026-12-31 · [PR #1074](https://github.com/bregmar/Kotodama/pull/1074) · Apple TV · Faroles que se mezclan con el dibujo impreso
+
+Cuatro retos de memoria con siete colores y siete dibujos. El oni elige qué cambia o se conserva. Las pruebas cubren los nueve cambios de lugar, 100 000 partidas y 18 000 comprobaciones de superficie a 30 y 60 Hz. Capturas WebGL con las fases del juego. Falta probar en familia en Apple TV.
+
+## 2026-12-31 · [PR #1073](https://github.com/bregmar/Kotodama/pull/1073) · Apple TV · El guiño secreto en las cuatro esquinas
+
+Ajusté los párpados de los 19 retratos, el recorte de Kodama y la apertura de los dos monjes. El guiño dura 290 ms, sin pista de cabeza ni de reloj. El duelo final pide reflejos. Pasaron 15 combinaciones, 100 desfases a 30 y 60 Hz y 1800 partidas CPU. La imagen prueba-antigua reproduce el retrato heredado. Falta medir percepción en familia.
+
+## 2026-12-31 · [PR #1072](https://github.com/bregmar/Kotodama/pull/1072) · Apple TV · La postal de los seis sellos de Katsuō-ji
+
+Antes no había postal. Ahora cuesta seis fichas y seis estaciones distintas dibujan un daruma y dan un goshuin al completar la hoja. La captura reúne las seis fases del juego. Pasaron doce rutas, dos sentidos, dos vueltas y restauraciones. Queda probarlo en televisor.
+
+## 2026-12-31 · [PR #1071](https://github.com/bregmar/Kotodama/pull/1071) · Apple TV · Mayoría de todos contra todos y equilibrio 3 contra 1
+
+Reparto por grupos de tres con restauración y dos libres. Ajustes de la CPU y menos consultas de geometría nativa en controles por color. En 12 600 simulaciones de los siete clásicos el jugador solitario obtuvo entre 46,0 % y 53,7 % según juego y nivel. Probé 10 000 calendarios y revisa.sh terminó con 225 guiones. Falta comparar con familias.
+
+## 2026-12-31 · [PR #1070](https://github.com/bregmar/Kotodama/pull/1070) · Apple TV · Dar tiempo para cerrar los ojos y repartir papeles privados
+
+Cada persona recibe un aviso de cuatro segundos con su nombre y cara. El papel solo se ve al mantener su botón. Al soltar se cierra el sobre y se avisa cuándo mirar de nuevo. Al último detective le quedan 1,75 segundos para acusar. Redibujé flechas y faroles y aclaré ambas reglas. Verifiqué 15 combinaciones, límite de lectura y acusación final. Exportación correcta de 225 guiones. Falta validar los tiempos con niños.
+
+## 2026-12-31 · [PR #1069](https://github.com/bregmar/Kotodama/pull/1069) · Apple TV · El farol impostor
+
+Agregué el juego de memoria 3 contra 1. Un farol cambia al apagarse las luces, dos votos acertados suman para el trío. Corregí el dibujo del botón sobre cada zona también para fútbol y muro. Verifiqué los cuatro puestos, vencimiento, 50 123 victorias del oni en 100 000 simulaciones y mandos mixtos. Exportación correcta de 225 guiones. El repaso de TV pasa a 92 juegos en dos lotes de 46 y 35 arcades. Falta jugar en familia.
+
+## 2026-12-31 · [PR #1068](https://github.com/bregmar/Kotodama/pull/1068) · Apple TV · Dar tiempo para elegir sin revelar la respuesta
+
+Añadí cuenta atrás a Jan-ken-pon, Rivalidad legendaria y apuestas. Reubiqué los segundos del guiño y Cuatro faroles. Los retos rápidos de Sendas, Espejos y Fuegos muestran décimas. Los mandos ocultan la dirección mientras se vota. Probé la pausa, el vencimiento sin gasto, la elección compartida y el retiro de controles. Exportación de 224 guiones correcta. Falta comprobar en el aparato.
+
+## 2026-12-31 · [PR #1067](https://github.com/bregmar/Kotodama/pull/1067) · Apple TV · Ampliar los jardines y correr para atrapar la pelota
+
+Diamante amplía el campo y deja 1,67 a 1,99 s para correr. Hakuryū tiene el mismo alcance que los demás. Verifiqué 36 combinaciones a 30, 60 y 120 Hz, cuatro mandos simulados y una captura de Hakuryū. El bateador ganó 50 202 de 100 000 simulaciones. Exportación correcta de 224 guiones. Falta probar el ritmo en familia.
+
+## 2026-12-31 · [PR #1066](https://github.com/bregmar/Kotodama/pull/1066) · Apple TV · Red abierta, parada y elecciones secretas
+
+La portería se teje con huecos y se hunde al marcar. El defensor recibe el rebote y en el muro del Fuji se ven las estrellas al quedar eliminado. En la fase secreta cada zona lleva los mandos presentes. El código de gamepad omite el estado de pulsación individual y el reloj cambia de color al final. Comprobé los cuatro extremos del tiro y que la red en reposo no sube geometría. Falta tele física.
+
+## 2026-12-31 · [PR #1065](https://github.com/bregmar/Kotodama/pull/1065) · Apple TV · Diamante del atardecer
+
+Un bateador contra tres jardineros, un botón y un aro de tiempo. Un golpe temprano va a la izquierda y uno tardío a la derecha. En 100 000 partidas automatizadas el bateador ganó 50 030 veces. Reparto y vestuario de 91 minijuegos comprobados. Exportación de 224 guiones correcta. Falta comprobar la dificultad en familia.
+
+## 2026-12-31 · [PR #1064](https://github.com/bregmar/Kotodama/pull/1064) · Apple TV · Remate y arco del cometa
+
+Espiral, estallido y cono curvo con núcleo luminoso y cuatro bandas helicoidales siguiendo el disparo. El modo de movimiento reducido conserva la cámara anterior. Grabación local WebGL de una parada y un gol con comprobación de limpieza al cerrar. Exportación con 223 guiones. Falta verificar el ritmo en el dispositivo.
+
+## 2026-12-31 · [PR #1063](https://github.com/bregmar/Kotodama/pull/1063) · Apple TV · Final de práctica de Fiesta y Shibuya
+
+El cartel de fin de práctica se mantiene 1,55 segundos y devuelve el control sin premio. En Shibuya deja Jugar seleccionado y limpia el tanteo del ensayo. Probé el botón en 35 arcades exportados, reloj agotado, volver y cierre interrumpido. Exportación correcta con 223 guiones. Queda probar los mandos físicos.
+
+## 2026-12-31 · [PR #1062](https://github.com/bregmar/Kotodama/pull/1062) · Apple TV · Dos canchas y una sola decisión por tiro
+
+Fútbol del Cometa da el gol solo en una zona sin defensa. El muro del Fuji conserva la eliminación. Aviso de juego limpio en ambos idiomas. Probé las cuatro posiciones del delantero, mandos mezclados, tiempos de espera y 400 000 partidas de lógica. La exportación pasó con 222 guiones. Falta observarlo en una tele con cuatro mandos.
+
+## 2026-12-31 · [PR #1061](https://github.com/bregmar/Kotodama/pull/1061) · Shibuya · Ocho direcciones y Pozo de luna
+
+En fiesta-pixel-3d.js se iluminan 21 personajes de la cabina sobre el tablero de fiesta-pixel-ciudad.js y solo en Pozo de luna del salón. El módulo lee una hoja compacta por actor desde img/fiesta/pixel3d. Exportar/juego.sh las copia para tvOS. Tanuki y Hakuryū conservan el dibujo anterior. La trama, los choques y la puntuación no cambian. Pasaron las pruebas de los 35 arcade, ocho direcciones, liberación de hojas, capturas y 222 guiones del exportador, horno 64cfaa9e50. Comprobar la fluidez del farol en la tele. Pendiente el visto bueno de Mario antes de extenderlo.
+
 ## 2026-12-31 · [PR #1060](https://github.com/bregmar/Kotodama/pull/1060) · Fiesta v490 y preparación de TestFlight
 
 - Integración de #1042 a #1058. Relevos, cámaras y controles compartidos en fiesta*.js y gamepad.js. Para tvOS, cambios de viaje, colecciones, vestuario, fútbol, animación y carga en apple/FiestaNativa/App y Exportar. Detalles y comparativas de cada cambio en las entradas siguientes. Versión de la web en version.json y sw.js.
