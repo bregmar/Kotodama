@@ -115,7 +115,6 @@ const PTX = {
   petal: () => ctex('petal', 64, 64, (g) => { g.translate(32, 32); const gr = g.createLinearGradient(0, -28, 0, 28); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#ffc0d6'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 28); g.bezierCurveTo(-24, 10, -20, -22, -6, -28); g.lineTo(0, -20); g.lineTo(6, -28); g.bezierCurveTo(20, -22, 24, 10, 0, 28); g.fill(); }),
   leaf: () => ctex('leaf', 64, 64, (g) => { g.fillStyle = '#fff'; momiji(g, 32, 34, 30, 0); }),
   flake: () => ctex('flake', 32, 32, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(4, 6); g.lineTo(27, 3); g.lineTo(29, 26); g.lineTo(6, 29); g.closePath(); g.fill(); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(4, 18, 26, 5); }),
-  streak: () => ctex('streak', 128, 16, (g) => { const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.7, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 8); g.lineTo(120, 3); g.lineTo(128, 8); g.lineTo(120, 13); g.closePath(); g.fill(); }),
   enso: () => ctex('enso', 256, 256, (g) => { g.translate(128, 128); g.lineCap = 'round'; for (let k = 0; k < 26; k++) { g.strokeStyle = `rgba(255,255,255,${rnd(.25, .7)})`; g.lineWidth = rnd(3, 9); const r = 96 + rnd(-6, 6); g.beginPath(); g.arc(0, 0, r, -1.3 + rnd(-.05, .05), 4.4 + rnd(-.3, .2)); g.stroke(); } }),
   puff: () => ctex('dpuff', 128, 128, (g) => { for (let k = 0; k < 6; k++) { const x = 64 + rnd(-18, 18), y = 64 + rnd(-12, 12), r = rnd(28, 44), gr = g.createRadialGradient(x, y, 2, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.8)'); gr.addColorStop(.6, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } }),
   bolt: () => ctex('bolt', 128, 512, (g) => { const pts = [[64, 0]]; let x = 64; for (let y = 30; y <= 512; y += rnd(26, 46)) { x = clamp(x + rnd(-30, 30), 18, 110); pts.push([x, y]); }
@@ -124,7 +123,6 @@ const PTX = {
 };
 const sprite = (map, col, add = true) => { const TH = T(); return new TH.Sprite(new TH.SpriteMaterial({ map, color: col, transparent: true, depthWrite: false, blending: add ? TH.AdditiveBlending : TH.NormalBlending })); };
 const fx = (obj, ms, upd) => { const s = S(); s.st.s.add(obj); const t0 = performance.now(); s.st.fx.push({ obj, upd: (now, dt) => { const k = (now - t0) / ms; upd(Math.min(1, k), dt); return k < 1; } }); };
-const camAxes = () => { const TH = T(), q = S().st.cam.quaternion; return [new TH.Vector3(1, 0, 0).applyQuaternion(q), new TH.Vector3(0, 1, 0).applyQuaternion(q)]; };
 // lluvia de partículas del tema (pétalos, hojas de arce, pan de oro, papelitos, chispas de luna, brasas)
 D.burst = (th, at, n = 16, pow = 1) => { if (!on()) return; const TH = T(), st = S().st, kind = th.fx, cols = th.fxC;
   const map = kind === 'petal' ? PTX.petal() : kind === 'leaf' ? PTX.leaf() : kind === 'gold' || kind === 'paper' ? PTX.flake() : st.glow, add = !(kind === 'petal' || kind === 'leaf' || kind === 'paper');
@@ -133,9 +131,6 @@ D.burst = (th, at, n = 16, pow = 1) => { if (!on()) return; const TH = T(), st =
     sp.position.copy(at); sp.material.rotation = rnd(0, 6); const life = kind === 'spark' ? rnd(450, 700) : rnd(1100, 1800);
     fx(sp, life, (q, dt) => { v.multiplyScalar(Math.exp(-dt * drag)); v.y -= grav * dt; sp.position.addScaledVector(v, dt); if (!add || kind === 'gold') { sp.position.x += Math.sin(q * 9 + ph) * dt * .8; sp.material.rotation += spin * dt; }
       const fl = (kind === 'gold' || kind === 'moon') ? .6 + .4 * Math.abs(Math.sin(q * 22 + ph)) : 1; sp.scale.set(s0 * (kind === 'leaf' || kind === 'petal' ? Math.abs(Math.cos(q * 8 + ph)) * .7 + .3 : 1), s0, 1); sp.material.opacity = (q > .7 ? (1 - q) / .3 : 1) * fl; }); } };
-// rayitas de velocidad desde el golpe (plano de la cámara)
-const streaks = (at, n, col) => { const [r, u] = camAxes(); for (let k = 0; k < n; k++) { const sp = sprite(PTX.streak(), col), a = k / n * Math.PI * 2 + rnd(-.15, .15), dir = r.clone().multiplyScalar(Math.cos(a)).addScaledVector(u, Math.sin(a)), len = rnd(1, 1.8), sp0 = rnd(9, 14);
-  sp.material.rotation = a; sp.position.copy(at).addScaledVector(dir, .5); fx(sp, rnd(220, 320), (q, dt) => { sp.position.addScaledVector(dir, sp0 * dt * (1 - q)); sp.scale.set(len * (1 - q * .6), .14 * (1 - q), 1); sp.material.opacity = 1 - q; }); } };
 // aro de pincel (ensō) que se abre detrás del dado
 const enso = (at, col, size = 3.2, ms = 520) => { const sp = sprite(PTX.enso(), col), r0 = rnd(0, 6); sp.position.copy(at); fx(sp, ms, (q) => { sp.scale.setScalar(.6 + size * eOut(q)); sp.material.rotation = r0 + q * .8; sp.material.opacity = (1 - q) * .95; }); };
 
@@ -174,16 +169,16 @@ D.corona = () => ctex('corona', 256, 256, g => {
     g.beginPath(); g.arc(99, 0, 3.5, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
   }
 });
-D.kick = (die, amp = 1, tilt = 1) => {
+D.kick = (die, amp = 1, tilt = 1, espera = 0) => {
   const TH = T();
-  die.userData.kick = { t0: performance.now(), amp, tilt, ax: rnd(-.35, .35),
+  die.userData.kick = { t0: performance.now() + espera, amp, tilt, ax: rnd(-.35, .35),
     eje: new TH.Vector3(), q: new TH.Quaternion(), y: 0 };
 };
 // Reutilizar el eje, la rotación y la respuesta mientras dure el rebote.
 D.kickOff = die => {
   const b = die.userData.kick;
   if (!b) return null;
-  const k = (performance.now() - b.t0) / 1000;
+  const k = Math.max(0, performance.now() - b.t0) / 1000;
   if (k > 1.6) { die.userData.kick = null; return null; }
   b.eje.set(1, 0, 0).applyQuaternion(S().st.cam.quaternion);
   b.eje.z += b.ax;
@@ -192,7 +187,7 @@ D.kickOff = die => {
   return b;
 };
 D.impact = (die, o, k = 0, nd = 1, dice = []) => { if (!on()) return; const TH = T(), st = S().st, th = die.userData.th || D.theme(), at = die.position.clone(), pow = 1 + k * .3;
-  D.sound(th, k);
+  D.sound(th, k); tone(74, 0, .16, 'sine', .3, 36); noise(0, .025, .3, 4200); // cuerpo grave y chasquido del puño
   // un instante congelado (hitstop): las partículas y el mundo se detienen ~85 ms y siguen
   const p0 = st.pace || 1; st.pace = .03; setTimeout(() => { if (st.pace === .03) st.pace = p0; }, 85);
   // El acento se queda en la tinta del dado. No sacudir la cámara ni cambiar
@@ -204,9 +199,9 @@ D.impact = (die, o, k = 0, nd = 1, dice = []) => { if (!on()) return; const TH =
     for (const m of die.material) m.emissiveIntensity = brillo;
   }, t => t);
   if (reducido) return;
-  enso(at, th.glow, 3 * pow); enso(at, '#ffffff', 2.2 * pow, 380); streaks(at, 10 + k * 3, '#ffffff'); D.burst(th, at, Math.round(14 * pow), pow);
+  enso(at, th.glow, 3 * pow); enso(at, '#ffffff', 2.2 * pow, 380); const toque = at.clone(); toque.y -= .52; G.FZ_GOLPE.rayos(toque, '#fff6d8', 12 + k * 2); D.burst(th, at, Math.round(14 * pow), pow);
   st.burst(at, ['#ffffff', th.glow, th.fxC[0]], 14, { spd: 6, size: .4, life: 420 });
-  D.kick(die, 1 + k * .15, 1); dice.forEach(d2 => { if (d2 !== die && d2.parent) setTimeout(() => { D.kick(d2, .28, .35); tone(700 + rnd(0, 200), 0, .05, 'triangle', .04); }, 60); }); };
+  D.kick(die, 1.15 + k * .15, 1, 85); dice.forEach(d2 => { if (d2 !== die && d2.parent) setTimeout(() => { D.kick(d2, .28, .35); tone(700 + rnd(0, 200), 0, .05, 'triangle', .04); }, 60); }); };
 // varios dados: al final chocan entre sí (clac) y regresan, antes de sumar
 D.clack = async (dice) => { if (!on() || dice.length < 2) return; const st = S().st, n = dice.length;
   await st.tween(170, (q) => dice.forEach((d, j) => { d.userData.gx = -(j - (n - 1) / 2) * .32 * eIn(q); }));
