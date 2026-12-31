@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1047](https://github.com/bregmar/Kotodama/pull/1047) · Apple TV · Encuadres de Gran Sumo y Bola Loca
+
+- Dos cámaras adaptativas que se abren al salir despedido un rival y al romperse las placas de hielo.
+- Ocho torneos de sumo y dos pruebas automáticas completas. 110 muestras de Bola Loca sin salidas de cuadro. Exportador BIEN, 218 guiones.
+- Falta evaluar la lectura del borde en TV con jugadores humanos.
+
 ## 2026-12-31 · [PR #1046](https://github.com/bregmar/Kotodama/pull/1046) · Apple TV · Colecciones de la familia
 
 - Portada de tele con álbum de personajes y mapas. Siete iniciales, diez por tablero y Hakuryū por las esferas. Se guardan en común y se pueden consultar las historias tras el estreno.

@@ -218,7 +218,26 @@ MINI.bola = { n: 'Bola Loca', e: '', d: 'Empuja a los demás y quédate en pie. 
       } dx /= l; dz /= l;
       const m = p.pw ? POW[p.pw].m : 1; const kick = 7.5 / Math.pow(m, .25); p.v.x += dx * kick; p.v.z += dz * kick; p.cd = 1.5; p.face = Math.atan2(dx, dz); p.mon.userData.hitK = .7;
       C.sfx.whoosh ? C.sfx.whoosh() : C.sfx.boost(); const at = p.g.position.clone(); for (let k = 0; k < 3; k++) st.burst(at.clone().add(new TH.Vector3(-dx * (k * .5 + .6), 0, -dz * (k * .5 + .6))), ['#ffffff', '#cfefff'], 6, { spd: 1.6, size: .55 * p.sc, life: 420, g: 0 }); };
-    let end = false, jugando = false, aspect = st.cam.aspect;
+    let end = false, jugando = false;
+    const centroVista=new TH.Vector3(0,1.45,.34);
+    let focoR=8,distancia=13,altura=10;
+    const ajustarVista=(dt,R,avisar)=>{
+      // El moño del Buda levanta a los jugadores del centro. Encuadrar a
+      // altura del jinete y conservar el perímetro cuando tiembla el hielo.
+      let frente=0,grupo=0;
+      for(const p of P)if(p.alive){
+        const v=p.g.position,margen=BR*p.sc+.15;
+        grupo=Math.max(grupo,Math.hypot(v.x+.18*p.v.x,v.z+.18*p.v.z)+margen);
+        frente=Math.max(frente,v.z+margen);
+      }
+      const radio=Math.max(R*.82+.55,Math.min(R+1.4,grupo),avisar?R+.52:0);
+      const k=1-Math.exp(-dt*(radio>focoR?9:2.1));
+      focoR+=(radio-focoR)*k;
+      const d=Math.max(8.72,1.48*focoR+1.18,1.4*frente+1.73);
+      distancia+=(d-distancia)*(1-Math.exp(-dt*(d>distancia?11:2.2)));
+      altura+=(Math.max(7.9,distancia*.81)-altura)*(1-Math.exp(-dt*4));
+      G.FZ_FIT(st,centroVista,distancia,altura,focoR,Math.min(2.45,.34*focoR));
+    };
     const ctl = pads(S0.pl, (i, x, y) => {
       const p = P[i]; p.in = [x, y];
       if (p.pending && !aligned(p.pending,x,y)) p.pending = null;
@@ -240,10 +259,7 @@ MINI.bola = { n: 'Bola Loca', e: '', d: 'Empuja a los demás y quédate en pie. 
           limite.scale.setScalar(seguro); limite.position.y = hAt(seguro) + .2;
           limite.material.opacity = .78 + Math.sin(t*9)*.2;
         }
-        if (aspect !== st.cam.aspect) {
-          aspect = st.cam.aspect;
-          G.FZ_FIT(st, new TH.Vector3(0, .2, .6), 13, 10, 8, 2.8);
-        }
+        ajustarVista(dt,R,limite.visible);
         if (shake > 0) { shake = Math.max(0, shake - dt); st.camP.x += Math.sin(tt * 90) * shake * .25; st.camP.y += Math.cos(tt * 77) * shake * .2; }
         // burbujas
         if (t > nextB && bubbles.length < 2) { spawnBubble(); nextB = t + ((st.edicion==='g:bola') ? rnd(2.4,3.4) : rnd(4.5, 7)); }
