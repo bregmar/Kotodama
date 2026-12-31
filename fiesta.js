@@ -2133,10 +2133,16 @@ class Stage {
   // equipos o ruleta): el lienzo conserva su última imagen y el aparato
   // atiende antes los botones. Se dibuja mientras la pantalla entra y sale.
   cubierto(now) {
-    const c = this.tapas ||= ['fz-mpov', 'kc-vs', 'fq-ov'].map(n => document.getElementsByClassName(n));
-    const capa = this.tapado || c[0][0] || c[1][0] || c[2][0];
+    // En el navegador la colección es viva. El motor de TV mantiene un índice
+    // de clases y devuelve una foto fija en getElementsByClassName.
+    let capa = this.tapado;
+    if (!capa && window.kCapaFiesta) capa = window.kCapaFiesta();
+    else if (!capa) {
+      const c = this.tapas ||= ['fz-mpov', 'kc-vs', 'fq-ov'].map(n => document.getElementsByClassName(n));
+      capa = c[0][0] || c[1][0] || c[2][0];
+    }
     if (!capa) { this.tapa = null; return false; }
-    if (this.render2 || this.free || this._upd0 || this.filmando || this.postal || !this.keep.has(this.s) || !capa.isConnected ||
+    if (this.render2 || this.free || this._upd0 || this.filmando || this.postal || !this.keep.has(this.s) || !capa.isConnected || capa.hidden || capa.style.display === 'none' ||
         capa.classList.contains('out') || capa.querySelector('.fz-mp-out') || localStorage.kFzTapado === '0') { this.tapa = null; return false; }
     const cv = this.r.domElement, m = cv.width * 1e5 + cv.height;
     if (this.tapa !== capa) { this.tapa = capa; this.tapaT = now; this.tapaM = m; return false; }

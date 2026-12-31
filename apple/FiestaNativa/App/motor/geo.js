@@ -16,7 +16,7 @@ globalThis.geoCopia=(a,m,dir)=>{const n=a.count,k=a.itemSize;let o=null;if(k>3&&
   const f=o?null:aF32(a);if(o);else if(k===3)o=f===a.array?f.slice(0,n*3):f;else{o=new Float32Array(n*3);for(let i=0;i<n;i++){o[i*3]=f[i*k];o[i*3+1]=f[i*k+1];o[i*3+2]=f[i*k+2]}}(dir?geoGira:geoMueve)(o,0,n,m);return o};
 // Mueve un atributo donde está, también si viene en enteros o intercalado, con el redondeo de three.js.
 globalThis.geoAtributo=(a,m,dir)=>{const n=a.count,k=a.itemSize,ent=a.isInterleavedBufferAttribute,A=ent?a.data.array:a.array;if(k===3&&!ent&&!a.normalized&&A instanceof Float32Array){(dir?geoGira:geoMueve)(A,0,n,m);return}
-  const o=geoCopia(a,m,dir),p=ent?a.data.stride:k,d=ent?a.offset:0,q=!a.normalized||A instanceof Float32Array?0:A instanceof Int8Array?127:A instanceof Uint8Array?255:A instanceof Int16Array?32767:A instanceof Uint16Array?65535:0;if(typeof nGuarda==='function'&&!globalThis.SINGEO&&nGuarda(A,tipo(a,A),p,d,n,q?1:0,o))return;
+  const o=geoCopia(a,m,dir),p=ent?a.data.stride:k,d=ent?a.offset:0,q=!a.normalized||A instanceof Float32Array?0:A instanceof Int8Array?127:A instanceof Uint8Array?255:A instanceof Int16Array?32767:A instanceof Uint16Array?65535:0;if(typeof nGuardaMalla==='function'&&!globalThis.SINGEO&&nGuardaMalla(A,tipo(a,A),p,d,n,q?1:0,o))return;
   if(a.normalized&&!q&&!(A instanceof Float32Array)){for(let i=0;i<n;i++)a.setXYZ(i,o[i*3],o[i*3+1],o[i*3+2]);return}
   for(let i=0,j=d,h=0;i<n;i++,j+=p,h+=3){if(q){A[j]=Math.round(o[h]*q);A[j+1]=Math.round(o[h+1]*q);A[j+2]=Math.round(o[h+2]*q)}else{A[j]=o[h];A[j+1]=o[h+1];A[j+2]=o[h+2]}}};
 })();

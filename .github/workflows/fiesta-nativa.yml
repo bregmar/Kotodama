@@ -14,6 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      - name: Guardado, cadencia y minijuegos
+        run: |
+          cd apple/FiestaNativa
+          python3 PruebaGuardado/revisa.py
+          bash PruebaFluidez/ritmo.sh
+          node PruebaFluidez/capas.cjs
+          node Hermes/repaso-node.cjs
       - name: Herramientas
         run: |
           xcodebuild -version

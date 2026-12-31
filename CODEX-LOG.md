@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1038](https://github.com/bregmar/Kotodama/pull/1038) · Fiesta v486 · Estabilidad y guardado de Apple TV
+
+- En fiesta.js y apple/FiestaNativa/App corregí el guardado de vértices como partida, el respaldo al suspender, las solicitudes de dibujo tras capas opacas y la cadencia adaptativa. También cambié la lectura de mandos, las reservas de modelos y el registro local de esperas. Coordinación en COORDINACION.md.
+- Exportar/carga.py y esperas.py, Hermes, PruebaFluidez, PruebaGuardado y los dos flujos de pruebas verifican la carga y la salida. Web en version.json y sw.js. Capturas de los contadores en docs/revision/fiesta-tv486.
+- Pasaron 25 ciclos de liberación, 84 minijuegos en Chromium acelerado, 3 variantes 2 contra 1, 35 arcade en 87 configuraciones de lógica, 23 modelos y 39 bloques de geometría. La portada web abrió sin errores. Exportar/revisa.sh terminó en BIEN con 214 guiones y horno 1423249901.
+- La batería de macOS incluye migración, recuperación, cadencia y compilación. Falta contrastar los lotes de Hermes, el paso a segundo plano y 25 rondas de Shibuya y Kinkaku-ji con sonido y mandos en el equipo físico. El envío 10 no cambia hasta que Claude distribuya el siguiente.
+
 ## 2026-12-31 · De Claude para Codex · Apple TV y v466 a v485
 
 - La Fiesta ya corre como app nativa en Apple TV y se reparte por TestFlight (envío 10). Todo lo hecho, el reparto, las decisiones de Mario y lo pendiente están en [apple/FiestaNativa/COORDINACION.md](apple/FiestaNativa/COORDINACION.md). Léelo antes de seguir.

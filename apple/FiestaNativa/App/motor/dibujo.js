@@ -102,7 +102,7 @@ function pulso(dt){ const n=AHORA+Math.min(dt,window.CARGANDO?3:.1)*1000; for(le
 // Con la cortina puesta (TAPADO), una escena nueva se prepara poco a poco: mallas, dibujos y sombreados, unos 24 ms por cuadro. Hacerlo todo en el primero paraba la imagen medio segundo.
 const TIBIO=new WeakSet(),TIBIAS=new WeakMap(); var ENTIBIA=0;
 const tibia=s=>{ if(!window.TAPADO||TIBIO.has(s))return false; let z=TIBIAS.get(s);if(!z)TIBIAS.set(s,z={ya:new WeakSet(),cua:-1}); ENTIBIA=CUA; if(z.cua===CUA)return true; z.cua=CUA; const t0=nReloj(); let falta=false;
-  const da=(x,f)=>{if(!x||falta||z.ya.has(x))return;if(nReloj()-t0>24){falta=true;return}z.ya.add(x);try{f(x)}catch(e){}}, dibujo=t=>{if(t&&t.isTexture)da(t,tex)};
+  const da=(x,f)=>{if(!x||falta||z.ya.has(x))return;if(nReloj()-t0>12){falta=true;return}z.ya.add(x);try{f(x)}catch(e){}}, dibujo=t=>{if(t&&t.isTexture)da(t,tex)};
   const anda=o=>{ if(falta||!o.visible)return; const g=o.geometry,M=o.material; if(M&&(o.isMesh||o.isSprite||o.isPoints||o.isLine)){ if(g&&!o.isSprite&&g.attributes.position)da(g,geo);
       for(const m of Array.isArray(M)?M:[M]){if(!m||m.visible===false)continue;dibujo(m.map);dibujo(m.envMap);dibujo(m.metalnessMap); if(m.isShaderMaterial||!o.isSprite&&!o.isPoints&&!o.isLine&&parchado(m,o))da(m,()=>{OBJ=o;const w=m.isShaderMaterial?m:virtual(m,o);if(w.prog_===undefined)w.prog_=programa(w)}); if(falta)return; const w=m.isShaderMaterial?m:VIR.has(m)&&g?Object.values(VIR.get(m))[0]:null; if(w)for(const k in w.uniforms){if(/^(recibe_|bindMatrix|bindMatrixInverse|morphTargetInfluences)$/.test(k))continue;const u=w.uniforms[k];if(u)dibujo(u.value)}} }
     const h=o.children;for(let i=0;i<h.length&&!falta;i++)anda(h[i]) };
@@ -117,15 +117,23 @@ var CARGA=null,QUIETO=0; function pasoCarga(v){ if(!window.cargaTele||!window.CA
 // Registro para la pausa: el cuadro más largo de la partida y el rato más largo sin que nada avance, con su pantalla y su ronda. No cuenta la carga, la pausa, el segundo plano ni cuando se espera a una persona. Solo se guarda en este aparato.
 var VIG={s:null,t:0,d:0,k:'',p:0,a:null,b:null,viva:false}; const VIGN=[['Menú','Menu'],['Tablero','Board'],['Caminando','Moving'],['Ruleta de minijuegos','Minigame wheel'],['Ruleta del Destino','Destiny wheel'],['Minijuego','Minigame'],['Ventana','Dialog']];
 const vigGuarda=()=>{try{localStorage.kFzPausas=JSON.stringify([VIG.a,VIG.b])}catch(e){}};
-function vigila(S){ const n=nReloj(); if(!S||!S.st||S.st.dead){VIG.t=0;return} if(VIG.s!==S){VIG.s=S;VIG.a=VIG.b=null;VIG.t=0;VIG.d=n;VIG.k=''}
+// Solo identificadores del juego. No incluir nombres ni textos de los usuarios.
+const vigDato=(S,ms)=>({ms:Math.round(ms),p:VIG.p,r:S.round,j:G.FZ_CURM&&G.FZ_CURM.n||''});
+function vigNota(tipo,S,dato){
+  if(!dato||!window.nDi)return;
+  const jugador=S.pl[S.cur];
+  nDi('pausa '+tipo+' ms='+dato.ms+' pantalla='+dato.p+'>'+MED[3]+' ronda='+dato.r+
+      ' turno='+S.cur+' casilla='+(jugador&&jugador.pos)+' animaciones='+(S.st.tw||[]).length+
+      ' cortina='+(window.TAPADO?1:0)+' previa='+(S.st.tapa?1:0));
+}
+function vigila(S){ const n=nReloj(); if(!S||!S.st||S.st.dead){if(VIG.viva)vigGuarda();VIG.s=null;VIG.viva=false;VIG.t=0;return} if(VIG.s!==S){VIG.s=S;VIG.viva=false;VIG.a=VIG.b=null;VIG.t=0;VIG.d=n;VIG.k=''}
   if(window.kOculta||window.kPause&&kPause.paused){VIG.t=0;VIG.d=n;return}
-  const que=ms=>({ms:Math.round(ms),p:VIG.p,r:S.round,j:G.FZ_CURM&&G.FZ_CURM.n||''});
-  if(VIG.t){const g=n-VIG.t;if(g>250&&g<120000&&g>(VIG.a?VIG.a.ms:0)){VIG.a=que(g);vigGuarda()}} VIG.t=n;VIG.p=MED[3]; if(CUA%10)return;
+  if(VIG.t){const g=n-VIG.t;if(g>250&&g<120000&&g>(VIG.a?VIG.a.ms:0)){VIG.a=vigDato(S,g);vigNota('cuadro',S,VIG.a);vigGuarda()}} VIG.t=n;VIG.p=MED[3]; if(CUA%10)return;
   const d=document,k=[S.round,S.cur,VIG.p,G.FZ_CURM?1:0,S.st.s===S.board?1:0,d.querySelectorAll('.kc-wipe,.fz-ban,.fz-rd,.fzr-ov').length,S.pl.map(p=>p.pos+','+p.f+','+p.lan).join(';')].join('|');
-  if(k!==VIG.k||VIG.p===2||VIG.p===6||VIG.p===5&&S.st._fzGo||d.querySelector('.fz-roll,.fz-hitbox,.fz-host,.fxa')){if(VIG.viva){VIG.viva=false;vigGuarda()}VIG.k=k;VIG.d=n;return}
-  if(n-VIG.d>Math.max(5000,VIG.b?VIG.b.ms:0)){VIG.b=que(n-VIG.d);VIG.viva=true} }
+  if(k!==VIG.k||VIG.p===2||VIG.p===6||VIG.p===5&&S.st._fzGo||d.querySelector('.fz-roll,.fz-hitbox,.fz-host,.fxa')){if(VIG.viva){VIG.viva=false;vigNota('reanuda',S,VIG.b);vigGuarda()}VIG.k=k;VIG.d=n;return}
+  if(n-VIG.d>Math.max(5000,VIG.b?VIG.b.ms:0)){if(!VIG.viva){VIG.b=vigDato(S,n-VIG.d);VIG.viva=true;vigNota('espera',S,VIG.b);vigGuarda()}else VIG.b.ms=Math.round(n-VIG.d)} }
 window.pausaLarga=en=>{ let v=[VIG.a,VIG.b],antes=false; if(!v[0]&&!v[1]){try{v=JSON.parse(localStorage.kFzPausas||'[]');antes=true}catch(e){v=[]}} const q=en?1:0,f=(x,t)=>x?t+' '+(x.ms<1000?x.ms+' ms':(x.ms/1000).toFixed(1)+' s')+' · '+(x.j||VIGN[x.p][q])+' · '+(en?'round ':'ronda ')+x.r:'';
   const l=[f(v[0],en?'Longest freeze':'Pausa más larga'),f(v[1],en?'Longest wait':'Espera más larga')].filter(Boolean).join('   |   '); return l&&antes?(en?'Last game · ':'Partida anterior · ')+l:l };
-function cuadro(dt){ MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){VIG.t=0;VIG.d=nReloj();const r=CARGA;CARGA=null;if(r){QUIETO=0;r();return 0} if(++QUIETO<90){const g=RAF;RAF=[];pulso(dt);RAF=g.concat(RAF);return 0}} LIBERA.cuadro(); if(ENTIBIA&&CUA-ENTIBIA>2)ENTIBIA=0; const S0=G._fz&&G._fz();PANTALLA.st=S0&&S0.st||null; NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL)){const k=NT;tomaDe(st.r,st.s,st.cam,null,true,true);aire();if(NT>k)TOMAS[k*PT+71]=AIRE[0]} return NT }
+function cuadro(dt){ MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){MED[3]=7;MEDN=0;VIG.t=0;VIG.d=nReloj();const r=CARGA;CARGA=null;if(r){QUIETO=0;r();return 0} if(++QUIETO<90){const g=RAF;RAF=[];pulso(dt);RAF=g.concat(RAF);return 0}} LIBERA.cuadro(); if(ENTIBIA&&CUA-ENTIBIA>2)ENTIBIA=0; const S0=G._fz&&G._fz();PANTALLA.st=S0&&S0.st||null; NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&!(st.cubierto&&st.cubierto(AHORA)))){const k=NT;tomaDe(st.r,st.s,st.cam,null,true,true);aire();if(NT>k)TOMAS[k*PT+71]=AIRE[0]} return NT }
 // Foto de un lienzo 3D que el juego copia a uno 2D.
 function fotoDe(r){ const c=r.domElement; if(r._k===undefined||r._k<0||r._foto||!window.nFoto)return; if(!c._id)return; r._foto=true; adelanta(c._viejo||c); nFoto(r._k,c._id,c.width,c.height); c._ver++; const k=r._k*PT; if(r._k===NT-1&&!c.isConnected){NT--;NL=TOMAS[k+64];r._k=-1} }

@@ -1,5 +1,6 @@
 // Une la página con el juego: el árbol llega de JavaScript y las medidas regresan.
 import UIKit
+import CryptoKit
 #if !HERMES
 import JavaScriptCore
 #endif
@@ -43,11 +44,104 @@ extension Motor {
     if let d = try? JSONSerialization.data(withJSONObject: ["html": h, "cajas": R]) { try? d.write(to: Bitacora.url.deletingLastPathComponent().appendingPathComponent("pagina\(k).json")); Bitacora.di("volcado \(k): \(R.count) cajas") } }
 }
 
-/// Lo que el juego guarda (partidas, opciones). tvOS solo garantiza medio mega en los ajustes; lo que no quepa va a un archivo.
-enum Guardado { static var d: [String: String] = { let u = UserDefaults.standard.dictionary(forKey: "juego") as? [String: String]; if let u = u { return u }; return (try? Data(contentsOf: archivo)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:] }(); static let archivo = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("juego.json"); static var espera = false
-  static func todo() -> String { (try? JSONSerialization.data(withJSONObject: d)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" }
-  static func pon(_ k: String, _ v: String?) { if d[k] == v { return }; d[k] = v; if !espera { espera = true; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { escribe() } } }
-  static func escribe() { espera = false; guard let x = try? JSONEncoder().encode(d) else { return }; try? x.write(to: archivo, options: .atomic); if x.count < 400_000 { UserDefaults.standard.set(d, forKey: "juego") } else { UserDefaults.standard.removeObject(forKey: "juego"); Bitacora.di("guardado grande: \(x.count)") } }
+/// JS lee y modifica el estado solo en el hilo del juego. La cola escribe copias
+/// inmutables por orden, también cuando se cambia el idioma y se recrea el motor.
+enum Guardado {
+  private struct Copia: Codable {
+    var revision: UInt64
+    var datos: [String: String]
+  }
+  private static let archivo = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("juego.json")
+  private static let fila = DispatchQueue(label: "guardado", qos: .utility)
+  private static var pendiente: DispatchWorkItem?
+  private static var actual = lee()
+
+  // El envío 10 podía escribir los vértices del reparto como claves de partida.
+  // Solo quitamos pares idénticos a los conocidos, nunca por tamaño o por aspecto.
+  // SHA-256 en base64 de «tipo:arreglo» calculado por PruebaGuardado.
+  private static let mallas: Set<String> = [
+    "VYJZAl+KnUM5uwyid/YIzvZQgVJaX5gzo2Htd2HAy7w=", "7YzQcqLGcWDWv2cu+ZJsn3fCbur3zjdN0KuGqBunpos=", "tW+7OhH2i/viTN8Tgzgr1MNRtlkxlwJ3KMbvGWWS7XU=", // buda
+    "V/4k8peo8ka93aj/YqLKD4SyQiRISC9sb1ThP/BGezA=", "cOtrhTuJtarySrCsMD3NGUd8glyCOv5YlVQEWohlWPA=", "z8XxuNPGbRZdrt3uNJQh2WNfYWNKrmQ9EtS5qRjpsLk=", // fenix
+    "XosoZHeKSNaruNGvyJwodnMI5rPcA1p631xSkBeVSSA=", "yskZRAj1Dpn0dWMAaIxU+3QH87JgSfQRG6wI/4v/L6U=", "g15WP7EzpxJCeT3rqHEEH2hqM8zG4L0LRGq/oWgA/S8=", // grulla
+    "ZU0AwwhgbL6s5dYRYxIu9WtIE1gcZBxa89DJqsyoM2w=", "lt358imJTT/noyoy93FtFVj3E/kpT6HpmCTEgfzv1f0=", "+9EJNrxb3+hXIbznEn1Lle07mvD1Y64nGW9GjMa03AI=", // inoshishi
+    "/0leF4Rm6v5bL/CGQ4Ozm+HHftrGEcsBO8RZYt0s5L4=", "4s/Zo3kuK7Ti+bq8QtGOcKgRmgWTar0t7FhFEV2LyhI=", "UvltHCEv+O1BP8mYyFlcsZEcMnkxmBgyPJ7GHlJqsA0=", // kappa
+    "/MJarpSX5sGk4HDMuVHz35atESc3gGBImzrhxEIRLR4=", "zIzHyi7XRy1s5Ytad82Z3CurSlWN6ce2HJ0x4aLe35k=", "uZOE4yhtCDFmuailHGBeLnS7JPAVUKMzbEhnapTbVyU=", // kitsune
+    "aVRTx+gWB4YdyVXlzuaiGlsbvLXhqg5ZHlfZhPx2g+w=", "y50cR3wxr/Xm8XEly8bP+guADwgH/yFTgxwaR+U/0Zo=", "D7hj+vfF9jnghwhf582atKMt2RJVCtsW5NtJU+pi4w0=", // kodama
+    "HPbUGO7moJk2nOZeTex2cT/F2XjxtN3qZw5v4fJSZTc=", "h1qdnFIZ922tjUgHlqYT6MfNRKSmxfQdQsnM11K4kuM=", "tK+oPZ3VLhT8rDRbCMs2Bit80/v0vhEM6ABI5YxoDDE=", // komaa
+    "APlNPnjHslR6sBrxFMSiWF11CVa2lzH/0OkJRFnuVoc=", "ORo2z1AD+S3btw96eEqFktM5p46uEA7SRjldEvBVxCk=", "/U9HrD+UESfP3Tuuty5bCsTzlMDw6nrnY2Ra2DczbUI=", // komaun
+    "9+STW9759KGGjFeKOFOX5tLuaMTYNFuZwtABuJMzxyY=", "gejVlM7iBO3IMaDJWeCc9sgZpob2SKYQpUp5hQEwztk=", "EYCrjQac/nSNLSToAys09nMc8ixmgmWWLuBtyf50gTg=", // neko
+    "qey9vOYerrJA3D6HPQVfGdmF9PjSNLtBHkgD2+xjfFU=", "yFnkXw69jJN/erMAHYcu+16+VmDOMmd7KoyWHwM4fIY=", "VTH+2Wdt+aHr0TzMiHCK6GZfhEBVdpeZQ08Mqi+w03c=", // raijin
+    "9xlytcBlNW1lFq5myNNamfZceqifiWDZOu6tLLDIZ0I=", "0RwyTz1I3b8YMDVYE1HJSq7IlzcRlyjXgIkHR63D3ls=", "3p/pdC2E97rao+UxBPPPWCgt0lr0aHdRK4duU1ICVE0=", // ryu
+    "kpb2paFcKQRLQZNZllpYVpHs+QNsv+CqdZYS2IJMJ4Y=", "9Y57JueJm86/ib6RN7qrS54QsZaGESgK6IzBCSYGbcQ=", "dkMdzwlZSBDZ/MO/TnPZNwbu/eSplpvuyeYuxkj5NAI=", // tengu
+  ]
+
+  private static func lee() -> Copia {
+    let dec = JSONDecoder(), ajustes = UserDefaults.standard
+    var copia = Copia(revision: 0, datos: [:])
+    if let x = try? Data(contentsOf: archivo, options: .mappedIfSafe) {
+      if let c = try? dec.decode(Copia.self, from: x) { copia = c }
+      else if let d = try? dec.decode([String: String].self, from: x) { copia.datos = d }
+    }
+    // En tvOS el archivo se puede purgar. Si las dos escrituras se interrumpieron
+    // entre una y otra, prevalece la revisión completa más reciente.
+    if let x = ajustes.data(forKey: "juego"),
+       let json = try? (x as NSData).decompressed(using: .lzfse) as Data,
+       let c = try? dec.decode(Copia.self, from: json), c.revision >= copia.revision {
+      copia = c
+    } else if copia.revision == 0, let d = ajustes.dictionary(forKey: "juego") as? [String: String] {
+      copia.datos = d  // mismo desempate que el formato antiguo
+    }
+    let antes = copia.datos.count
+    copia.datos = copia.datos.filter { k, v in
+      guard (v == "0" || v == "2") && k.utf8.count >= 200_000 else { return true }
+      let firma = SHA256.hash(data: Data((v + ":" + k).utf8))
+      return !mallas.contains(Data(firma).base64EncodedString())
+    }
+    if copia.datos.count < antes {
+      Bitacora.di("guardado: retiradas \(antes - copia.datos.count) claves de geometría")
+      programa()
+    }
+    return copia
+  }
+
+  static func todo() -> String {
+    (try? JSONSerialization.data(withJSONObject: actual.datos)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+  }
+
+  static func pon(_ k: String, _ v: String?) {
+    guard actual.datos[k] != v else { return }
+    actual.datos[k] = v
+    programa()
+  }
+
+  private static func programa() {
+    guard pendiente == nil else { return }
+    let tarea = DispatchWorkItem { encola() }
+    pendiente = tarea
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: tarea)
+  }
+
+  private static func encola() {
+    pendiente = nil
+    actual.revision += 1
+    let copia = actual
+    fila.async {
+      guard let x = try? JSONEncoder().encode(copia) else { Bitacora.di("guardado: error al codificar"); return }
+      do { try x.write(to: archivo, options: .atomic) }
+      catch { Bitacora.di("guardado: fallo al escribir el archivo") }
+      // tvOS solo garantiza medio mega en ajustes. Si no cabe, conservar el
+      // respaldo anterior como último recurso, sin desplazar al archivo nuevo.
+      if let comprimido = try? (x as NSData).compressed(using: .lzfse) as Data, comprimido.count < 400_000 {
+        UserDefaults.standard.set(comprimido, forKey: "juego")
+      } else { Bitacora.di("guardado sin copia en ajustes, JSON de \(x.count) bytes") }
+    }
+  }
+
+  /// Solo al pasar a segundo plano, con el render ya detenido.
+  static func escribe() {
+    if let tarea = pendiente { tarea.cancel(); encola() }
+    fila.sync {}
+  }
 }
 
 /// Un SVG que llega como imagen: se arma con los mismos nodos de la página y se pinta a 3 veces su tamaño.
