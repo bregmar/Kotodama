@@ -28,6 +28,35 @@ for i in 1...100 {
   _ = atraso.corta(t+0.9)
 }
 print("100 entregas tras esperas largas sin liberar la superficie antes de tiempo.")
+// En Kasuga, las reglas mantenían el ritmo durante dos esperas de la GPU.
+// Una sola espera, una carga o una pausa no deben cambiar la cadencia.
+for pantalla in [1,2,3,4,5] {
+  let c = Cadencia()
+  func pulsos(_ n: Int, _ repetida: Bool, _ p: Int) {
+    for _ in 0..<n {
+      _ = c.mira(repetida ? 0.034 : 0.005, 1.0/60, pantalla: p, repetida: repetida)
+    }
+  }
+  pulsos(1, false, pantalla)
+  pulsos(38, true, pantalla)
+  precondition(!c.media)
+  pulsos(96, false, pantalla)
+  pulsos(16, true, pantalla)
+  precondition(!c.media)
+  _ = c.mira(0.005, 1, pantalla: pantalla)
+  pulsos(10, true, pantalla)
+  precondition(!c.media)
+  pulsos(1, false, pantalla)
+  pulsos(6, true, pantalla)
+  precondition(c.media)
+  for _ in 0..<120 { _ = c.mira(0.005, 1.0/30, pantalla: pantalla) }
+  precondition(!c.media)
+  for p in [7,0,6] {
+    pulsos(16, true, p); pulsos(1, false, p); pulsos(10, true, p)
+    precondition(!c.media)
+  }
+}
+print("Kasuga, ruletas y minijuegos · protección temporal y vuelta a 60.")
 var inicialListo = false
 turnos.enviado(pantalla: true) { inicialListo }
 for _ in 0..<60 { precondition(!turnos.haySitio()) }
