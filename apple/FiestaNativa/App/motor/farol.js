@@ -257,12 +257,16 @@ async function jugar(S){
     mostrar(0);await C.countdown();
     st._fzGo=true;ui=G.FZ_COMETA.controles(S,j);
     await G.FZM.runLoop(st,(t,dt)=>{
+      if(j.fase==='votar'&&(j.trucos===2||j.aciertos===2)&&j.t<j.limite-1.2&&j.t+dt>=j.limite-1.2)
+        st.toma?.preparar(1350);
       const antes=j.fase,fin=j.tick(dt);
       mostrar(t);ui.pintar();
       if(antes!==j.fase){
         if(j.fase==='velo')C.sfx.whoosh();
         if(j.fase==='votar')C.sfx.coin();
+        if(j.fase==='votar'&&(j.trucos===2||j.aciertos===2))st.toma?.preparar(1550);
         if(j.fase==='revelar'){
+          if(j.trucos===3||j.aciertos===3)st.toma?.cerrar(540);
           for(const i of j.orden)st.grada?.dar(i,(i===j.uno)===(j.correctos<2)?'alegria':'pena');
           st.burst(new THREE.Vector3((j.intruso-1.5)*3.1,2.75,1.35),['#fff6ce','#ffb550','#ffa188'],16,{spd:2});
           C.sfx.land();

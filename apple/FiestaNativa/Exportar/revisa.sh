@@ -14,6 +14,14 @@ open(T+'/pasos.sh','w',encoding='utf8').write(s[:s.index(f)].replace(a,'D="'+T+'
 P
 bash -e "$T/pasos.sh"
 touch "$T/juego/pagina.css"; python3 -B apple/FiestaNativa/Exportar/portada.py "$T/juego"
+# TestFlight vuelve a copiar App/motor antes de compilar Hermes. Las
+# mejoras de esos guiones deben vivir en su fuente para sobrevivir al paso.
+for f in apple/FiestaNativa/App/motor/*.js; do
+  g="$T/juego/${f##*/}"
+  if [ -f "$g" ] && ! cmp -s "$f" "$g"; then
+    echo "El empaquetado de Hermes sobrescribiría $g"; exit 1
+  fi
+done
 for f in "$T"/juego/*.js; do node --check "$f"; done
 node apple/FiestaNativa/PruebaFluidez/capas.cjs "$T/juego"
 node apple/FiestaNativa/PruebaGuardado/daruma.cjs "$T/juego"
@@ -27,6 +35,7 @@ node apple/FiestaNativa/PruebaGuardado/festival.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/festival.cjs "$T/juego"
 node apple/FiestaNativa/PruebaGuardado/ninjas.cjs "$T/juego"
 node apple/FiestaNativa/PruebaGuardado/relatos.cjs "$T/juego"
+node apple/FiestaNativa/PruebaGuardado/latidos.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/metal-viajes.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/metal-escenas.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/filas.cjs

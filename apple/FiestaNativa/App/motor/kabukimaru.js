@@ -166,6 +166,23 @@ function actor(h=2){
       interior.position.y=-.01-.006*apertura;
     }
     fase+=dt*(7+vel*4);aplicar(tiempo,fase,vel,gana,pierde);
+    const vida=G.FZ_LATIDOS?.cuadro(g,dt,vel<.15&&gana<.1&&pierde<.1,vel>.2,vel,0,0,d.compasDado||d.hold);
+    if(vida){
+      cabeza.rotation.y+=vida.giro;
+      cabeza.rotation.x-=vida.alto;
+      cabeza.rotation.z+=vida.ladea;
+      if(vida.cerrar>.63)cara.material.map=caras.cierre;
+      brazo[0].rotation.x-=vida.codo;
+      brazo[1].rotation.z-=vida.palma;
+      tronco.rotation.x+=vida.pecho;
+      mel.rotation.z+=vida.cola*.14;
+    }
+    const eco=G.FZ_CRONICA_TV?.accion(g,dt,true);
+    cabeza.rotation.y+=(eco?.giro||0)+(d.dadoTV||0);
+    cabeza.rotation.x-=eco?.alto||0;
+    cabeza.rotation.z+=eco?.inclina||0;
+    mel.rotation.z+=(eco?.cola||0)*.28;
+    tronco.rotation.x+=eco?.pecho||0;
   };
   aplicar(0,0,0,0,0);g.reloj=traje;return g;
 }

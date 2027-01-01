@@ -3,7 +3,7 @@ import UIKit
 
 final class Lienzo {
   struct Estado { var relleno: Any = UIColor.black.cgColor, trazo: Any = UIColor.black.cgColor, fuente = UIFont.systemFont(ofSize: 10), alinea = "start", base = "alphabetic", ancho: CGFloat = 1, sc: CGColor?, sb: CGFloat = 0, sx: CGFloat = 0, sy: CGFloat = 0, borra: CGFloat = 0 }
-  static var archivos: [Int: URL] = [:]; static func de(_ i: Int) -> Lienzo? { if let l = todos[i] { return l }; guard let f = archivos[i], let q = Dibujos.abre(f) else { return nil }; let l = Lienzo(q.width, q.height); l.g.saveGState(); l.g.scaleBy(x: 1, y: -1); l.g.draw(q, in: CGRect(x: 0, y: -l.h, width: l.w, height: l.h)); l.g.restoreGState(); todos[i] = l; return l }
+  static var archivos: [Int: URL] = [:]; static func de(_ i: Int) -> Lienzo? { if let l = todos[i] { return l }; guard let f = archivos[i], let q = Dibujos.fuente(f) else { return nil }; let l = Lienzo(q.width, q.height); l.g.saveGState(); l.g.scaleBy(x: 1, y: -1); l.g.draw(q, in: CGRect(x: 0, y: -l.h, width: l.w, height: l.h)); l.g.restoreGState(); todos[i] = l; return l }
   static var todos: [Int: Lienzo] = [:]; let w: Int, h: Int, g: CGContext; var e = Estado(), pila: [Estado] = [], camino = CGMutablePath()
   init(_ w: Int, _ h: Int) { self.w = max(1, min(4096, w)); self.h = max(1, min(4096, h)); g = CGContext(data: nil, width: self.w, height: self.h, bitsPerComponent: 8, bytesPerRow: self.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!; g.translateBy(x: 0, y: CGFloat(self.h)); g.scaleBy(x: 1, y: -1); base0 = g.ctm }
   // Reutilizar la instantánea cuando varios jugadores dibujan el mismo

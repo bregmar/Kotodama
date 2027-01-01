@@ -75,6 +75,7 @@ function reaccion(s,i,t,j){
   const rival=s.pl[j]?.obj?.position,origen=p.obj.position;
   const lado=rival&&origen?Math.sign(rival.x-origen.x||rival.z-origen.z):0;
   u.escenaTV={t,edad:0,d:reto?1.35:vence?2.55:2.2,vence,pena,cara,lado,r};
+  G.FZ_LATIDOS?.decir(p.obj,t,lado);
   u.expresionMini?.(cara,reto?.8:1.25);
   if(vence&&s.st?.s===s.board&&p.obj.visible&&t==='gana')
     G.FZK?.act?.(p.obj,u.pj==='kabukimaru'?'cheer':r>1?'dance':['wave','cheer','bow'][(s.round+i)%3],1.8);

@@ -23,12 +23,38 @@ function texto(g,t,x,y,n,c=crema,w=810){
 function disco(g,x,y,r,c){
   g.beginPath();g.arc(x,y,r,0,2*PI);g.fillStyle=c;g.fill();
 }
-function retrato(s,g,i,x,y,r,ang=0){
+// Los cambios de plano siguen al acontecimiento registrado. El encuadre
+// empieza abierto y al resolver pasa al gesto del propio protagonista.
+function pose(tipo,h,k){
+  if(k<.16)return null;
+  if(tipo==='reto')return k<.62?6+h:10;
+  if(tipo==='robo')return h?(k<.51?7:k<.72?8:5):(k<.37?6:k<.7?8:3);
+  if(tipo==='cerca')return k<.51?10:k<.65?8:h?(k<.87?11:3):5;
+  if(tipo==='dado'||tipo==='zorro')return k<.48?8:k<.73?11:3;
+  return k<.36?1:k<.54?8:k<.85?5:2;
+}
+function fotoCorta(im,id,n){
+  const lado=n>5?'dialogo467':'gestos458';
+  if(!im[lado]){
+    const tira=new Image();
+    tira.src='img/fiesta/'+lado+'/'+id+'.webp';
+    im[lado]=tira;
+  }
+  return im[lado];
+}
+function retrato(s,g,i,x,y,r,ang=0,n=null,zoom=1){
   const p=s.pl[i],im=fotos(s)[i],c=G.FZK.COLS[i];
   g.save();g.translate(x,y);g.rotate(ang);
   disco(g,0,6,r+6,tinta);disco(g,0,0,r+5,oro);
   disco(g,0,0,r+2,tinta);disco(g,0,0,r,c);
   g.beginPath();g.arc(0,0,r,0,2*PI);g.clip();
+  const tira=n!=null&&G.FZ_LATIDOS?.reparto[p.c.pj]?fotoCorta(im,p.c.pj,n):null;
+  const lado=tira?.naturalHeight;
+  if(lado&&tira.complete&&tira.naturalWidth===6*lado){
+    const l=r*zoom;
+    g.drawImage(tira,(n%6)*lado,0,lado,lado,-l,r-2*l,2*l,2*l);
+    g.restore();return;
+  }
   const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;
   if(w&&h){
     const escala=2.18*r/Math.max(w,h);
@@ -83,7 +109,22 @@ function pintar(s,g,e,k,idx,n){
   actores.forEach((i,h)=>{
     const signo=h?1:-1,x=480+(doble?signo*(201+54*(1-a)-(reto?37*b:0)):0);
     const y=269+(1-a)*35-(h?0:e.tipo==='subida'?35*(b-1):9*vuelo);
-    retrato(s,g,i,x,y,103+(reto?11*b:0),doble?-signo*.08*a:.05*Math.sin(k*6));
+    const pase=suave((k-.12)/.21),latido=Math.sin(PI*suave((k-.54)/.26));
+    const n=pose(e.tipo,h,k);
+    const gana=n===5,pena=n===3||n===11;
+    const r=103+8*b*Number(reto)+latido*(gana?6:pena?-4:0);
+    const ang=doble?-signo*.076*a:.05*Math.sin(k*6);
+    retrato(s,g,i,x,y+(pena?5:-4)*latido,r,ang+(pena?signo*.078:0)*b,n,
+      1+.084*pase+.052*latido);
+    if(gana&&latido>0){
+      // Destellos finos fuera del aro, nunca sobre ojos o nombres.
+      for(let j=0;j<3;j++){
+        const z=(h?1:-1)*(1.10+.47*j),l=r+10+23*latido;
+        const px=x+Math.sin(z)*l,py=y-Math.cos(z)*l;
+        g.fillStyle=crema;g.fillRect(px-2,py-10*latido,4,20*latido);
+        g.fillStyle=oro;g.fillRect(px-8*latido,py-2,16*latido,4);
+      }
+    }
     g.fillStyle=tinta;g.fillRect(x-136,381,272,45);
     texto(g,s.pl[i].name,x,403,28,crema,248);
   });
@@ -97,8 +138,12 @@ function pintar(s,g,e,k,idx,n){
       }break;
     case 'robo':
       for(let j=0;j<3;j++){
-        const t=suave((k-.13-j*.09)/.54),x=339+282*t,y=245-78*Math.sin(PI*t);
-        disco(g,x,y,18,tinta);disco(g,x,y,15,oro);g.fillStyle='#9d4228';g.fillRect(x-5,y-5,10,10);
+        const u=(k-.17-j*.13)/.44;
+        if(u<=0||u>=1)continue;
+        const t=suave(u),x=399+162*t,y=258-75*Math.sin(PI*t);
+        g.save();g.translate(x,y);g.scale(.68+.32*Math.sin(PI*t),1);
+        g.translate(-x,-y);
+        disco(g,x,y,18,tinta);disco(g,x,y,15,oro);g.fillStyle='#9d4228';g.fillRect(x-5,y-5,10,10);g.restore();
       }
       leyenda=e.n+L(' monedas',' coins');break;
     case 'reto':texto(g,'VS',480,272,62,tinta);leyenda=L('¡Esta vez sí!','This time!');break;

@@ -1,5 +1,15 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-01 · Apple TV · Gestos, duelos y preparación de imágenes
+
+Integré #1122 y #1123 en main, 96e1be52c. Apple confirmó 18.1 en el grupo interno. Esta ronda en `codex/tele-latidos` va después. Solo tvOS. En TestFlight se vuelve a copiar App/motor sobre el juego exportado antes de compilar Hermes. Pasé a sus seis guiones fuente los cambios que se perdían en esa copia, incluidas las jugadas decisivas, los resultados normales y el actor. Exportar/revisa.sh comprueba ahora que ambas copias coincidan. Mantener esa comprobación. Sin cambios a flujos de entrega, iOS ni web.
+
+Duelos simultáneos de dos mandos o uno compartido con botones separados, confirmación por pulsación nueva, límite de tiempo y cero si se omite. Interpretación sobre 19 actores, dos tiras propias de Kabukimaru, retratos de teatro, guiño sin pistas, gestos de Arcade, recuerdos con cambios de plano, luz en las once mesas y voces breves del banco actual. Puente, Lienzo, dom y mandos reducen lecturas y refrescos repetidos.
+
+Pruebas de lógica y presentación en la nube. La simulación mixta de Chromium terminó 95 pruebas. Detectó cuatro casos de expresiones, corregidos y repetidos. Las 36 pruebas de Arcade terminaron también. 29 925 cuadros de gestos en JS y mandos simulados en el entorno de TV. En docs/revision/latidosTV hay vistas del panel y la crónica, incluido vídeo sin sonido. Falta contraste de fluidez, audio, encuadre y mandos en un Apple TV físico.
+
+En el PR #1124 se detectó en el mezclador real que el resorte de orejas, cola, mangas y plumas intentaba leer la postura de otra función. Para pruebas en familia usar la entrega posterior a la 19.1. No tomar 18.1 ni 19.1 como referencia. Corregido y cubierto en PruebaGuardado/latidos.cjs. En Chromium se comprobaron 300 pasos por cada uno de los 19 modelos con el código de animación exportado, victoria, derrota, giro y aterrizaje. Ninguna matriz ni influencia de gesto inválida en las 5 700 muestras. La prueba de la casilla VS conservó los saldos previstos en 240 casos simulados de resolución en español e inglés.
+
 ## 2027-01-01 · [PR #1123](https://github.com/bregmar/Kotodama/pull/1123) · Apple TV · Crónica de partida y finales
 
 Rama `codex/tele-noches-de-fiesta`, juego 05bbc49d8. Requiere #1122 (a0b668956). Revisar la base al integrar ese PR. Sin unir ni enviar a TestFlight. Solo tvOS. La crónica recompone hasta cinco momentos de la mesa antes de los premios. Las rivalidades afectan miradas, presentación y choque de manos. Las mascotas descansan, consuelan y ganan dos adornos sin multiplicar premios. Dos monedas de remontada por jugador como máximo en una azul normal. Los once finales cambian luz, ambiente y mezcla. La carrera de Daruma se transforma al quinto sello.
