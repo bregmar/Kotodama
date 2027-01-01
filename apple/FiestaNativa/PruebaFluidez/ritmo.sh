@@ -15,20 +15,13 @@ cat Ritmo.swift
 sed -n '/^final class Calidad /,/^\/\/\/ El dibujante:/p' Fiesta.swift
 cat <<'SWIFT'
 let calidad = Calidad(), paso = Cadencia(), reloj = Ritmo()
-let proxima = Proxima<Int>()
-var responder: ((Int?) -> Void)?
-func pedir() { proxima.pide { f in precondition(responder == nil); responder = f } }
-func llega(_ n: Int?) { let f = responder!; responder = nil; f(n) }
-for i in 0..<12000 {
-  pedir(); pedir()
-  precondition(proxima.toma() == nil)
-  if i % 3 == 0 { proxima.retira(); pedir(); llega(i); precondition(proxima.toma() == nil) }
-  else if i % 3 == 1 { llega(nil); precondition(proxima.toma() == nil) }
-  else { llega(i); pedir(); precondition(responder == nil && proxima.toma() == i) }
-  precondition(proxima.toma() == nil)
-}
-print("12.000 pedidos sin duplicados, con pausa, devolución vacía y entrega única.")
 let turnos = TurnosMetal()
+var inicialListo = false
+turnos.enviado(estreno: true) { inicialListo }
+for _ in 0..<60 { precondition(!turnos.haySitio()) }
+inicialListo = true
+precondition(turnos.haySitio())
+print("La primera imagen aún en curso aplaza la segunda solicitud de superficie.")
 // Una superficie sigue visible al terminar una ruleta. La tercera
 // solicitud debe aplazarse antes de tocar nextDrawable.
 precondition(TurnosMetal.superficies == 3)

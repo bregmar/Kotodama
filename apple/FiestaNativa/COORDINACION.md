@@ -299,7 +299,7 @@ PruebaFluidez/recorrido.js ya no pasa por el modo foto. Medir con el tren comple
 
 La 14.1 ya está en el grupo interno. En Kasuga el reloj seguía avanzando sin dibujos durante la prueba. Ahora las seis fases de cada tablero exigen también envíos de pantalla completados por Metal. El contador del simulador no mide la presentación del televisor. Para comparar, comprobar RUTA VIDEO y RUTA FASE en los mismos recorridos y revisar las dos ruletas. La carga prepara las matrices pequeñas y los estilos del dragón. El modelo se monta por tramos antes de añadirlo a la escena.
 
-El primer pase completó las 60 fases, pero quedaban esperas de nextDrawable al entrar. La siguiente revisión pide una superficie del tablero por adelantado en otra cola. El hilo principal conserva la cámara, las poses y el envío. Si se pausa o cambia el tamaño se descarta la superficie antigua.
+El primer pase completó las 60 fases. Se descartó el ensayo de nextDrawable en otra cola tras un SIGABRT en Sensō-ji (53102281753). Se conserva la petición en el hilo de dibujo. En el estreno de una capa grande sólo se envía un cuadro hasta que Metal lo termina o devuelve error. Mientras tanto siguen activos el mando, el sonido y el reloj. Después se admiten dos envíos. Comparar las esperas de pantalla al entrar y RUTA VIDEO en los dados.
 
 Los lienzos 2D de Impulso, Shuriken, Pulso, Filo y Patio pueden sustituir el dibujo anterior si aún no se ha consumido. Se conserva la escala y la preparación inicial. Las lecturas y dependencias fuerzan la copia. Comparar el tiempo de página de los mismos juegos en repaso.txt. Esa prueba adelanta tres pulsos por presentación, así que no interpretar el ahorro como FPS reales.
 

@@ -411,7 +411,7 @@ function vigila(S){ const n=nReloj(); if(!S||!S.st||S.st.dead){if(VIG.viva)vigGu
   if(n-VIG.d>Math.max(5000,VIG.b?VIG.b.ms:0)){if(!VIG.viva){VIG.b=vigDato(S,n-VIG.d);VIG.viva=true;vigNota('espera',S,VIG.b);vigGuarda()}else VIG.b.ms=Math.round(n-VIG.d)} }
 window.pausaLarga=en=>{ let v=[VIG.a,VIG.b],antes=false; if(!v[0]&&!v[1]){try{v=JSON.parse(localStorage.kFzPausas||'[]');antes=true}catch(e){v=[]}} const q=en?1:0,f=(x,t)=>x?t+' '+(x.ms<1000?x.ms+' ms':(x.ms/1000).toFixed(1)+' s')+' · '+(x.j||VIGN[x.p][q])+' · '+(en?'round ':'ronda ')+x.r:'';
   const l=[f(v[0],en?'Longest freeze':'Pausa más larga'),f(v[1],en?'Longest wait':'Espera más larga')].filter(Boolean).join('   |   '); return l&&antes?(en?'Last game · ':'Partida anterior · ')+l:l };
-function cuadro(dt){ MED[5]=MED[7]=0;MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){CUA++;MED[3]=7;MEDN=0;VIG.t=0;VIG.d=nReloj();const r=CARGA;CARGA=null;if(r){QUIETO=0;r();return 0} if(++QUIETO<90){const g=RAF;RAF=[];pulso(dt);RAF=g.concat(RAF);return 0}} LIBERA.cuadro(); if(ENTIBIA&&CUA-ENTIBIA>2)ENTIBIA=0; const S0=G._fz&&G._fz();PANTALLA.st=S0&&S0.st||null;
+function cuadro(dt){ MED[5]=0;MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){CUA++;MED[3]=7;MEDN=0;VIG.t=0;VIG.d=nReloj();const r=CARGA;CARGA=null;if(r){QUIETO=0;r();return 0} if(++QUIETO<90){const g=RAF;RAF=[];pulso(dt);RAF=g.concat(RAF);return 0}} LIBERA.cuadro(); if(ENTIBIA&&CUA-ENTIBIA>2)ENTIBIA=0; const S0=G._fz&&G._fz();PANTALLA.st=S0&&S0.st||null;
   // Si no quedaba turno de Metal, la toma anterior no se presentó.
   // Reintentar la vista actual incluso si acaba de entrar otra ruleta.
   const reintentaTV=MED[4]===1;MED[4]=0;
@@ -424,8 +424,6 @@ function cuadro(dt){ MED[5]=MED[7]=0;MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO)
       MED[5]=1;
       return 0;
     }
-    const k=NT;tomaDe(st.r,st.s,st.cam,null,true,true);aire();if(AIRE[0])refraccion(S,st.cam);if(NT>k){TOMAS[k*PT+71]=AIRE[0];st.r._tvFondo=true;
-      if(!k&&st.s===S.board&&!st.free&&!st.filmando&&!st.postal&&!G.FZ_CURM)MED[7]=1;
-    }} return NT }
+    const k=NT;tomaDe(st.r,st.s,st.cam,null,true,true);aire();if(AIRE[0])refraccion(S,st.cam);if(NT>k){TOMAS[k*PT+71]=AIRE[0];st.r._tvFondo=true}} return NT }
 // Foto de un lienzo 3D que el juego copia a uno 2D.
 function fotoDe(r){ const c=r.domElement; if(r._k===undefined||r._k<0||r._foto||!window.nFoto)return; if(!c._id)return; r._foto=true; adelanta(c._viejo||c); nFoto(r._k,c._id,c.width,c.height); c._ver++; const k=r._k*PT; if(r._k===NT-1&&!c.isConnected){NT--;NL=TOMAS[k+64];r._k=-1} }
