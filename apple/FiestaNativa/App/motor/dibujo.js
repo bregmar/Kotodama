@@ -127,7 +127,7 @@ const copiasDe=o=>{
   const matrices=z.n!==n||z.m!==m||z.mv!==m.version;
   const colores=z.n!==n||z.c!==c||c&&z.cv!==c.version;
   if(matrices||colores){
-    nIns(z.id,n,matrices?m.array:null,colores&&c?c.array:null,!c&&!!z.c?1:0);
+    nIns(z.id,n,matrices?m.array:null,colores&&c?c.array:null,!c&&!!z.c?1:0,typeof window!=='undefined'&&!!window.CARGANDO);
     z.n=n;z.m=m;z.mv=m.version;z.c=c;z.cv=c?c.version:-1;
   }
   return z.id;
@@ -379,6 +379,9 @@ function retornoRuletaTV(S,st,ahora){
      st.render2||st.free||st.filmando||st.postal||NT||G.FZ_CURM||window.kPausaGL||
      typeof window.nEnsayoMetal!=='function'||localStorage.kFzTapado==='0'||
      !st.cubierto?.(ahora)||nEnsayoMetal(-1))return;
+  // En Destino la capa translúcida permite actualizar la propia superficie.
+  // La de minijuegos es opaca y sólo necesita un ensayo fuera de pantalla.
+  if(pendiente.capa.classList.contains('ru-ov'))return true;
   try{ensayaVistaTV(st,st.cam,false)}catch(e){console.warn('Retorno de ruleta',e)}
 }
 // Mientras se abre un tablero, el tren avanza por pasos sin adelantar el reloj de la partida.
@@ -412,12 +415,12 @@ function cuadro(dt){ MED[5]=0;MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){CUA++;
   // Si no quedaba turno de Metal, la toma anterior no se presentó.
   // Reintentar la vista actual incluso si acaba de entrar otra ruleta.
   const reintentaTV=MED[4]===1;MED[4]=0;
-  NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(MED[0]>100&&window.nDi)nDi('entrada reglas ms='+Math.round(MED[0])+' pantalla='+MED[3]); if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; if(st?.retornoTV)retornoRuletaTV(S,st,AHORA); /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&(reintentaTV||!(st.cubierto&&st.cubierto(AHORA))))){
+  NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(MED[0]>100&&window.nDi)nDi('entrada reglas ms='+Math.round(MED[0])+' pantalla='+MED[3]); if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; const anticipaTV=st?.retornoTV&&retornoRuletaTV(S,st,AHORA); /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&(anticipaTV||reintentaTV||!(st.cubierto&&st.cubierto(AHORA))))){
     // Tras un rechazo, consultar justo después de los mandos y el reloj.
     // Si sigue lleno, no rehacer las matrices y la lista de un tablero que
     // aún no puede presentarse. Conservar el reintento, incluso bajo la ruleta.
     if(reintentaTV&&NT===0&&st.s===S.board&&st.r._tvFondo&&!st.free&&!st.filmando&&
-       !st.postal&&!G.FZ_CURM&&typeof window.nSitioMetal==='function'&&!nSitioMetal()){
+       !st.postal&&!G.FZ_CURM&&MED[6]===1){
       MED[5]=1;
       return 0;
     }

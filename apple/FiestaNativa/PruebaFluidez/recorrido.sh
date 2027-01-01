@@ -64,7 +64,7 @@ for ((bi=lote; bi<10; bi+=2)); do
   done
   grep -E 'KTV ensayo tablero |KTV .*RUTA |KTV sombreador nuevo |KTV ritmo |KTV tirón|KTV JS ' "$f" | cut -c1-650 || true
   if ! grep -q "ensayo tablero .*limite=0" "$f" || ! grep -q "RUTA FIN $bi " "$f" || grep -Eq 'RUTA ROTA|KTV JS ' "$f" ||
-     [[ $(grep -c "RUTA FASE $bi " "$f") != 6 || $(grep -c "RUTA PASOS $bi " "$f") != 3 ]]; then
+     [[ $(grep -c "RUTA VIDEO $bi " "$f") != 6 || $(grep -c "RUTA FASE $bi " "$f") != 6 || $(grep -c "RUTA PASOS $bi " "$f") != 3 ]]; then
     echo "Falló el recorrido $bi" >&2
     tail -5 "$f" | cut -c1-350
     fallos=$((fallos+1))

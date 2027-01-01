@@ -62,6 +62,7 @@ async function prueba(bi, fallo='') {
   const ctx={K:{games:G},TABLERO:bi,document:{querySelector(){},querySelectorAll(){return []}},
     window:{CARGANDO:false},
     requestAnimationFrame:pedir,cancelAnimationFrame:i=>raf.delete(i),
+    nPresentadas:()=>fallo==='imagen'?0:Math.min(t,fallo==='parada'?1900:Infinity)/16,
     nDi:m=>log.push(m),nTabla:s=>tabla.push(s),nReloj:()=>fallo==='reloj'?0:t,
     setTimeout:f=>f(),console:{error(){}}};
   let fin=false;
@@ -85,5 +86,7 @@ async function prueba(bi, fallo='') {
   for(let i=0;i<10;i++)await prueba(i);
   await prueba(5,'pasos');
   await prueba(7,'reloj');
-  console.log('Medidor con reloj simulado verificado en 60 fases, detectó 10 pausas y rechazó pasos incompletos y reloj detenido.');
+  await prueba(8,'imagen');
+  await prueba(3,'parada');
+  console.log('Medidor con reloj simulado verificado en 60 fases, detectó 10 pausas y rechazó pasos incompletos, reloj detenido y congelación del dibujo.');
 })().catch(e=>{console.error(e);process.exitCode=1});

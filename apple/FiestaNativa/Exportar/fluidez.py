@@ -136,5 +136,5 @@ v('fiesta.js', 'return now - this.tapaT > 400;',
 
 v('fiesta-ruleta.js', "root.classList.add('card'); await sleep(350);",
   '''root.classList.add('card');
-      if(S.st)S.st.retornoTV={capa:root,desde:performance.now()+110};
+      if(S.st)S.st.retornoTV={capa:root,desde:performance.now()+(human?125:1610)};
       await sleep(350);''')

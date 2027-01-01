@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1114](https://github.com/bregmar/Kotodama/pull/1114) · Apple TV · Continuidad de la imagen
+
+- El recorrido de Kasuga en 14.1 siguió contando pasos sin dibujos nuevos. Fiesta.swift, Motor.swift y motor/dibujo.js consultan el estado real de los envíos de Metal y preparan las matrices pequeñas durante la carga.
+- Exportar reparte el dragón entre pulsos, adelanta sus estilos y prepara el regreso de ambas ruletas. PruebaFluidez y PruebaGuardado cubren saturación, interrupción del montaje y cadencia con y sin imágenes nuevas.
+- Pendiente contrastar con el dispositivo físico, sobre todo la salida de las ruletas y los tres dados. Codex coordina TestFlight en codex/tele-continuidad15.
+
 ## 2027-01-01 · [PR #1113](https://github.com/bregmar/Kotodama/pull/1113) · Apple TV · Primera tirada y vuelta de las ruletas
 
 - En la 13.1 las rutas de simulador omitían la preparación normal del tablero. Ahora arrancan como una partida real y exigen que Metal termine el ensayo. En la carga se prepara también el dado y se monta el marcador.

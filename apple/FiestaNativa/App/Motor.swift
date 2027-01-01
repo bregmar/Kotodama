@@ -112,6 +112,15 @@ final class Motor {
     private var i = 0, preparado: UInt64?
     let bloques: Bloques
     init(_ bloques: Bloques = Bloques()) { self.bloques = bloques }
+    // Preparar sólo matrices pequeñas durante la carga. No mover i ni
+    // marcar ninguna ranura como escrita hasta que pon copie el atributo.
+    func anticipa(_ d: MTLDevice, _ n: Int) {
+      guard n >= 256 && n <= 65536 else { return }
+      for j in b.indices where b[j] == nil {
+        guard let x = bloques.reserva(d, n) else { break }
+        b[j] = x
+      }
+    }
     private func reserva(_ d: MTLDevice, _ n: Int, envio: UInt64) -> Porcion? {
       // Sin envío, el siguiente intento puede actualizar sólo la ranura
       // en preparación. Las otras tres pueden seguir en uso, incluso si
@@ -251,6 +260,7 @@ final class Motor {
       var mb = anterior?.0, cb = anterior?.1
       if let (p, l) = Motor.dato(c, a[2]) {
         let t = m.turnos[id] ?? { let t = Turnos(m.variables); m.turnos[id] = t; return t }()
+        if anterior == nil && n > 5 && l >= k * 64 && JSValueToBoolean(c, a[5]) { t.anticipa(m.dev, k * 64) }
         mb = l >= k * 64 ? t.pon(m.dev, p, min(l, max(1, k) * 64), envio: m.envio) : nil
       }
       guard let matrices = mb, matrices.length >= k * 64 else {
@@ -332,8 +342,10 @@ final class Motor {
     let le: @convention(block) (Int, Int, Int, Int, Int) -> [Int] = { i, x, y, w, h in guard let l = Lienzo.de(i), let d = l.g.data, w > 0, h > 0 else { return [] }; let p = d.assumingMemoryBound(to: UInt8.self); var o = [Int](repeating: 0, count: w * h * 4); for r in 0..<h where r + y >= 0 && r + y < l.h { for c in 0..<w where c + x >= 0 && c + x < l.w { let s = ((r + y) * l.w + c + x) * 4, t = (r * w + c) * 4, a = Int(p[s + 3]); for k in 0..<3 { o[t + k] = a > 0 ? min(255, Int(p[s + k]) * 255 / a) : 0 }; o[t + 3] = a } }; return o }; pon("nLee", le)
     let po: @convention(block) (Int, JSValue, Int, Int, Int, Int) -> Void = { [unowned self] i, v, x, y, w, h in guard let l = Lienzo.de(i), let d = l.g.data, let (s, n) = bytes(v), n >= w * h * 4 else { return }; let a = s.assumingMemoryBound(to: UInt8.self), p = d.assumingMemoryBound(to: UInt8.self); for r in 0..<h where r + y >= 0 && r + y < l.h { for c in 0..<w where c + x >= 0 && c + x < l.w { let q = (r * w + c) * 4, t = ((r + y) * l.w + c + x) * 4, al = Int(a[q + 3]); for k in 0..<3 { p[t + k] = UInt8(Int(a[q + k]) * al / 255) }; p[t + 3] = UInt8(al) } } }; pon("nPon", po)
     directos()
-    let sitio: @convention(block) () -> Bool = { [unowned self] in self.pintor.turnos.haySitio() }
-    pon("nSitioMetal", sitio)
+    #if targetEnvironment(simulator)
+    let vistas: @convention(block) () -> Int = { [unowned self] in self.pintor.presentadas }
+    pon("nPresentadas", vistas)
+    #endif
     let ensayo: @convention(block) (Int) -> Bool = { [unowned self] k in
       if k >= 0 { return self.ensayaTablero(k) }
       guard let b = self.ensayoMetal else { return false }

@@ -19,34 +19,47 @@ let turnos = TurnosMetal()
 // Una superficie sigue visible al terminar una ruleta. La tercera
 // solicitud debe aplazarse antes de tocar nextDrawable.
 precondition(TurnosMetal.superficies == 3)
-for _ in 0..<2 { precondition(turnos.pide(0)) }
-precondition(!turnos.pide(0))
-for i in 1..<600 {
+var completos = 0
+func enviar(_ k: Int) {
+  precondition(turnos.pide(0))
+  turnos.enviado { completos >= k }
+}
+enviar(1)
+enviar(2)
+for i in 0..<600 {
   precondition(!turnos.haySitio())
-  turnos.repite(Double(i) / 60)
+  precondition(!turnos.pide(Double(i)/60))
 }
 precondition(turnos.repetidas == 600)
-turnos.suelta()
+completos = 1
 for _ in 0..<600 { precondition(turnos.haySitio()) }
-precondition(turnos.pide(10))
+enviar(3)
 precondition(turnos.corta(10) == 10)
 precondition(turnos.repetidas == 0)
 for i in 0..<12000 {
   precondition(!turnos.pide(Double(i)))
-  turnos.suelta()
-  precondition(turnos.pide(Double(i)))
+  completos += 1
+  enviar(completos+2)
   precondition(turnos.corta(Double(i)+0.5) == 0.5)
 }
-for _ in 0..<2 { turnos.suelta() }
+completos += 2
 for i in 0..<12000 {
   let t = Double(i) / 60
-  precondition(turnos.pide(t))
-  precondition(turnos.pide(t))
+  precondition(turnos.pide(t)) // fallo de creación, no se registró nada
+  enviar(completos+1)
+  enviar(completos+2)
   precondition(!turnos.pide(t))
-  turnos.suelta()
-  turnos.suelta()
+  completos += 2
   precondition(turnos.corta(t) == 0 && turnos.repetidas == 0)
 }
+// Independencia del orden de las notificaciones.
+var terminaB = false
+enviar(completos+1)
+turnos.enviado { terminaB }
+precondition(!turnos.haySitio())
+terminaB = true
+precondition(turnos.haySitio())
+completos += 1
 let ocupado = Ritmo()
 ocupado.pant = 4
 for i in 0..<60 {
@@ -113,6 +126,20 @@ final class MTLDevice {
 SWIFT
 sed -n '/^  final class Porcion {/,/^  var recogidas = /p' Motor.swift
 cat <<'SWIFT'
+let pdev = MTLDevice(), previsto = Turnos(Bloques(4096))
+previsto.anticipa(pdev, 512)
+previsto.anticipa(pdev, 512)
+precondition(pdev.pedidos == 1)
+var sitios: [Porcion] = []
+for i in 0..<16 {
+  let x = [UInt8](repeating: UInt8(i), count: 512).withUnsafeBytes {
+    previsto.pon(pdev, $0.baseAddress!, 512, envio: UInt64(i))!
+  }
+  precondition(!sitios.contains { $0 === x })
+  sitios.append(x)
+  if sitios.count > 3 { sitios.removeFirst() }
+}
+precondition(pdev.pedidos == 1)
 let dev = MTLDevice(), anillo = Turnos(Bloques(32))
 var ultimos: [Porcion] = []
 let tamanos = [4096, 8, 128, 16, 3000, 256, 80, 3200, 4096, 4096, 4096, 4096]

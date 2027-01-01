@@ -167,21 +167,20 @@ console.log('Reloj de TV. 90.000 cuadros simulados, 45.000 callbacks, sin tempor
 // No preparar otra lista hasta que Metal vuelva a aceptar la imagen.
 h.G._fz=()=>({st:S,board:S.s});
 {
-  let libre=false;
-  h.nSitioMetal=()=>libre;
+  h.MED[6]=1;
   S.r._tvFondo=true;
   const antes=h.pedidos,inicio=h.AHORA;
   for(let i=0;i<60;i++){
     h.MED[4]=1;frame();
-    if(dib.includes('nSitioMetal'))assert.equal(h.MED[5],1);
+    assert.equal(h.MED[5],1);
   }
   const extra=h.pedidos-antes;
   assert(Math.abs(h.AHORA-inicio-1000)<1e-5);
   console.log('Saturación · pulsos atendidos 60, preparaciones sin superficie',extra);
-  if(dib.includes('nSitioMetal'))assert.equal(extra,0);
-  libre=true;h.MED[4]=1;frame();assert.equal(h.pedidos,antes+extra+1);
-  libre=false;h.MED[4]=1;S.filmando=true;frame();S.filmando=false;
-  assert.equal(h.pedidos,antes+extra+2);
+  assert.equal(extra,0);
+  h.MED[6]=0;h.MED[4]=1;frame();assert.equal(h.pedidos,antes+extra+1);
+  h.MED[6]=1;h.MED[4]=1;S.filmando=true;frame();S.filmando=false;
+  assert.equal(h.pedidos,antes+extra+2);h.MED[6]=0;
 }
 if(dib.includes('retornoRuletaTV')){
   h.NT=0;h.nEnsayoMetal=()=>false;
@@ -193,11 +192,13 @@ if(dib.includes('retornoRuletaTV')){
     panel.className=clase;h.document.body.appendChild(panel);
     S.tapado=panel;frame();h.AHORA+=430;
     const agenda=()=>S.retornoTV={capa:panel,desde:h.AHORA+110};
+    const inicio=h.pedidos, directa=clase==='ru-ov';
     envios=0;agenda();frame();assert.equal(envios,0);
     for(let i=0;i<90;i++)frame();
-    assert.equal(envios,1);
+    assert.equal(envios,directa?0:1);
+    assert.equal(h.pedidos-inicio,directa?1:0);
     agenda();panel.remove();h.AHORA+=150;frame();
-    assert.equal(envios,1);S.tapado=null;
+    assert.equal(envios,directa?0:1);S.tapado=null;
   }
-  console.log('Retorno de ambas ruletas · un ensayo por premio y ninguno tras salir');
+  console.log('Retorno de ambas ruletas · una preparación por premio y ninguno tras salir');
 }

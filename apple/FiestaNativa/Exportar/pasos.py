@@ -16,6 +16,7 @@ editar('fiesta-dados.js',
     ('D.make = (th, st) => {', '''const carasTV = [1, 6, 2, 5, 3, 4];
 D.cargarTV = async (st, ceder, subirMapa, subirMolde) => {
   if (!st || st.dead || st.moldeDado) return;
+  if (typeof document !== 'undefined' && document.head?.appendChild) css();
   const th = D.theme(), mapas = [], molde = Z().roundBox(1.2);
   const vigente = () => !st.dead && S()?.st === st && !st.moldeDado;
   let listo = false;
@@ -66,3 +67,26 @@ editar('fiesta.js',
     ('    if (this.destellos) recursos.add(this.destellos);', '''    if (this.flechaTV) { recursos.add(this.flechaTV); this.flechaTV = null; }
     if (this.aroTV) { recursos.add(this.aroTV); this.aroTV = null; }
     if (this.destellos) recursos.add(this.destellos);'''))
+
+# No entregar al tablero una figura a medio construir. El coste se mide
+# con el reloj nativo porque el reloj del juego se fija al principio del pulso.
+cortes = ('  // --- cuerpo ---', '  // --- cabeza (+z adelante, +y arriba) ---',
+          '  // ojos almendrados metidos bajo la ceja, cejas de fuego',
+          '  // --- recorrido: sale de la tierra detrás del jugador, sube en espiral, viene de frente a la cámara, se va al cielo ---')
+editar('fiesta-dados.js',
+    ('root = new TH.Group(); st.s.add(root);', '''root = new TH.Group();
+  let inicioTV = nReloj();
+  const tramoTV = async () => {
+    if (nReloj() - inicioTV >= 4) {
+      await new Promise(r => requestAnimationFrame(r));
+      inicioTV = nReloj();
+    }
+    if (S() === s && s.st === st && !st.dead) return true;
+    for (const x of bag) x.dispose?.();
+    root.traverse(x => { if (x.isInstancedMesh) x.dispose?.(); });
+    return false;
+  };'''),
+    *((p, '  if (!await tramoTV()) return null;\n' + p) for p in cortes),
+    ('  // --- control de tiempo y salto ---', '''  if (!await tramoTV()) return null;
+  st.s.add(root);
+  // --- control de tiempo y salto ---'''))

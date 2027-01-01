@@ -295,6 +295,12 @@ La 13.1 quedó en el grupo interno. Mario pidió enviar la corrección de tvOS a
 
 PruebaFluidez/recorrido.js ya no pasa por el modo foto. Medir con el tren completo y diferenciar el tiempo de carga, el primer dado y los siguientes. Se monta el marcador durante el ensayo del tablero con el dado. Al mostrar un premio se prepara una vista pequeña del fondo si la ruleta lo cubre. Tras un rechazo de Metal se omite el dibujo repetido si aún no hay sitio. Comprobar en el aparato el primer turno en Kinkaku-ji, Kasuga, salir enseguida de un premio y volver al tablero tras varias ruletas.
 
+### PR #1114 · 2027-01-01 · Continuidad de la imagen
+
+La 14.1 ya está en el grupo interno. En Kasuga el reloj seguía avanzando sin dibujos durante la prueba. Ahora las seis fases de cada tablero exigen también envíos de pantalla completados por Metal. El contador del simulador no mide la presentación del televisor. Para comparar, comprobar RUTA VIDEO y RUTA FASE en los mismos recorridos y revisar las dos ruletas. La carga prepara las matrices pequeñas y los estilos del dragón. El modelo se monta por tramos antes de añadirlo a la escena.
+
+Codex gestiona el envío de esta rama de tvOS. Consultar Actions y el grupo antes de enviar otra compilación. Queda la validación de la partida larga en el Apple TV físico.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

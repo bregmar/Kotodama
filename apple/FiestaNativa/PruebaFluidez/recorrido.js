@@ -47,10 +47,14 @@
     const medir = async (nombre, nd, accion) => {
       fase = nombre + ' ' + nd;
       await cuadro();
-      const dt = [], inicio = nReloj();
+      const dt = [], inicio = nReloj(), base = nPresentadas();
+      let ultima = inicio, mayor = 0, vistas = base;
       let previo = inicio, id;
       const registrar = () => {
         const ahora = nReloj();
+        const actual = nPresentadas();
+        mayor = Math.max(mayor, ahora - ultima);
+        if(actual !== vistas){ ultima = ahora; vistas = actual; }
         dt.push(ahora - previo);
         previo = ahora;
         id = requestAnimationFrame(registrar);
@@ -65,6 +69,10 @@
       exige(!error && S === G._fz() && !S.st.dead && dt.length >= 10 && dt.every(x => x > 0 && Number.isFinite(x)), error || 'muestra incompleta');
       // Ritmo.swift informa también de la cadencia adaptativa y del coste de
       // Metal. El intervalo de RAF por sí solo no prueba presentación en TV.
+      mayor = Math.max(mayor, previo - ultima);
+      const entregadas = vistas - base;
+      nDi('RUTA VIDEO '+bi+' '+fase+' presentadas='+entregadas+' hueco='+mayor.toFixed(1));
+      exige(entregadas >= Math.max(3, dt.length * .2) && mayor < 1000, 'sin imagen nueva durante '+Math.round(mayor)+' ms');
       nTabla(ms / 1000);
       dt.sort((a,b) => a-b);
       const p = q => dt[Math.ceil(q * dt.length)-1].toFixed(1);

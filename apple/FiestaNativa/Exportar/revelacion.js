@@ -46,8 +46,9 @@ const giroTV=async (opciones,ensayo=false)=>{
     }
     $('.kt-hallazgo',o).textContent=(nuevo?L('¡Desbloqueado!  ','Unlocked!  '):'')+sale.M.n;
     sfx.go();
-    if(!ensayo&&partida.st)partida.st.retornoTV={capa:o,desde:performance.now()+110};
-    await leer(nuevo?1540:870);
+    const lectura=nuevo?1540:870;
+    if(partida.st)partida.st.retornoTV={capa:o,desde:performance.now()+Math.max(110,lectura-380)};
+    await leer(lectura);
   }finally{o.remove();}
 };
 const girarArcadeTV=async (s,lista)=>{

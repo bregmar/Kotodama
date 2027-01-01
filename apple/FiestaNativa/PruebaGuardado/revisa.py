@@ -73,6 +73,7 @@ with tempfile.TemporaryDirectory() as t:
     subprocess.run(['node', tv/'PruebaFluidez/capas.cjs', d], cwd=d, check=True)
     subprocess.run(['node', tv/'PruebaFluidez/tira.cjs', d], cwd=d, check=True)
     subprocess.run(['node', tv/'PruebaFluidez'/'pasos.cjs'], cwd=d, check=True)
+    subprocess.run(["node", tv/"PruebaFluidez/dragon.cjs"], cwd=d, check=True)
     subprocess.run(['node', tv/'PruebaFluidez/metal-viajes.cjs', d], cwd=d, check=True)
     subprocess.run(['node', tv/'PruebaFluidez/filas.cjs'], cwd=d, check=True)
     persistencia(d)
