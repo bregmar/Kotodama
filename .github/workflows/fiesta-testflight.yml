@@ -38,8 +38,8 @@ jobs:
         run: rm -f "$RUNNER_TEMP/llave.p8"
   enviar:
     needs: registrar
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: macos-26-intel
+    timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app
       IDENT: jp.kotodama.fiestanativa
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/cache/restore@v4
         id: hermes
         if: steps.motor.outputs.cual == 'hermes'
-        with: { path: hermes-listo, key: "hermes-${{ hashFiles('apple/FiestaNativa/Hermes/motor.sh') }}" }
+        with: { path: hermes-listo, key: "hermes-intel-${{ hashFiles('apple/FiestaNativa/Hermes/motor.sh') }}" }
       - name: Compilar el juego para Hermes
         if: steps.motor.outputs.cual == 'hermes'
         run: |
