@@ -188,7 +188,6 @@ SWIFT
 sed -n '/^  final class Porcion {/,/^  var recogidas = /p' Motor.swift
 sed -n '/^  struct Cargas {/,/^  \/\/ Fin de Cargas/p' Motor.swift
 cat <<'SWIFT'
-var cargas = Cargas()
 for i in 1...12000 {
   cargas.pide(i, false)
   cargas.pide(i, true)
