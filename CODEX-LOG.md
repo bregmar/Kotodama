@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1112](https://github.com/bregmar/Kotodama/pull/1112) · Apple TV · Renovar los atributos del movimiento al cruzar Kasuga
+
+- La 12.1 ya estaba disponible en el grupo interno. En la comprobación posterior 53081104742 terminaron nueve tableros. En el avance de Raijin con dos dados en Kasuga hubo un SIGABRT en la función de tres enteros y un HJSValue de Motor.puentes, correspondiente a nAtr. La traza no permite atribuirlo al modelo ni al usuario.
+- Motor.swift sustituye esa llamada por el puente directo, usa las páginas de Metal y aísla las revisiones del atributo. Al liberar la malla retira también sus cuatro reservas de actualización. Si no hay datos válidos usa el relleno negro compartido.
+- dibujo.js valida la longitud y distingue cambios de versión, identidad, tamaño y retirada. entrada.cjs cubre esas transiciones, incluidas 12 000 consultas estables y el reintento tras un rechazo. Las gráficas muestran la prueba aislada con el pintor anterior y el corregido. Repetir ambos lotes de minijuegos y los diez trayectos del simulador antes de la próxima entrega.
+
 ## 2027-01-01 · [PR #1111](https://github.com/bregmar/Kotodama/pull/1111) · Apple TV · Dibujar el primer cuadro mientras viaja el tren
 
 - En la revisión 4677f422 ya terminaron los 128 juegos, incluido Farolitos Gemelos. No obstante el primer trabajo de la GPU seguía reteniendo la imagen, con pausas visibles de 1846 y 2941 ms en las pruebas de ruletas. La espera aparecía en operaciones distintas de Metal.

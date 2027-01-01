@@ -20,7 +20,7 @@ struct Foco { var p = SIMD4<Float>(), c = SIMD4<Float>() }
 struct Esc { var vp, v, p: simd_float4x4; var ojo, niebla, aj: SIMD4<Float> }
 final class Motor {
   let pagina = Pagina(); weak var mandos: Mandos?; var recarga: (() -> Void)?, alVer: (() -> Void)?, peorPag = 0.0, nPag = 0, fMandos: JSValue!, fRefresca: JSValue!, fFin: JSValue!, audio: Audio!
-  struct Prog { let v, f: MTLFunction; let nt, na: Int }; var progs: [Int: Prog] = [:], atr: [String: MTLBuffer] = [:], atrDe: [Int: Set<String>] = [:], uni: UnsafeMutablePointer<Float>!, tus: UnsafeMutablePointer<Float>!, hue: UnsafeMutablePointer<Float>!, uBuf: [MTLBuffer] = [], hBuf: [MTLBuffer] = [], pieles: [Int: [MTLBuffer]] = [:], fotos: [Int: Data] = [:], vez = 0, tProg: [Int: MTLRenderPipelineState] = [:]
+  struct Prog { let v, f: MTLFunction; let nt, na: Int }; var progs: [Int: Prog] = [:], atr: [String: Porcion] = [:], atrDe: [Int: Set<String>] = [:], uni: UnsafeMutablePointer<Float>!, tus: UnsafeMutablePointer<Float>!, hue: UnsafeMutablePointer<Float>!, uBuf: [MTLBuffer] = [], hBuf: [MTLBuffer] = [], pieles: [Int: [MTLBuffer]] = [:], fotos: [Int: Data] = [:], vez = 0, tProg: [Int: MTLRenderPipelineState] = [:]
   final class Malla { var p, n, u, c: Porcion, i: Porcion?; init(_ p: Porcion, _ n: Porcion, _ u: Porcion, _ c: Porcion, _ i: Porcion?) { self.p = p; self.n = n; self.u = u; self.c = c; self.i = i } }
   let dev: MTLDevice, lib: MTLLibrary, cola: MTLCommandQueue, js = JSContext()!; unowned let pintor: Pintor; var mallas: [Int: Malla] = [:], copias: [Int: (Porcion, Porcion)] = [:], tex: [Int: MTLTexture] = [:], tubos: [Int: MTLRenderPipelineState] = [:], somb: [MTLRenderPipelineState] = [], tFondo: MTLRenderPipelineState!, sam: [MTLSamplerState] = []
   var turnos: [Int: Turnos] = [:], tomas: UnsafeMutablePointer<Float>!, hul: UnsafeMutablePointer<Float>!, hulHechos = 0, inversas: [Int: [simd_float4x4]] = [:], fotoAca: Acabado?, fotoTex: MTLTexture?; var fCuadro: JSValue!, lista: UnsafeMutablePointer<Float>!, luz: UnsafeMutablePointer<Float>!, airV: UnsafeMutablePointer<Float>!, med: UnsafeMutablePointer<Float>!, vivo = false, tJS = 0.0, nJS = 0, peorJS = 0.0, nDib = 0; var fin: ((String) -> Void)?; var piel: [String: MTLRenderPipelineState] = [:]
@@ -48,6 +48,7 @@ final class Motor {
   // Separar el tablero (larga vida) de los anillos de escritura del cuadro.
   private let fijas = Bloques()
   private let variables = Bloques()
+  private var series: [String: Turnos] = [:]
   private let franjas = Lienzo.Franjas()
   private var tintas: [Int: Turnos] = [:]
   func buf(_ v: JSValue, _ n: Int, _ relleno: Float) -> MTLBuffer? {
@@ -217,6 +218,31 @@ final class Motor {
       m.mallas[id] = Malla(pos, normal, uv, color, indices)
       return JSValueMakeUndefined(c)
     }
+    // Los atributos propios usan el mismo acceso directo que la posición.
+    // La primera versión es estática. Solo abrir un anillo si vuelve a cambiar.
+    directo("nAtr") { c, _, _, n, a, _ in
+      guard let m = Motor.actual, n >= 5, let a = a else { return JSValueMakeBoolean(c, false) }
+      let g = Int(JSValueToNumber(c, a[0], nil)), p = Int(JSValueToNumber(c, a[1], nil))
+      let k = Int(JSValueToNumber(c, a[2], nil)), ancho = Int(JSValueToNumber(c, a[4], nil))
+      let clave = "\(g)-\(p)-\(k)"
+      guard let malla = m.mallas[g], (1...4).contains(ancho),
+            let (src, bytes) = Motor.dato(c, a[3]), bytes >= malla.p.length / 12 * ancho * 4 else {
+        m.atr[clave] = nil
+        return JSValueMakeBoolean(c, false)
+      }
+      let destino: Porcion?
+      if m.atr[clave] == nil {
+        destino = m.fijas.copia(m.dev, src, bytes)
+      } else {
+        let t = m.series[clave] ?? Turnos(m.variables)
+        m.series[clave] = t
+        destino = t.pon(m.dev, src, bytes, envio: m.envio)
+      }
+      guard let x = destino else { return JSValueMakeBoolean(c, false) }
+      m.atrDe[g, default: []].insert(clave)
+      m.atr[clave] = x
+      return JSValueMakeBoolean(c, true)
+    }
     directo("nIns") { c, _, _, n, a, _ in
       guard let m = Motor.actual, n > 3, let a = a else { return JSValueMakeUndefined(c) }
       let id = Int(JSValueToNumber(c, a[0], nil)), k = Int(JSValueToNumber(c, a[1], nil))
@@ -299,7 +325,7 @@ final class Motor {
   func puentes() {
     let di: @convention(block) (String) -> Void = { Bitacora.di("juego: \($0.prefix(1200))") }; pon("nDi", di); let ri: @convention(block) (Bool) -> String = { Ritmo.uno.linea($0) }; pon("nRitmo", ri); let rt: @convention(block) (Double) -> Void = { s in Ritmo.uno.tabla(s).forEach { Bitacora.di($0) } }; pon("nTabla", rt); puenteAbajo()
     let li: @convention(block) (Int, Int, Int) -> Void = { Lienzo.todos[$0] = Lienzo($1, $2) }; pon("nLienzo", li)
-    let su: @convention(block) ([Int]) -> Void = { [unowned self] L in for q in stride(from: 0, to: L.count - 1, by: 2) { let i = L[q + 1]; switch L[q] { case 0: mallas[i] = nil; for w in 0..<4 { turnos[-(i * 4 + w) - 1] = nil }; pieles[i] = nil; if let k = atrDe.removeValue(forKey: i) { for x in k { atr[x] = nil } }; case 1: copias[i] = nil; turnos[i] = nil; tintas[i] = nil; case 2: tex[i] = nil; case 4: inversas[i] = nil; default: tex[i] = nil; fotos[i] = nil; Lienzo.todos[i] = nil; Lienzo.archivos[i] = nil } } }; pon("nSuelta", su)
+    let su: @convention(block) ([Int]) -> Void = { [unowned self] L in for q in stride(from: 0, to: L.count - 1, by: 2) { let i = L[q + 1]; switch L[q] { case 0: mallas[i] = nil; for w in 0..<4 { turnos[-(i * 4 + w) - 1] = nil }; pieles[i] = nil; if let k = atrDe.removeValue(forKey: i) { for x in k { atr[x] = nil; series[x] = nil } }; case 1: copias[i] = nil; turnos[i] = nil; tintas[i] = nil; case 2: tex[i] = nil; case 4: inversas[i] = nil; default: tex[i] = nil; fotos[i] = nil; Lienzo.todos[i] = nil; Lienzo.archivos[i] = nil } } }; pon("nSuelta", su)
     let iv: @convention(block) (Int, JSValue) -> Void = { [unowned self] i, v in if let (q, n) = bytes(v) { let m = q.assumingMemoryBound(to: simd_float4x4.self); inversas[i] = Array(UnsafeBufferPointer(start: m, count: n / 64)) } }; pon("nInversas", iv)
     let pi: @convention(block) (Int, JSValue, Int, JSValue) -> Void = { i, o, n, x in guard let l = Lienzo.de(i), let (p, b) = Motor.dato(o.context.jsGlobalContextRef, o.jsValueRef), b >= n * 8 else { return }; l.pinta(p.assumingMemoryBound(to: Double.self), n, x.isUndefined ? [] : x.toArray() ?? []) }; pon("nPinta", pi); let tx: @convention(block) (Int, String) -> Void = { k, s in if k < 0 { Lienzo.textos = []; Lienzo.tintas = [:] } else { Lienzo.textos.append(s) } }; pon("nTexto", tx)
     let mi: @convention(block) (String, String) -> Double = { Lienzo.mide($0, $1) }; pon("nMide", mi)
@@ -340,7 +366,6 @@ final class Motor {
     }
     pon("nTex", te)
     let pr: @convention(block) (Int, String, Int, Int) -> Bool = { [unowned self] id, s, nt, na in let h = Sombras.firma(s); firmas[id] = h; if let v = lib.makeFunction(name: "s\(h)::v_"), let f = lib.makeFunction(name: "s\(h)::f_") { progs[id] = Prog(v: v, f: f, nt: nt, na: na); return true }; Sombras.guarda(h, s); do { let l = try dev.makeLibrary(source: s, options: nil); progs[id] = Prog(v: l.makeFunction(name: "v_")!, f: l.makeFunction(name: "f_")!, nt: nt, na: na); return true } catch { Bitacora.di("sombreador \(id): \("\(error)".prefix(600))"); return false } }; pon("nProg", pr)
-    let at: @convention(block) (Int, Int, Int, JSValue) -> Void = { [unowned self] g, p, k, v in if let (s, n) = bytes(v) { let y = "\(g)-\(p)-\(k)"; atrDe[g, default: []].insert(y); atr[y] = dev.makeBuffer(bytes: s, length: n) } }; pon("nAtr", at)
     let pe: @convention(block) (Int, Int, JSValue, JSValue, JSValue) -> Void = { [unowned self] id, n, si, sw, mo in let N = Int(mo.objectForKeyedSubscript("length")?.toInt32() ?? 0); var mk = [UInt32](repeating: 0, count: n), mp: [Float] = []; let ms = (0..<N).compactMap { bytes(mo.atIndex($0))?.0.assumingMemoryBound(to: Float.self) }
       if ms.count == N, N > 0 { for v in 0..<n { var hay = false; for m in ms where abs(m[v * 3]) + abs(m[v * 3 + 1]) + abs(m[v * 3 + 2]) > 1e-7 { hay = true; break }; if hay { mk[v] = UInt32(mp.count / (3 * N) + 1); for m in ms { mp.append(m[v * 3]); mp.append(m[v * 3 + 1]); mp.append(m[v * 3 + 2]) } } } }; if mp.isEmpty { mp = [0, 0, 0, 0] }
       guard n > 0, let a = buf(si, n * 16, 0), let b = buf(sw, n * 16, 0),
@@ -360,7 +385,6 @@ final class Motor {
     let im: @convention(block) (Int, String) -> [Int] = { [unowned self] id, u in if u.hasPrefix("lienzo:"), let l = Lienzo.de(Int(u.dropFirst(7)) ?? 0) { Lienzo.todos[id] = l; return [l.w, l.h] }; if !u.hasSuffix(".ktx"), let f = Dibujos.ruta(u), ruta(u.replacingOccurrences(of: ".webp", with: ".ktx")) == nil { Lienzo.archivos[id] = f; return Dibujos.talla(f) }; guard let f = ruta(u.replacingOccurrences(of: ".webp", with: ".ktx")), let d = try? Data(contentsOf: f, options: .mappedIfSafe) else { Bitacora.di("sin imagen \(u)"); return [] }; fotos[id] = d; return d.withUnsafeBytes { [Int($0.loadUnaligned(fromByteOffset: 36, as: UInt32.self)), Int($0.loadUnaligned(fromByteOffset: 40, as: UInt32.self))] } }; pon("nImg", im)
   }
   lazy var blanco: MTLTexture = { let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false); d.usage = .shaderRead; let t = dev.makeTexture(descriptor: d)!; t.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [255, 255, 255, 255] as [UInt8], bytesPerRow: 4); return t }()
-  var nada: MTLBuffer?; func cero(_ n: Int) -> MTLBuffer { if nada == nil || nada!.length < n { nada = dev.makeBuffer(length: max(n, 65536))! }; return nada! }
   static func mezcla(_ a: MTLRenderPipelineColorAttachmentDescriptor, _ m: Int) { if m > 0 { a.isBlendingEnabled = true; a.sourceRGBBlendFactor = .sourceAlpha; a.destinationRGBBlendFactor = m == 2 ? .one : .oneMinusSourceAlpha; a.sourceAlphaBlendFactor = m == 2 ? .zero : .one; a.destinationAlphaBlendFactor = m == 2 ? .one : .oneMinusSourceAlpha } }
   static func receta(_ v: MTLFunction?, _ f: MTLFunction?, _ m: Int, _ muestras: Int) -> MTLRenderPipelineDescriptor { let p = MTLRenderPipelineDescriptor(); p.rasterSampleCount = muestras; p.depthAttachmentPixelFormat = .depth32Float; p.vertexFunction = v; p.fragmentFunction = f; p.colorAttachments[0].pixelFormat = Acabado.color; mezcla(p.colorAttachments[0], m); return p }
   func tuboProg(_ id: Int, _ mezcla: Int) -> MTLRenderPipelineState? { let k = id * 4 + mezcla; if let t = tProg[k] { return t }; guard let g = progs[id] else { return nil }; let h = firmas[id] ?? ""; Sombras.usa(h, mezcla); if let t = Sombras.listo(h, mezcla) { tProg[k] = t; return t }
@@ -434,7 +458,14 @@ final class Motor {
     var va = -1; for (_, _, i) in op where Ajustes.ya.sombras != false && Int(lista[i * 40 + 5]) & 128 != 0 { let L = lista + i * 40, pz = L[38] == -9 && L[25] > 0 ? pieles[Int(L[0])] : nil, c = pz != nil ? 2 : L[7] > 0 ? 1 : 0; if c != va { se.setRenderPipelineState(somb[c]); va = c }; if let p = pz { se.setVertexBuffer(hb, offset: Int(L[24]) * 64, index: 20); se.setVertexBuffer(p[0], offset: 0, index: 23); se.setVertexBuffer(p[1], offset: 0, index: 24); var nb = UInt32(L[25]); se.setVertexBytes(&nb, length: 4, index: 25) }; malla(se, i, true) }; se.endEncoding(); return Lista(C: C, E: E, foco: foco, op: op, tr: tr, som: som) }
   func pasa(_ e: MTLRenderCommandEncoder, _ t: Toma, _ l: Lista, _ ub: MTLBuffer, _ hb: MTLBuffer) { var C = l.C, E = l.E, foco = l.foco; e.setVertexBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 1); e.setFragmentBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 1); e.setFragmentTexture(l.som, index: 1); e.setFragmentBytes(&foco, length: MemoryLayout<Foco>.stride, index: 3)
     if let q = tex[Int(t.z[17])] { e.setDepthStencilState(pintor.profNada); e.setCullMode(.none); e.setRenderPipelineState(tFondo); e.setFragmentTexture(q, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) }
-    func pinta(_ i: Int) { let L = lista + i * 40, f = Int(L[5]), t = L[3] >= 4 ? 0 : Int(L[3]); if L[38] == -9 { guard progs[Int(L[6])] != nil else { return }; let id = Int(L[6]), g = progs[id]!, u = Int(L[39]); guard let p = tuboProg(id, f & 2 != 0 ? 2 : f & 1), let q = mallas[Int(L[0])] else { return }; e.setRenderPipelineState(p); e.setVertexBytes(&E, length: MemoryLayout<Esc>.stride, index: 1); e.setFragmentBytes(&E, length: MemoryLayout<Esc>.stride, index: 1); e.setVertexBuffer(ub, offset: u * 16, index: 8); e.setFragmentBuffer(ub, offset: u * 16, index: 8); for k in 0..<g.nt { let x = tex[Int(tus[u + k])], s = sam[Int(tus[u + k + 65536]) & 3]; e.setFragmentTexture(x, index: k); e.setFragmentSamplerState(s, index: k); e.setVertexTexture(x, index: k); e.setVertexSamplerState(s, index: k) }; e.setFragmentBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 7); e.setFragmentTexture(l.som, index: 15); if L[25] > 0, let p = pieles[Int(L[0])] { e.setVertexBuffer(hb, offset: Int(L[24]) * 64, index: 20); e.setVertexBuffer(p[2], offset: 0, index: 21); e.setVertexBuffer(p[3], offset: 0, index: 22); e.setVertexBuffer(p[0], offset: 0, index: 23); e.setVertexBuffer(p[1], offset: 0, index: 24) }; for k in 0..<g.na { e.setVertexBuffer(atr["\(Int(L[0]))-\(id)-\(k)"] ?? cero(q.p.length / 12 * 16), offset: 0, index: 9 + k) }
+    func pinta(_ i: Int) { let L = lista + i * 40, f = Int(L[5]), t = L[3] >= 4 ? 0 : Int(L[3]); if L[38] == -9 { guard progs[Int(L[6])] != nil else { return }; let id = Int(L[6]), g = progs[id]!, u = Int(L[39]); guard let p = tuboProg(id, f & 2 != 0 ? 2 : f & 1), let q = mallas[Int(L[0])] else { return }; e.setRenderPipelineState(p); e.setVertexBytes(&E, length: MemoryLayout<Esc>.stride, index: 1); e.setFragmentBytes(&E, length: MemoryLayout<Esc>.stride, index: 1); e.setVertexBuffer(ub, offset: u * 16, index: 8); e.setFragmentBuffer(ub, offset: u * 16, index: 8); for k in 0..<g.nt { let x = tex[Int(tus[u + k])], s = sam[Int(tus[u + k + 65536]) & 3]; e.setFragmentTexture(x, index: k); e.setFragmentSamplerState(s, index: k); e.setVertexTexture(x, index: k); e.setVertexSamplerState(s, index: k) }; e.setFragmentBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 7); e.setFragmentTexture(l.som, index: 15); if L[25] > 0, let p = pieles[Int(L[0])] { e.setVertexBuffer(hb, offset: Int(L[24]) * 64, index: 20); e.setVertexBuffer(p[2], offset: 0, index: 21); e.setVertexBuffer(p[3], offset: 0, index: 22); e.setVertexBuffer(p[0], offset: 0, index: 23); e.setVertexBuffer(p[1], offset: 0, index: 24) }; for k in 0..<g.na {
+          if let a = atr["\(Int(L[0]))-\(id)-\(k)"] {
+            e.setVertexBuffer(a.metal, offset: a.inicio, index: 9 + k)
+          } else {
+            guard let cero = rellenos.dame(dev, q.p.length / 12 * 16, blanco: false) else { return }
+            e.setVertexBuffer(cero, offset: 0, index: 9 + k)
+          }
+        }
         e.setVertexBuffer(q.n.metal, offset: q.n.inicio, index: 3); e.setVertexBuffer(q.u.metal, offset: q.u.inicio, index: 4); e.setVertexBuffer(q.c.metal, offset: q.c.inicio, index: 5); e.setDepthStencilState(f & 64 != 0 ? pintor.profNada : f & 32 != 0 ? pintor.profNo : pintor.prof); e.setFrontFacing(.counterClockwise); e.setCullMode(f & 4 != 0 ? .none : f & 8 != 0 ? .front : .back); malla(e, i, false); e.setVertexBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 1); e.setFragmentBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 1); e.setFragmentTexture(l.som, index: 1); return }
       let x = tex[Int(L[4])]; e.setRenderPipelineState(tubo(t, x != nil, f & 2048 != 0, f & 16 != 0, L[7] > 0, f & 2 != 0 ? 2 : f & 1, L[38] == -8)); if L[38] == -8 { let u = Int(L[39]); for k in 0..<2 { e.setFragmentTexture(tex[Int(tus[u + k])] ?? blanco, index: 2 + k) } }; if let x = x { e.setFragmentTexture(x, index: 0); e.setFragmentSamplerState(sam[(f >> 13) & 3], index: 0) }; e.setDepthStencilState(f & 64 != 0 ? pintor.profNada : f & 32 != 0 ? pintor.profNo : pintor.prof); let det = simd_determinant(simd_float3x3(SIMD3(L[8], L[9], L[10]), SIMD3(L[12], L[13], L[14]), SIMD3(L[16], L[17], L[18]))); e.setFrontFacing(det < 0 ? .clockwise : .counterClockwise); e.setCullMode(f & 4 != 0 || t != 0 ? .none : f & 8 != 0 ? .front : .back); if t == 1 { var T = trozo(i); e.setVertexBytes(&T, length: MemoryLayout<Trozo>.stride, index: 2); e.setFragmentBytes(&T, length: MemoryLayout<Trozo>.stride, index: 2); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6) } else { malla(e, i, false) } }
     for (_, _, i) in l.op { pinta(i) }

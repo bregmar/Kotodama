@@ -81,3 +81,28 @@ K.games._fz=()=>actual;
   }
   console.log('Ensayo de Metal · final, rechazo, salida, límite de espera y restauración');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// El rayo cambia su trazo. Un bloque corto o sustituido no puede dejar
+// al programa leyendo la memoria del atributo anterior.
+{
+  const registro=[],cache=new WeakMap();
+  let aceptar=true;
+  const enlaza=new Function('ATR','ver','f32','nAtr',
+    src.slice(src.indexOf('const atributos='),src.indexOf('const piel='))+'return atributos;')(
+    cache,a=>a.version,a=>a.array,(g,p,k,v,c)=>{registro.push([g,p,k,v?.length||0,c]);return aceptar});
+  const prog={id:7,atr:[['rayo',3]]},nodo={id:52},a={position:{count:4}};
+  const malla={attributes:a};
+  const dato=()=>({itemSize:3,count:4,version:0,array:new Float32Array(12)});
+  const pinta=()=>enlaza(prog,malla,nodo);
+  a.rayo=dato();
+  for(let i=0;i<12000;i++)pinta();
+  assert.deepEqual(registro,[[52,7,0,12,3]]);
+  a.rayo=dato();pinta();
+  a.position.count=5;pinta();pinta();
+  a.position.count=4;pinta();
+  delete a.rayo;pinta();pinta();
+  a.rayo=dato();aceptar=false;pinta();aceptar=true;pinta();pinta();
+  a.rayo.version++;pinta();
+  assert.deepEqual(registro.map(x=>x[3]),[12,12,0,12,0,12,12,12]);
+  console.log('Kasuga · 12000 lecturas, reemplazo, crecimiento, borrado, reintento y versión');
+}

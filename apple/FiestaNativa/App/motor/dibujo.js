@@ -86,7 +86,24 @@ const uniformes=(p,m,z)=>{ if(!z)return uniformesTodo(p,m); const largo=Math.max
   z.t2=copiaTV(z.t2,TUS,b+65536,largo);
   return b;
 };
-const atributos=(p,g,e)=>{if(!p.atr.length)return;let z=ATR.get(g);if(!z)ATR.set(g,z={});p.atr.forEach(([n,c],k)=>{const a=g.attributes[n];if(!a)return;const v=ver(a)+1,q=p.id+'-'+k;if(z[q]===v)return;z[q]=v;nAtr(e.id,p.id,k,f32(a))})};
+const atributos=(p,g,e)=>{
+  if(!p.atr.length)return;
+  let z=ATR.get(g);
+  if(!z)ATR.set(g,z={});
+  for(let k=0;k<p.atr.length;k++){
+    const [nombre,ancho]=p.atr[k],a=g.attributes[nombre];
+    const q=p.id+'-'+k,anterior=z[q];
+    if(!a&&!anterior)continue;
+    const version=a?ver(a):0,n=g.attributes.position.count;
+    if(anterior&&anterior.a===a&&anterior.version===version&&anterior.n===n)continue;
+    // El programa de Metal lee por vértice, no por instancia. Al cambiar
+    // el tamaño hay que volver a validar, incluso con la misma versión.
+    const datos=a&&a.itemSize===ancho&&a.count>=n?f32(a):null;
+    const cargado=nAtr(e.id,p.id,k,datos,ancho);
+    if(!datos||cargado!==false)z[q]={a,version,n};
+    else delete z[q];
+  }
+};
 const piel=(g,e,o)=>{if(PIEL.get(g))return;PIEL.set(g,1);const A=g.attributes,M=o.morphTargetInfluences&&g.morphAttributes.position||[];nPiel(e.id,A.position.count,f32(A.skinIndex),f32(A.skinWeight),M.map(f32))};
 const HUL=new Float32Array(4*512);
 let NHL=0,sid=0;const INV=new WeakMap();
