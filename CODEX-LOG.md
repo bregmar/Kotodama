@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1118](https://github.com/bregmar/Kotodama/pull/1118) · Apple TV · Un mundo a la vez
+
+Sobre #1117. Solo Sensō-ji al inicio y se abre un tablero al completar el anterior sin exigir victoria. Se respetan los tableros completados y las partidas previas. Prueba de colección y selector exportado en Chromium con 10 y 9 candados. Falta probar en el Apple TV.
+
 ## 2027-01-01 · [PR #1117](https://github.com/bregmar/Kotodama/pull/1117) · Apple TV · Leer los sucesos y seguir el carrito
 
 Sobre #1116. El mando principal confirma los sucesos de tablero y se sigue mejor a la CPU. Recta final bilingüe, boca de la bienvenida ligada a los dos audios y recorrido del jinrikisha sobre el suelo real. Verificados el texto, la señal de voz y la posición con el visor. Falta probar latencia de audio, reconexión y mando físico en tvOS.

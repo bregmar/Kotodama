@@ -11,7 +11,9 @@ const f=fs.readFileSync(path.join(d,'fiesta.js'),'utf8');
 const selector=new Function('G',f.slice(f.indexOf('const PJ = { kitsune:'),f.indexOf('\n',f.indexOf('const pjOpen=')))+
   '\nreturn {PJ,PJ_READY,pjOpen}')(G);
 require(path.join(d,'coleccion.js'));
-const {lista,terminar}=G.FZ_ESTAMPAS;
+const {lista,terminar,ruta}=G.FZ_ESTAMPAS;
+const abiertas=()=>G.FZ_BOARDS.map((_,i)=>ruta().abierto(i));
+assert.deepEqual(abiertas(),G.FZ_BOARDS.map((_,i)=>i===0));
 const base=['samurai','inoshishi','zumian','kitsune'];
 assert.deepEqual(selector.PJ_READY,base);
 const humana=(pid,blue,mini1)=>({kind:'human',pid,sx:{blue,mini1}});
@@ -22,6 +24,9 @@ for(const s of [{pl,bi:0,test:{}},{pl:[cpu],bi:1},{pl,bi:11},{pl:[humana('j5',5,
 }
 assert.deepEqual(selector.pjOpen(),base);
 for(const [bi,k] of Object.values(rutas).entries()){
+  assert.equal(ruta().siguiente,bi);
+  assert.equal(ruta().abierto(bi),true);
+  assert.equal(ruta().abierto(bi+1),false);
   const premios=terminar({pl,bi}).map(p=>p[0]);
   assert.deepEqual(premios,bi===2?[k,'ryu']:[k]);
   assert.equal(terminar({pl,bi}),null);
@@ -39,6 +44,10 @@ assert.equal(lista().length,19);
 m.clear();
 K.state.profiles={j1:{stamps:[{kind:'fiesta',temple:'kinkakuji'}],fiesta:{top2:[0],pjSeen:['neko','fantasma']}}};
 assert.deepEqual(lista().sort(),[...base,'grulla','fenix','neko'].sort());
+assert.equal(ruta().siguiente,1);
+assert.equal(ruta().abierto(2),false);
+assert.equal(ruta().abierto(3),true);
+assert.equal(ruta().abierto(4),false);
 console.log('Álbum TV · 4 iniciales, 11 tableros, 3 logros y un secreto. Se conservan los descubrimientos de la familia.');
 require(path.join(d,'huellas.js'));
 const H=G.FZ_HUELLAS;

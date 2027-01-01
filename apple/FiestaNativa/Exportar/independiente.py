@@ -151,3 +151,19 @@ for original,final in [
     assert s.count(original)==1,original
     s=s.replace(original,final)
 p.write_text(s)
+
+# Elegir y confirmar deben consultar la misma instantánea de la campaña.
+a=s.index('let bi = G.FZ_BYRANK ?')
+b=s.index(';',a)
+s=s[:a]+"const rutaTV=G.FZ_ESTAMPAS.ruta(); let bi=rutaTV.siguiente"+s[b:]
+a=s.index('  const RK = (k) => (G.FZ_RANK')
+b=s.index('  const papel =',a)
+s=s[:a]+"""  const RK=k=>k,boardLock=k=>!rutaTV.abierto(k),isSec=b=>!!(b.secret||b.diff===6);
+  const lockMsg=(bk,sec)=>{
+    if(sec)return '???';
+    const n=G.FZ_BOARDS[rutaTV.siguiente].n;
+    return window.KFJ?.en?'Finish '+(KFJ.tr?.(n)||n)+' first':'Primero termina '+n;
+  };
+"""+s[b:]
+s=s.replace('const startGame = () => { const pl = [];','const startGame = () => { if(!test&&boardLock(bi))return mapScreen(); const pl = [];')
+p.write_text(s)
