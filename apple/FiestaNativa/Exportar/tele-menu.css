@@ -432,3 +432,7 @@
 /* La placa identifica al mando que puede cerrarla incluso en turno de CPU. */
 #fzov .fz-ban.fzb .fzb-go.lectorTV,.kc-card .kc-go.lectorTV{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-width:192px;min-height:52px;padding:6px 17px;font-size:21px;white-space:nowrap}
 .lectorTV img{display:block;width:34px;height:34px;object-fit:contain}
+.kt-acto{position:absolute;inset:0;pointer-events:none;color:#fff;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:24px 50px;font-weight:800}
+.kt-acto strong,.kt-acto b{background:#24132df5;border-radius:26px;border:3px solid #f4b950;line-height:44px;font-size:26px;padding:0 26px}
+.kt-acto>div{display:flex;align-items:center;justify-content:space-around;width:100%}
+.kt-acto b{border-width:5px}
