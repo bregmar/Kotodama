@@ -260,7 +260,7 @@ final class Motor {
       var mb = anterior?.0, cb = anterior?.1
       if let (p, l) = Motor.dato(c, a[2]) {
         let t = m.turnos[id] ?? { let t = Turnos(m.variables); m.turnos[id] = t; return t }()
-        if anterior == nil && n > 5 && l >= k * 64 && JSValueToBoolean(c, a[5]) { t.anticipa(m.dev, k * 64) }
+        if anterior == nil && n > 5 && l >= k * 64 && JSValueToNumber(c, a[5], nil) == 1 { t.anticipa(m.dev, k * 64) }
         mb = l >= k * 64 ? t.pon(m.dev, p, min(l, max(1, k) * 64), envio: m.envio) : nil
       }
       guard let matrices = mb, matrices.length >= k * 64 else {

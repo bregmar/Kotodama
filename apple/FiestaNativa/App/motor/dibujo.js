@@ -127,7 +127,7 @@ const copiasDe=o=>{
   const matrices=z.n!==n||z.m!==m||z.mv!==m.version;
   const colores=z.n!==n||z.c!==c||c&&z.cv!==c.version;
   if(matrices||colores){
-    nIns(z.id,n,matrices?m.array:null,colores&&c?c.array:null,!c&&!!z.c?1:0,typeof window!=='undefined'&&!!window.CARGANDO);
+    nIns(z.id,n,matrices?m.array:null,colores&&c?c.array:null,!c&&!!z.c?1:0,typeof window!=='undefined'&&window.CARGANDO?1:0);
     z.n=n;z.m=m;z.mv=m.version;z.c=c;z.cv=c?c.version:-1;
   }
   return z.id;
