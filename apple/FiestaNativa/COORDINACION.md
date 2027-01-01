@@ -243,6 +243,13 @@ Exportar/revisa.sh terminó en BIEN con 228 guiones. En Chromium se jugaron las 
 - Pruebas locales con 227 guiones, dos perfiles en el podio y uno antiguo, partida de prueba sin premios, estreno de Arcade y colección después de volver a cargar. Capturas del panel exportado con los mismos resultados en Chromium.
 - Pendiente validar el arranque en tvOS y comprobar una partida guardada en el aparato. Se integra en #1086 sin enviar una segunda copia.
 
+### PR #1106 · Apple TV · Preparar el primer dibujo y a Tanuki antes de abrir el tablero
+
+- Los dos tirones de 1,6 a 3,5 segundos de los registros de referencia se sitúan tras retirar el tren, al estrenar el escenario y presentar al anfitrión, antes de la primera ruleta. Preparar las mallas, materiales y texturas bajo el tren en porciones, sin presentar a Tanuki antes de tiempo.
+- Se mantienen ocultos los resultados parciales, no se adelantan las animaciones y se comprueba la sesión en cada reanudación. Sin cambios de arte. Registro comparativo en docs/revision/entradaTV.
+- Pasaron los 227 guiones y las pruebas de exportación. El ensayo con reloj simulado reutiliza 41 geometrías, detiene la tarea al salir y comprueba el esqueleto del anfitrión.
+- Pendiente comparar los dos lotes con Metal y los tiempos en el Apple TV físico antes de considerar cerrado el diagnóstico.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

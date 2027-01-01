@@ -226,12 +226,85 @@ const tibia=s=>{ if(!window.TAPADO||TIBIO.has(s))return false; let z=TIBIAS.get(
     const h=o.children;for(let i=0;i<h.length&&!falta;i++)anda(h[i]) };
   dibujo(s.background);anda(s); if(falta)return true; TIBIO.add(s);ENTIBIA=0;return false };
 // Una toma: una escena vista por una cámara en un lienzo (entero o un recorte). Se anota al momento, porque el juego cambia la escena entre una y otra.
-function tomaDe(r,s,cam,vp,limpia,per){ if(limpia&&!vp){for(let k=0;k<NT;k++)if(TOMAS[k*PT+66]===r.domElement._i)TOMAS[k*PT+65]=0} if(NT>=32)return; const k=NT*PT; let ini=NL,cuantos=0; VISTA.r=r;VISTA.s=s;VISTA.cam=cam; const m0=nReloj();s.updateMatrixWorld();if(!cam.parent)cam.updateMatrixWorld();const m1=nReloj();MED[1]+=m1-m0; if(tibia(s))return; if(per)permanente(s); if(per&&ESC===s){ini=0;cuantos=NF}else{junta(s);cuantos=NL-ini} MED[2]+=nReloj()-m1;
+function tomaDe(r,s,cam,vp,limpia,per){ if(limpia&&!vp){for(let k=0;k<NT;k++)if(TOMAS[k*PT+66]===r.domElement._i)TOMAS[k*PT+65]=0} if(NT>=32)return; const k=NT*PT; let ini=NL,cuantos=0; VISTA.r=r;VISTA.s=s;VISTA.cam=cam; const m0=nReloj();s.updateMatrixWorld();if(!cam.parent)cam.updateMatrixWorld();const m1=nReloj();MED[1]+=m1-m0; if(tibia(s))return; if(per)permanente(s); if(per&&ESC===s){ini=0;cuantos=NF}else{junta(s);cuantos=NL-ini} const coste=nReloj()-m1; MED[2]+=coste;
+  if(coste>100)nDi('entrada dibujo ms='+Math.round(coste)+' pantalla='+MED[3]+' fijas='+NF+' programas='+PROG.size);
+
   LUZ.set(VISTA.cam.matrixWorld.elements,0);LUZ[16]=VISTA.cam.fov;LUZ[17]=s.background&&s.background.isTexture?tex(s.background):0;if(s.fog&&s.fog.color){LUZ[18]=s.fog.color.r;LUZ[19]=s.fog.color.g;LUZ[20]=s.fog.color.b;LUZ[21]=s.fog.near;LUZ[22]=s.fog.far}else LUZ[22]=0;LUZ.fill(0,24,60);{const r=VISTA.r,b=s.background;if(b&&b.isColor)LUZ.set([b.r,b.g,b.b,1],56);else if(!b&&r&&r._cc)LUZ.set([...r._cc,r._ca],56)}LUZ[60]=NH;LUZ[63]=NU;LUZ[62]=G.FZ_LOOK&&G.FZ_LOOK.night?G.FZ_LOOK.night.value||0:0;let np=0;{let z=s._lz;if(!z||CUA-z.n>=10){z=s._lz={n:CUA,L:[]};s.traverse(o=>{if(o.isLight)z.L.push(o)})}}s._lz.L.forEach(o=>{if(!o.visible)return;const i=o.intensity,c=o.color;if(o.isHemisphereLight){const g=o.groundColor;LUZ.set([c.r*i,c.g*i,c.b*i,0,g.r*i,g.g*i,g.b*i],24)}else if(o.isAmbientLight){for(const k of [24,28]){LUZ[k]+=c.r*i;LUZ[k+1]+=c.g*i;LUZ[k+2]+=c.b*i}}else if(o.isDirectionalLight&&!LUZ[35]){v3.copy(o.position).sub(o.target.position).normalize();LUZ.set([v3.x,v3.y,v3.z,1,c.r*i,c.g*i,c.b*i,0,o.target.position.x,o.target.position.y,o.target.position.z],32)}else if(o.isPointLight&&np<1){np++;v3.setFromMatrixPosition(o.matrixWorld);LUZ.set([v3.x,v3.y,v3.z,o.distance||50,c.r*i,c.g*i,c.b*i],44)}});const P=cam.projectionMatrix.elements; LUZ[16]=2*Math.atan(1/P[5])*180/Math.PI;LUZ[52]=P[5]/P[0];LUZ[53]=P[8];LUZ[54]=P[9]; TOMAS.set(LUZ,k);TOMAS[k+71]=0;TOMAS[k+64]=ini;TOMAS[k+65]=cuantos;TOMAS[k+66]=r.domElement._i;TOMAS.set(vp||[0,0,1,1],k+67);r._k=NT;r._foto=false;NT++ }
+// Las mallas y los materiales del tablero se estrenaban en dos cuadros
+// jugables. Prepararlos bajo el tren, sin avanzar la partida ni escribir
+// en la lista de dibujo o en los uniformes que aún usa Metal.
+async function prepararEntradaTV(S, guia, paso){
+  const st=S.st;
+  if(!window.CARGANDO||!st||!S.board)return;
+  const pendientes=[S.board];
+  if(guia)pendientes.push(guia);
+  const visitados=new Set(),mapas=new Set();
+  let t=nReloj(),peor=0,veces=0,ms=0,caro='',etapa='',ultimo=0;
+  const vigente=()=>window.CARGANDO&&!st.dead&&G._fz()===S;
+  const textura=x=>{
+    if(!x||!x.isTexture||mapas.has(x))return;
+    mapas.add(x);
+    tex(x);
+  };
+  const tramo=nombre=>{
+    const ahora=nReloj(),d=ahora-ultimo;
+    if(d>peor){peor=d;caro=etapa+'/'+nombre}
+    ultimo=ahora;
+  };
+  textura(S.board.background);
+  while(pendientes.length&&vigente()){
+    const o=pendientes.pop();
+    if(!o.visible||visitados.has(o))continue;
+    visitados.add(o);
+    if(o===guia)etapa='guia';
+    if(o===S.board)etapa='mapa';
+    const hijos=o.children;
+    for(let i=hijos.length-1;i>=0;i--)pendientes.push(hijos[i]);
+    if(!o.material||o.userData?.noDibujar||!(o.isMesh||o.isSprite||o.isPoints||o.isLine))continue;
+    const g=o.geometry;
+    ultimo=nReloj();
+    const e=g?.attributes?.position&&!o.isSprite?geo(g):null;
+    if(o.isInstancedMesh)copiasDe(o);
+    tramo('malla');
+    for(const m of Array.isArray(o.material)?o.material:[o.material]){
+      if(!m||m.visible===false)continue;
+      textura(m.map);textura(m.envMap);textura(m.metalnessMap);
+      tramo('mapa');
+      if(!m.isShaderMaterial&&!(o.isMesh&&e&&parchado(m,o)))continue;
+      const previa=OBJ;
+      try{
+        OBJ=o;
+        const w=m.isShaderMaterial?m:virtual(m,o);
+        tramo('material');
+        if(w.prog_===undefined)w.prog_=programa(w);
+        const p=w.prog_;
+        tramo('programa');
+        if(!p)continue;
+        for(const k of p.tex)textura(w.uniforms[k]?.value);
+        tramo('textura');
+        if(e){
+          atributos(p,g,e);
+          if(o.isSkinnedMesh)piel(g,e,o);
+        }
+        tramo('piel');
+      }finally{OBJ=previa}
+    }
+    if(ultimo-t>=9&&pendientes.length){
+      ms+=ultimo-t;
+      await paso(.97+.028*(++veces/(veces+24)));
+      t=nReloj();
+    }
+  }
+  if(vigente())nDi('entrada recursos ms='+Math.round(ms+nReloj()-t)+' pasos='+(veces+1)+
+    ' max='+Math.round(peor)+' '+caro+' nodos='+visitados.size+' texturas='+mapas.size);
+}
 // Mientras se abre un tablero, cada cuadro hace un paso y nada más: ni relojes, ni animaciones, ni 3D.
 // Lo que gasta cada parte (ms) y en qué pantalla se está: 0 menú, 1 tablero, 2 caminando, 3 ruleta de minijuegos, 4 Ruleta del Destino, 5 minijuego, 6 ventana.
 var MED=new Float32Array(8),MEDN=0,ANDA=0; const PQ=new Float64Array(2),pantallaDe=S=>{ if(!S||!S.st)return 0; const d=document; if(d.querySelector('.fz-mtime'))return 3; if(d.querySelector('.ru-ov'))return 4; if(G.FZ_CURM||S.st.render2)return 5; if(d.querySelector('.ar-ov,.gs-ov'))return 6; const o=S.pl[S.cur]&&S.pl[S.cur].obj;if(o){const p=o.position;if(Math.abs(p.x-PQ[0])+Math.abs(p.z-PQ[1])>.05)ANDA=AHORA;PQ[0]=p.x;PQ[1]=p.z} return AHORA-ANDA<300?2:1 };
-var CARGA=null,QUIETO=0; function pasoCarga(v){ if(!window.cargaTele||!window.CARGANDO)return Promise.resolve(); cargaVa(v); return new Promise(r=>{CARGA=r}) }
+var CARGA=null,QUIETO=0; function pasoCarga(v){ if(!window.cargaTele||!window.CARGANDO)return Promise.resolve(); const t=nReloj();
+  if(pasoCarga.t>=window.kAbreTV&&t-pasoCarga.t>=90)nDi('entrada fase='+pasoCarga.v+' ms='+Math.round(t-pasoCarga.t));
+  pasoCarga.t=t;pasoCarga.v=v.toFixed(3);
+  cargaVa(v); return new Promise(r=>{CARGA=r}) }
 // Registro para la pausa: el cuadro más largo de la partida y el rato más largo sin que nada avance, con su pantalla y su ronda. No cuenta la carga, la pausa, el segundo plano ni cuando se espera a una persona. Solo se guarda en este aparato.
 var VIG={s:null,t:0,d:0,k:'',p:0,a:null,b:null,viva:false}; const VIGN=[['Menú','Menu'],['Tablero','Board'],['Caminando','Moving'],['Ruleta de minijuegos','Minigame wheel'],['Ruleta del Destino','Destiny wheel'],['Minijuego','Minigame'],['Ventana','Dialog']];
 const vigGuarda=()=>{try{localStorage.kFzPausas=JSON.stringify([VIG.a,VIG.b])}catch(e){}};
@@ -256,6 +329,6 @@ function cuadro(dt){ MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){CUA++;MED[3]=7;
   // Si no quedaba turno de Metal, la toma anterior no se presentó.
   // Reintentar la vista actual incluso si acaba de entrar otra ruleta.
   const reintentaTV=MED[4]===1;MED[4]=0;
-  NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&(reintentaTV||!(st.cubierto&&st.cubierto(AHORA))))){const k=NT;tomaDe(st.r,st.s,st.cam,null,true,true);aire();if(AIRE[0])refraccion(S,st.cam);if(NT>k){TOMAS[k*PT+71]=AIRE[0];st.r._tvFondo=true}} return NT }
+  NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(MED[0]>100&&window.nDi)nDi('entrada reglas ms='+Math.round(MED[0])+' pantalla='+MED[3]); if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&(reintentaTV||!(st.cubierto&&st.cubierto(AHORA))))){const k=NT;tomaDe(st.r,st.s,st.cam,null,true,true);aire();if(AIRE[0])refraccion(S,st.cam);if(NT>k){TOMAS[k*PT+71]=AIRE[0];st.r._tvFondo=true}} return NT }
 // Foto de un lienzo 3D que el juego copia a uno 2D.
 function fotoDe(r){ const c=r.domElement; if(r._k===undefined||r._k<0||r._foto||!window.nFoto)return; if(!c._id)return; r._foto=true; adelanta(c._viejo||c); nFoto(r._k,c._id,c.width,c.height); c._ver++; const k=r._k*PT; if(r._k===NT-1&&!c.isConnected){NT--;NL=TOMAS[k+64];r._k=-1} }

@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1106](https://github.com/bregmar/Kotodama/pull/1106) · Apple TV · Preparar el primer dibujo y a Tanuki antes de abrir el tablero
+
+- Los dos tirones de 1,6 a 3,5 segundos de los registros de referencia se sitúan tras retirar el tren, al estrenar el escenario y presentar al anfitrión, antes de la primera ruleta. Preparar las mallas, materiales y texturas bajo el tren en porciones, sin presentar a Tanuki antes de tiempo.
+- Se mantienen ocultos los resultados parciales, no se adelantan las animaciones y se comprueba la sesión en cada reanudación. Sin cambios de arte. Registro comparativo en docs/revision/entradaTV.
+- Pasaron los 227 guiones y las pruebas de exportación. El ensayo con reloj simulado reutiliza 41 geometrías, detiene la tarea al salir y comprueba el esqueleto del anfitrión.
+- Pendiente comparar los dos lotes con Metal y los tiempos en el Apple TV físico antes de considerar cerrado el diagnóstico.
+
 ## 2027-01-01 · [PR #1105](https://github.com/bregmar/Kotodama/pull/1105) · Apple TV · Separar los premios de Fiesta del aprendizaje de idiomas
 
 - La copia de tvOS deja de exportar rewards.js y de sumar fichas externas, Esencia o logros de estudio. Se retira el canje en la selección y la pista del monje remite a terminar Katsuō-ji en español e inglés.
