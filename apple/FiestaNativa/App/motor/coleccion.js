@@ -69,6 +69,14 @@ const sellos=()=>{
   }
   return ids;
 };
+// Campaña familiar. La medalla procede de la ceremonia, no de una
+// visita, del perfil elegido ni del rango histórico de dificultad.
+function ruta(){
+  const vistos=sellos(),todos=G.FZ_BOARDS;
+  const falta=todos.findIndex(b=>!vistos.has(b.id));
+  const siguiente=falta<0?todos.length-1:falta;
+  return {siguiente,abierto:i=>!!todos[i]&&(i<=siguiente||vistos.has(todos[i].id))};
+}
 const lista=()=>{
   const mapas=sellos();
   const disponibles=new Set(iniciales);
@@ -192,5 +200,5 @@ const muestraPremio=premio=>new Promise(res=>{
   ok.onclick=()=>{clearTimeout(espera);p.remove();res();};
   cuadro();foco(ok);
 });
-G.FZ_ESTAMPAS={lista,sellos,sala,terminar,revelar};
+G.FZ_ESTAMPAS={ruta,lista,sellos,sala,terminar,revelar};
 })();
