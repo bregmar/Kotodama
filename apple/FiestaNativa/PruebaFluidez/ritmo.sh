@@ -17,11 +17,11 @@ cat <<'SWIFT'
 let calidad = Calidad(), paso = Cadencia(), reloj = Ritmo()
 let turnos = TurnosMetal()
 var inicialListo = false
-turnos.enviado(estreno: true) { inicialListo }
+turnos.enviado(pantalla: true) { inicialListo }
 for _ in 0..<60 { precondition(!turnos.haySitio()) }
 inicialListo = true
 precondition(turnos.haySitio())
-print("La primera imagen aún en curso aplaza la segunda solicitud de superficie.")
+print("Una imagen grande en curso aplaza la segunda solicitud de superficie.")
 // Una superficie sigue visible al terminar una ruleta. La tercera
 // solicitud debe aplazarse antes de tocar nextDrawable.
 precondition(TurnosMetal.superficies == 3)
@@ -59,13 +59,36 @@ for i in 0..<12000 {
   precondition(turnos.corta(t) == 0 && turnos.repetidas == 0)
 }
 // Independencia del orden de las notificaciones.
-var terminaB = false
-enviar(completos+1)
-turnos.enviado { terminaB }
+var terminaB = false, orden = [Int]()
+turnos.enviado {
+  if completos < 1_000_000 { return false }
+  orden.append(1)
+  return true
+}
+turnos.enviado {
+  if !terminaB { return false }
+  orden.append(2)
+  return true
+}
 precondition(!turnos.haySitio())
 terminaB = true
-precondition(turnos.haySitio())
-completos += 1
+precondition(!turnos.haySitio() && orden.isEmpty)
+completos = 1_000_000
+for _ in 0..<60 { precondition(turnos.haySitio()) }
+precondition(orden == [1,2])
+for i in 0..<12000 {
+  var listo = false
+  turnos.enviado(pantalla: true) {
+    if !listo { return false }
+    orden.append(i+3)
+    return true
+  }
+  precondition(!turnos.haySitio())
+  listo = true
+  precondition(turnos.haySitio() && turnos.haySitio())
+  precondition(orden.count == i+3 && orden.last == i+3)
+}
+print("12.000 escenas entregadas una vez, sin adelantos por avisos tardíos.")
 let ocupado = Ritmo()
 ocupado.pant = 4
 for i in 0..<60 {

@@ -134,21 +134,21 @@ final class Cadencia {
 final class TurnosMetal {
   static let superficies = 3
   private var pendientes = [() -> Bool]()
-  // El primer dibujo de una capa grande puede tardar varios pulsos.
-  // Darle paso antes de pedir otra superficie, sin bloquear el mando.
-  private var estrenando = false
+  // No poner otra escena a pantalla completa detrás de una que aún
+  // ocupa la GPU. Las capas pequeñas pueden seguir usando dos envíos.
+  private var grande = false
   private(set) var repetidas = 0
   private var inicio = 0.0
   func haySitio() -> Bool {
-    pendientes.removeAll { $0() }
-    if pendientes.isEmpty { estrenando = false }
-    return !estrenando && pendientes.count < Self.superficies - 1
+    while let primero = pendientes.first, primero() { pendientes.removeFirst() }
+    if pendientes.isEmpty { grande = false }
+    return !grande && pendientes.count < Self.superficies - 1
   }
   func repite(_ ahora: Double) {
     if repetidas == 0 { inicio = ahora }
     repetidas += 1
     if repetidas == 30 {
-      Bitacora.di("Metal sin superficie durante 30 pulsos")
+      Bitacora.di("Metal sin terminar durante 30 pulsos, envíos=\(pendientes.count)")
     }
   }
   func pide(_ ahora: Double) -> Bool {
@@ -157,8 +157,8 @@ final class TurnosMetal {
   }
   // Registrar sólo después de commit. Un fallo al crear el búfer no
   // consume plaza. Un envío con error tampoco bloquea los siguientes.
-  func enviado(estreno: Bool = false, _ termino: @escaping () -> Bool) {
-    estrenando = estrenando || estreno
+  func enviado(pantalla: Bool = false, _ termino: @escaping () -> Bool) {
+    grande = grande || pantalla
     pendientes.append(termino)
   }
   func corta(_ ahora: Double) -> Double {
@@ -176,10 +176,10 @@ final class Pintor: NSObject {
     let z = MTLDepthStencilDescriptor(); z.depthCompareFunction = .lessEqual; z.isDepthWriteEnabled = true; prof = dev.makeDepthStencilState(descriptor: z)!; z.isDepthWriteEnabled = false; profNo = dev.makeDepthStencilState(descriptor: z)!; z.depthCompareFunction = .always; profNada = dev.makeDepthStencilState(descriptor: z)!; super.init() }
   /// Una superficie por lienzo 3D: su capa y su imagen en alta gama.
   #if targetEnvironment(simulator)
-  // Envíos con present que terminaron en la GPU del simulador.
+  // Lotes terminados por la GPU y entregados al compositor del simulador.
   private(set) var presentadas = 0
   #endif
-  final class Sup { var estrenada = false; let capa = CAMetalLayer(), aca: Acabado; init(_ p: Pintor) { aca = Acabado(p.aca); capa.device = p.dev; capa.pixelFormat = .bgra8Unorm; capa.colorspace = Tinta.esp; capa.maximumDrawableCount = TurnosMetal.superficies; capa.actions = Capa.quieto; capa.anchorPoint = .zero } }
+  final class Sup { let capa = CAMetalLayer(), aca: Acabado; init(_ p: Pintor) { aca = Acabado(p.aca); capa.device = p.dev; capa.pixelFormat = .bgra8Unorm; capa.colorspace = Tinta.esp; capa.maximumDrawableCount = TurnosMetal.superficies; capa.actions = Capa.quieto; capa.anchorPoint = .zero } }
   var sups: [Int: Sup] = [:], sombras: [MTLTexture] = []
   func capa(_ i: Int) -> CAMetalLayer { let s = Sup(self); sups[i] = s; return s.capa }
   func sombra(_ k: Int) -> MTLTexture { if k == 0 { return sViva }; while sombras.count < k { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 1024, height: 1024, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sombras.append(dev.makeTexture(descriptor: q)!) }; return sombras[k - 1] }
@@ -221,42 +221,53 @@ final class Pintor: NSObject {
     finRepeticion(ya)
     guard let b = cola.makeCommandBuffer() else { m.med[4] = 1; Ritmo.uno.repetida = true; return }
     let (ub, hb) = m.memoria(T)
-    var estreno = false
-    #if targetEnvironment(simulator)
-    var escena = false
-    #endif
+    var salidas = [CAMetalDrawable]()
+    salidas.reserveCapacity(P.count)
     for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0
       let e1 = CACurrentMediaTime()
       let drawable = s.capa.nextDrawable()
       registraEspera("pantalla", desde: e1)
       guard let d = drawable else { m.med[4] = 1; Ritmo.uno.repetida = true; continue }
-      if !s.estrenada && d.texture.width > 1000 {
-        s.estrenada = true
-        estreno = true
-      }
-      #if targetEnvironment(simulator)
-      if rapido == 1 && d.texture.width > 640 { escena = true }
-      #endif
-      let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); b.present(d) }
-    #if targetEnvironment(simulator)
-    // El simulador puede no llamar a addPresentedHandler. Contar sólo
-    // envíos de la escena con present(d) que terminaron sin error en GPU.
-    if escena {
-      b.addCompletedHandler { [weak self] c in
-        if c.status == .completed { DispatchQueue.main.async { self?.presentadas += 1 } }
-      }
-    }
-    #endif
+      let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); salidas.append(d) }
+    // No insertar la espera del compositor entre dos dibujos de la cola.
+    // Conservar las superficies hasta completar la GPU. Las entregas vuelven
+    // al hilo de la capa en orden, incluso si no hay otro pulso de juego.
+    let pantalla = salidas.contains { $0.texture.width > 640 }
     m.envio &+= 1
     b.addCompletedHandler { [weak self] c in
-      if c.status == .error { Bitacora.di("Error de Metal al terminar el cuadro") }
-      let g = c.gpuEndTime - c.gpuStartTime; if Ajustes.ya.medir == true { Medidor.uno.suma("efectos", g) }; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g); self?.costoGPU = g; self?.calidad.grafica(g) } }
+      let bien = c.status == .completed
+      if !bien { Bitacora.di("Error de Metal al terminar el cuadro") }
+      let g = c.gpuEndTime - c.gpuStartTime
+      if Ajustes.ya.medir == true { Medidor.uno.suma("efectos", g) }
+      DispatchQueue.main.async { [weak self] in
+        guard let p = self else { return }
+        p.entrega()
+        p.gpu = max(p.gpu, g)
+        p.costoGPU = g
+        p.calidad.grafica(g)
+      }
+    }
     b.commit()
-    turnos.enviado(estreno: estreno) { [b] in
+    turnos.enviado(pantalla: pantalla) { [weak self, salidas] in
       let estado = b.status
-      return estado == .completed || estado == .error
+      guard estado == .completed || estado == .error else { return false }
+      if estado == .completed, let p = self, p.reloj?.isPaused != true {
+        var escena = false
+        for d in salidas {
+          let capa = d.layer, tam = capa.drawableSize
+          guard capa.superlayer != nil, d.texture.width == Int(tam.width),
+                d.texture.height == Int(tam.height) else { continue }
+          if d.texture.width > 640 { escena = true }
+          d.present()
+        }
+        #if targetEnvironment(simulator)
+        if escena { p.presentadas += 1 }
+        #endif
+      }
+      return true
     }
     if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
+  private func entrega() { _ = turnos.haySitio() }
   private func finRepeticion(_ ahora: Double) {
     let n = turnos.repetidas
     guard n > 0 else { return }
