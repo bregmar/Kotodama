@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1113](https://github.com/bregmar/Kotodama/pull/1113) · Apple TV · Primera tirada y vuelta de las ruletas
+
+- En la 13.1 las rutas de simulador omitían la preparación normal del tablero. Ahora arrancan como una partida real y exigen que Metal termine el ensayo. En la carga se prepara también el dado y se monta el marcador.
+- Motor.swift, Fiesta.swift y motor/dibujo.js evitan rehacer el tablero si Metal sigue lleno tras un rechazo. Las dos ruletas preparan una vista oculta al mostrar el premio. Cambios limitados a la exportación de tvOS y PruebaFluidez.
+- Pasaron 227 guiones y el control de las 60 fases. En saturación simulada pasamos de 60 a 0 preparaciones inútiles, conservando los 60 pulsos. Las capturas muestran esa prueba de CPU. Pendientes la comparación del simulador, el envío interno solicitado y la medición en el Apple TV físico.
+
 ## 2027-01-01 · [PR #1112](https://github.com/bregmar/Kotodama/pull/1112) · Apple TV · Renovar los atributos del movimiento al cruzar Kasuga
 
 - La 12.1 ya estaba disponible en el grupo interno. En la comprobación posterior 53081104742 terminaron nueve tableros. En el avance de Raijin con dos dados en Kasuga hubo un SIGABRT en la función de tres enteros y un HJSValue de Motor.puentes, correspondiente a nAtr. La traza no permite atribuirlo al modelo ni al usuario.

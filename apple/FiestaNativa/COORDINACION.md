@@ -289,6 +289,12 @@ Exportar/revisa.sh terminó en BIEN con 228 guiones. En Chromium se jugaron las 
 - Motor.swift sustituye esa llamada por el puente directo, usa las páginas de Metal y aísla las revisiones del atributo. Al liberar la malla retira también sus cuatro reservas de actualización. Si no hay datos válidos usa el relleno negro compartido.
 - dibujo.js valida la longitud y distingue cambios de versión, identidad, tamaño y retirada. entrada.cjs cubre esas transiciones, incluidas 12 000 consultas estables y el reintento tras un rechazo. Las gráficas muestran la prueba aislada con el pintor anterior y el corregido. Repetir ambos lotes de minijuegos y los diez trayectos del simulador antes de la próxima entrega.
 
+### PR #1113 · 2027-01-01 · Primer dado y retorno de las ruletas
+
+La 13.1 quedó en el grupo interno. Mario pidió enviar la corrección de tvOS a TestFlight. Codex gestiona ese envío desde codex/tele-ritmo14. Consultar el PR y las acciones de TestFlight y Grupo antes de volver a enviarla. La web no cambia.
+
+PruebaFluidez/recorrido.js ya no pasa por el modo foto. Medir con el tren completo y diferenciar el tiempo de carga, el primer dado y los siguientes. Se monta el marcador durante el ensayo del tablero con el dado. Al mostrar un premio se prepara una vista pequeña del fondo si la ruleta lo cubre. Tras un rechazo de Metal se omite el dibujo repetido si aún no hay sitio. Comprobar en el aparato el primer turno en Kinkaku-ji, Kasuga, salir enseguida de un premio y volver al tablero tras varias ruletas.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

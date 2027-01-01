@@ -128,8 +128,13 @@ v('fiesta-minis-shinkansen.js','      const zn = zone(z), tr = train(col(i), st)
 # esa imagen bajo la transición. El panel, los mandos y el reloj siguen vivos.
 v('fiesta.js', 'this.tapaM = m; return false; }\n    if (this.tapaM !== m)',
   """this.tapaM = m;
-      return !!this.r._tvFondo && capa.classList.contains('ru-ov');
+      return !!this.r._tvFondo && (capa.classList.contains('ru-ov') || capa.classList.contains('kt-azar'));
     }
     if (this.tapaM !== m)""")
 v('fiesta.js', 'return now - this.tapaT > 400;',
-  "return now - this.tapaT > 400 || (!!this.r._tvFondo && capa.classList.contains('ru-ov'));")
+  "return now - this.tapaT > 400 || (!!this.r._tvFondo && (capa.classList.contains('ru-ov') || capa.classList.contains('kt-azar')));")
+
+v('fiesta-ruleta.js', "root.classList.add('card'); await sleep(350);",
+  '''root.classList.add('card');
+      if(S.st)S.st.retornoTV={capa:root,desde:performance.now()+110};
+      await sleep(350);''')

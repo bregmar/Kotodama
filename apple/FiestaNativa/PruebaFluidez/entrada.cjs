@@ -60,21 +60,28 @@ K.games._fz=()=>actual;
   `);
   for(const modo of ['normal','sinGPU','salir','lento','error']){
     let t=0,v=0,consultas=0,pinturas=0;
-    const st={s:{},cam:new T.PerspectiveCamera(45,16/9,.1,400),camP:new T.Vector3(0,12,14),
+    const st={s:new T.Scene(),moldeDado:{th:{}},cam:new T.PerspectiveCamera(45,16/9,.1,400),camP:new T.Vector3(0,12,14),
       camAt:new T.Vector3(),r:{_k:4,_foto:true}};
     const partida={st,board:st.s};
-    const interfaz=ensayo(T,{CARGANDO:true,nEnsayoMetal:()=>{}},{_fz:()=>partida},()=>t,()=>{},k=>{
+    let marcadores=0,retirados=0;
+    const dados={
+      make(th,stage){assert.equal(stage,st);assert.equal(th,st.moldeDado.th);return new T.Group()},
+      retirar(d){assert.equal(d.parent,st.s);st.s.remove(d);retirados++}
+    };
+    const interfaz=ensayo(T,{CARGANDO:true,nEnsayoMetal:()=>{}},{_fz:()=>partida,FZ_DADOS:dados},()=>t,()=>{},k=>{
       if(k===0)return modo!=='sinGPU';
       assert.equal(k,-1);consultas++;
       return modo==='lento'||consultas<3;
     },(r,s,c)=>{
-      assert.equal(r,st.r);assert.equal(s,st.s);assert.notEqual(c,st.cam);pinturas++;
+      assert.equal(r,st.r);assert.equal(s,st.s);assert.notEqual(c,st.cam);assert.equal(s.children.length,1);pinturas++;
       r._k=0;r._foto=false;
       if(modo==='error')throw Error('fallo simulado');
     });
     const paso=async x=>{assert(x>=.998&&x<=1);t+=20;if(modo==='salir'&&++v===2)st.dead=true};
     if(modo==='error')await assert.rejects(interfaz.lanza(partida,paso),/fallo simulado/);
-    else await interfaz.lanza(partida,paso);
+    else await interfaz.lanza(partida,paso,()=>{assert.equal(consultas,0);marcadores++});
+    assert.equal(marcadores,modo==='error'?0:1);
+    assert.equal(retirados,1);assert.equal(st.s.children.length,0);
     assert.equal(consultas,modo==='normal'?3:modo==='lento'?325:0);
     assert.equal(pinturas,1);assert.deepEqual(interfaz.estado(),[false,0,0]);
     assert.deepEqual(st.r,{_k:4,_foto:true});assert.equal(st.cam.position.length(),0);

@@ -45,7 +45,9 @@ const giroTV=async (opciones,ensayo=false)=>{
       sorteoTV.recordar([sale.id]);partida.ultimaTV=sale.id;
     }
     $('.kt-hallazgo',o).textContent=(nuevo?L('¡Desbloqueado!  ','Unlocked!  '):'')+sale.M.n;
-    sfx.go();await leer(nuevo?1540:870);
+    sfx.go();
+    if(!ensayo&&partida.st)partida.st.retornoTV={capa:o,desde:performance.now()+110};
+    await leer(nuevo?1540:870);
   }finally{o.remove();}
 };
 const girarArcadeTV=async (s,lista)=>{

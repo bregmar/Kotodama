@@ -20,9 +20,14 @@ let turnos = TurnosMetal()
 // solicitud debe aplazarse antes de tocar nextDrawable.
 precondition(TurnosMetal.superficies == 3)
 for _ in 0..<2 { precondition(turnos.pide(0)) }
-for i in 0..<600 { precondition(!turnos.pide(Double(i) / 60)) }
+precondition(!turnos.pide(0))
+for i in 1..<600 {
+  precondition(!turnos.haySitio())
+  turnos.repite(Double(i) / 60)
+}
 precondition(turnos.repetidas == 600)
 turnos.suelta()
+for _ in 0..<600 { precondition(turnos.haySitio()) }
 precondition(turnos.pide(10))
 precondition(turnos.corta(10) == 10)
 precondition(turnos.repetidas == 0)
