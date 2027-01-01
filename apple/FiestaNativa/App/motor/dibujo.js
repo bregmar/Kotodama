@@ -325,7 +325,7 @@ async function prepararEntradaTV(S, guia, paso){
 }
 // El primer dibujo real de Metal se hace detrás del tren. No ejecutar
 // las animaciones de los actores ni mover la cámara que usará la partida.
-async function estrenaTableroTV(S,paso){
+async function estrenaTableroTV(S,paso,marcadores){
   const st=S.st;
   const vigente=()=>window.CARGANDO&&!st.dead&&G._fz()===S;
   if(typeof window.nEnsayoMetal!=='function'||!vigente()||!st.cam||!st.r||st.s!==S.board)return;
@@ -334,17 +334,11 @@ async function estrenaTableroTV(S,paso){
   const cam=new TH.PerspectiveCamera(st.cam.fov,st.cam.aspect,.1,400);
   cam.position.copy(st.camP);
   cam.lookAt(st.camAt);
-  const inicio=nReloj(),k=st.r._k,foto=st.r._foto;
-  let espera=false;
-  ensayandoTV=true;
-  try{
-    NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;
-    tomaDe(st.r,S.board,cam,null,true,true);
-    if(NT>0)espera=nEnsayoMetal(0);
-  }finally{
-    ensayandoTV=false;st.r._k=k;st.r._foto=foto;
-    NT=0;NHL=0;HUL[0]=0;
-  }
+  const inicio=nReloj();
+  let espera=ensayaVistaTV(st,cam,true);
+  // Montar la interfaz mientras Metal procesa el ensayo, no en el primer
+  // cuadro visible. hud reutiliza las tarjetas de esta misma partida.
+  if(marcadores&&vigente())marcadores();
   if(!espera)return;
   let vueltas=0;
   while(vigente()&&vueltas<480&&nReloj()-inicio<6500){
@@ -354,9 +348,42 @@ async function estrenaTableroTV(S,paso){
   }
   nDi('ensayo tablero ms='+Math.round(nReloj()-inicio)+' pasos='+vueltas+' limite='+(espera?1:0));
 }
+// Una sola vista pequeña sin presentar. No adelanta el juego ni elige
+// números. Las seis caras comparten el molde que usará la primera tirada.
+function ensayaVistaTV(st,cam,conDado){
+  const k=st.r._k,foto=st.r._foto,D=G.FZ_DADOS;
+  let dado;
+  ensayandoTV=true;
+  try{
+    NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;
+    if(conDado&&st.moldeDado&&D?.make&&D.retirar){
+      dado=D.make(st.moldeDado.th,st);
+      dado.position.copy(st.camAt);
+      st.s.add(dado);
+    }
+    tomaDe(st.r,st.s,cam,null,true,true);
+    return NT>0&&nEnsayoMetal(0);
+  }finally{
+    ensayandoTV=false;st.r._k=k;st.r._foto=foto;
+    NT=0;NHL=0;HUL[0]=0;
+    if(dado)D.retirar(dado);
+  }
+}
+// La tarjeta sigue cubriendo el tablero durante la lectura. Aprovechar
+// un único pulso después de montarla, sin esperar a Metal ni frenar el giro.
+function retornoRuletaTV(S,st,ahora){
+  const pendiente=st.retornoTV;
+  if(ahora<pendiente.desde)return;
+  st.retornoTV=null;
+  if(!pendiente.capa.isConnected||st.dead||st.s!==S.board||!st.cam||!st.r?._tvFondo||
+     st.render2||st.free||st.filmando||st.postal||NT||G.FZ_CURM||window.kPausaGL||
+     typeof window.nEnsayoMetal!=='function'||localStorage.kFzTapado==='0'||
+     !st.cubierto?.(ahora)||nEnsayoMetal(-1))return;
+  try{ensayaVistaTV(st,st.cam,false)}catch(e){console.warn('Retorno de ruleta',e)}
+}
 // Mientras se abre un tablero, el tren avanza por pasos sin adelantar el reloj de la partida.
 // Lo que gasta cada parte (ms) y en qué pantalla se está: 0 menú, 1 tablero, 2 caminando, 3 ruleta de minijuegos, 4 Ruleta del Destino, 5 minijuego, 6 ventana.
-var MED=new Float32Array(8),MEDN=0,ANDA=0; const PQ=new Float64Array(2),pantallaDe=S=>{ if(!S||!S.st)return 0; const d=document; if(d.querySelector('.fz-mtime'))return 3; if(d.querySelector('.ru-ov'))return 4; if(G.FZ_CURM||S.st.render2)return 5; if(d.querySelector('.ar-ov,.gs-ov'))return 6; const o=S.pl[S.cur]&&S.pl[S.cur].obj;if(o){const p=o.position;if(Math.abs(p.x-PQ[0])+Math.abs(p.z-PQ[1])>.05)ANDA=AHORA;PQ[0]=p.x;PQ[1]=p.z} return AHORA-ANDA<300?2:1 };
+var MED=new Float32Array(8),MEDN=0,ANDA=0; const PQ=new Float64Array(2),pantallaDe=S=>{ if(!S||!S.st)return 0; const d=document; if(d.querySelector('.fz-mtime,.kt-azar'))return 3; if(d.querySelector('.ru-ov'))return 4; if(G.FZ_CURM||S.st.render2)return 5; if(d.querySelector('.ar-ov,.gs-ov'))return 6; const o=S.pl[S.cur]&&S.pl[S.cur].obj;if(o){const p=o.position;if(Math.abs(p.x-PQ[0])+Math.abs(p.z-PQ[1])>.05)ANDA=AHORA;PQ[0]=p.x;PQ[1]=p.z} return AHORA-ANDA<300?2:1 };
 var CARGA=null,QUIETO=0; function pasoCarga(v){ if(!window.cargaTele||!window.CARGANDO)return Promise.resolve(); const t=nReloj();
   if(pasoCarga.t>=window.kAbreTV&&t-pasoCarga.t>=90)nDi('entrada fase='+pasoCarga.v+' ms='+Math.round(t-pasoCarga.t));
   pasoCarga.t=t;pasoCarga.v=v.toFixed(3);
@@ -381,10 +408,19 @@ function vigila(S){ const n=nReloj(); if(!S||!S.st||S.st.dead){if(VIG.viva)vigGu
   if(n-VIG.d>Math.max(5000,VIG.b?VIG.b.ms:0)){if(!VIG.viva){VIG.b=vigDato(S,n-VIG.d);VIG.viva=true;vigNota('espera',S,VIG.b);vigGuarda()}else VIG.b.ms=Math.round(n-VIG.d)} }
 window.pausaLarga=en=>{ let v=[VIG.a,VIG.b],antes=false; if(!v[0]&&!v[1]){try{v=JSON.parse(localStorage.kFzPausas||'[]');antes=true}catch(e){v=[]}} const q=en?1:0,f=(x,t)=>x?t+' '+(x.ms<1000?x.ms+' ms':(x.ms/1000).toFixed(1)+' s')+' · '+(x.j||VIGN[x.p][q])+' · '+(en?'round ':'ronda ')+x.r:'';
   const l=[f(v[0],en?'Longest freeze':'Pausa más larga'),f(v[1],en?'Longest wait':'Espera más larga')].filter(Boolean).join('   |   '); return l&&antes?(en?'Last game · ':'Partida anterior · ')+l:l };
-function cuadro(dt){ MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){CUA++;MED[3]=7;MEDN=0;VIG.t=0;VIG.d=nReloj();const r=CARGA;CARGA=null;if(r){QUIETO=0;r();return 0} if(++QUIETO<90){const g=RAF;RAF=[];pulso(dt);RAF=g.concat(RAF);return 0}} LIBERA.cuadro(); if(ENTIBIA&&CUA-ENTIBIA>2)ENTIBIA=0; const S0=G._fz&&G._fz();PANTALLA.st=S0&&S0.st||null;
+function cuadro(dt){ MED[5]=0;MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){CUA++;MED[3]=7;MEDN=0;VIG.t=0;VIG.d=nReloj();const r=CARGA;CARGA=null;if(r){QUIETO=0;r();return 0} if(++QUIETO<90){const g=RAF;RAF=[];pulso(dt);RAF=g.concat(RAF);return 0}} LIBERA.cuadro(); if(ENTIBIA&&CUA-ENTIBIA>2)ENTIBIA=0; const S0=G._fz&&G._fz();PANTALLA.st=S0&&S0.st||null;
   // Si no quedaba turno de Metal, la toma anterior no se presentó.
   // Reintentar la vista actual incluso si acaba de entrar otra ruleta.
   const reintentaTV=MED[4]===1;MED[4]=0;
-  NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(MED[0]>100&&window.nDi)nDi('entrada reglas ms='+Math.round(MED[0])+' pantalla='+MED[3]); if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&(reintentaTV||!(st.cubierto&&st.cubierto(AHORA))))){const k=NT;tomaDe(st.r,st.s,st.cam,null,true,true);aire();if(AIRE[0])refraccion(S,st.cam);if(NT>k){TOMAS[k*PT+71]=AIRE[0];st.r._tvFondo=true}} return NT }
+  NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(MED[0]>100&&window.nDi)nDi('entrada reglas ms='+Math.round(MED[0])+' pantalla='+MED[3]); if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; if(st?.retornoTV)retornoRuletaTV(S,st,AHORA); /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&(reintentaTV||!(st.cubierto&&st.cubierto(AHORA))))){
+    // Tras un rechazo, consultar justo después de los mandos y el reloj.
+    // Si sigue lleno, no rehacer las matrices y la lista de un tablero que
+    // aún no puede presentarse. Conservar el reintento, incluso bajo la ruleta.
+    if(reintentaTV&&NT===0&&st.s===S.board&&st.r._tvFondo&&!st.free&&!st.filmando&&
+       !st.postal&&!G.FZ_CURM&&typeof window.nSitioMetal==='function'&&!nSitioMetal()){
+      MED[5]=1;
+      return 0;
+    }
+    const k=NT;tomaDe(st.r,st.s,st.cam,null,true,true);aire();if(AIRE[0])refraccion(S,st.cam);if(NT>k){TOMAS[k*PT+71]=AIRE[0];st.r._tvFondo=true}} return NT }
 // Foto de un lienzo 3D que el juego copia a uno 2D.
 function fotoDe(r){ const c=r.domElement; if(r._k===undefined||r._k<0||r._foto||!window.nFoto)return; if(!c._id)return; r._foto=true; adelanta(c._viejo||c); nFoto(r._k,c._id,c.width,c.height); c._ver++; const k=r._k*PT; if(r._k===NT-1&&!c.isConnected){NT--;NL=TOMAS[k+64];r._k=-1} }

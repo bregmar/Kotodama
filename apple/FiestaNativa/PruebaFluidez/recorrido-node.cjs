@@ -11,8 +11,8 @@ async function prueba(bi, fallo='') {
     FZ_RITMO:{autoMs:original},
     FZ_BOARDS: Array.from({length:10}, (_,i)=>({id:'mapa'+i})),
     _fzOpen(pl,r,b) {
-      assert.equal(r,25); assert.equal(b,bi); assert(G._fzShot);
-      S={bi:b,pl,st:{},nodes:[{}]};
+      assert.equal(r,25); assert.equal(b,bi); assert(G._fzRutaTV && !G._fzShot);
+      S={bi:b,pl,st:{},nodes:[{}]}; abierto=true;
       pl.forEach(p=>{p.sx={steps:0};p.out=1;p.pos=0});
     },
     _fz:()=>S, _fzA:()=>({placeAll(){},hud(){},focus(){}}),
@@ -60,7 +60,7 @@ async function prueba(bi, fallo='') {
   };
   assert.equal(aviso(),0);
   const ctx={K:{games:G},TABLERO:bi,document:{querySelector(){},querySelectorAll(){return []}},
-    window:{CARGANDO:true,cargaFin(){abierto=true}},
+    window:{CARGANDO:false},
     requestAnimationFrame:pedir,cancelAnimationFrame:i=>raf.delete(i),
     nDi:m=>log.push(m),nTabla:s=>tabla.push(s),nReloj:()=>fallo==='reloj'?0:t,
     setTimeout:f=>f(),console:{error(){}}};
@@ -72,7 +72,7 @@ async function prueba(bi, fallo='') {
     t+=f===8?260:16;
     const turno=[...raf];for(const [id,cb] of turno)if(raf.delete(id))cb(t);
   }
-  assert(fin);await run;assert.equal(G.FZ_RITMO.autoMs,original);assert(abierto);assert.equal(raf.size,0);assert(!G._fzShot);
+  assert(fin);await run;assert.equal(G.FZ_RITMO.autoMs,original);assert(abierto);assert.equal(raf.size,0);assert(!G._fzRutaTV && !G._fzShot);
   if(fallo){assert(log.at(-1).includes('RUTA ROTA'));return}
   assert.equal(log.at(-1),'RUTA FIN '+bi+' mapa'+bi);
   assert.deepEqual(llamadas,[1,3,2,6,3,9]);

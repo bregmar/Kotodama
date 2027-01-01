@@ -15,15 +15,14 @@
     const pl = ['samurai','raijin','ryu','kitsune'].map(pj => ({
       name: G.PJ?.[pj] || pj, c: {pj, nick: pj}, kind: 'cpu', lvl: 1
     }));
-    // La ruta de foto sólo impide el tutorial y el bucle automático de turnos.
-    // Recuperar la interfaz y la cámara antes de medir.
-    const foto = G._fzShot;
+    // Abrir como una partida real, incluido el ensayo de Metal. Tomar el
+    // control de los turnos sólo al final, en lugar de entrar en modo foto.
+    const ruta = G._fzRutaTV;
     try {
-      G._fzShot = {};
+      G._fzRutaTV = true;
       await G._fzOpen(pl, 25, bi);
     } finally {
-      G._fzShot = foto;
-      if (window.CARGANDO) window.cargaFin();
+      G._fzRutaTV = ruta;
     }
     const S = G._fz(), A = G._fzA();
     exige(S && S.bi === bi && S.st && !S.st.dead && S.pl.length === 4, 'sin tablero');

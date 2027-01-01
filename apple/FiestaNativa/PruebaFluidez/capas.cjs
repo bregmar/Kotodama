@@ -10,7 +10,7 @@ for(const f of ['libera','nav','dom'])usa(leer(f));
 const juego=process.argv[2]?fs.readFileSync(path.resolve(process.argv[2],'fiesta.js'),'utf8'):leer('fiesta'), dib=leer('dibujo');
 usa('var etapa={s:{},cam:{},r:{domElement:{width:1920,height:1080,isConnected:true}},'+
     juego.slice(juego.indexOf('  cubierto(now) {'),juego.indexOf('  loop(now) { if (this.dead)'))+'};');
-usa('var PANTALLA={vivas:[etapa.r]},MED=[],HUL=[],G={_fz:()=>({st:etapa})},MOV=[],nReloj=()=>0,aire=()=>{},vigila=()=>{},tomaDe=()=>pedidos++,LIBERA={cuadro(){}},ENTIBIA=0,CUA=0,TF=0,TU=0,MEDN=10000,pedidos=0,explicito=false; etapa.keep=new Set([etapa.s]); function pulso(dt){AHORA+=dt*1000;etapa.r._dio=explicito}');
+usa('var PANTALLA={vivas:[etapa.r]},MED=[],NT=0,HUL=[],G={_fz:()=>({st:etapa})},MOV=[],nReloj=()=>0,aire=()=>{},vigila=()=>{},tomaDe=()=>pedidos++,LIBERA={cuadro(){}},ENTIBIA=0,CUA=0,TF=0,TU=0,MEDN=10000,pedidos=0,explicito=false; etapa.keep=new Set([etapa.s]); function pulso(dt){AHORA+=dt*1000;etapa.r._dio=explicito}');
 // La prueba simula una capa sin posprocesado, pero usa el búfer del motor.
 usa(dib.slice(dib.indexOf('var AIRE='),dib.indexOf(';',dib.indexOf('var AIRE='))+1));
 assert.equal(h.AIRE.length,36);
@@ -162,4 +162,42 @@ console.log('Reloj de TV. 90.000 cuadros simulados, 45.000 callbacks, sin tempor
   o.count=1;envia(o);assert.equal(envios.at(-1)[2],o.instanceMatrix.array);
   eventos.get('dispose')();assert.equal(eventos.size,0);assert.notEqual(envia(o),id);
   console.log('Mallas estables, solo color, solo movimiento, sustitución, tamaño y baja correctos.');
+}
+// En un atasco simulado de 60 pulsos, la CPU sigue recibiendo el reloj.
+// No preparar otra lista hasta que Metal vuelva a aceptar la imagen.
+h.G._fz=()=>({st:S,board:S.s});
+{
+  let libre=false;
+  h.nSitioMetal=()=>libre;
+  S.r._tvFondo=true;
+  const antes=h.pedidos,inicio=h.AHORA;
+  for(let i=0;i<60;i++){
+    h.MED[4]=1;frame();
+    if(dib.includes('nSitioMetal'))assert.equal(h.MED[5],1);
+  }
+  const extra=h.pedidos-antes;
+  assert(Math.abs(h.AHORA-inicio-1000)<1e-5);
+  console.log('Saturación · pulsos atendidos 60, preparaciones sin superficie',extra);
+  if(dib.includes('nSitioMetal'))assert.equal(extra,0);
+  libre=true;h.MED[4]=1;frame();assert.equal(h.pedidos,antes+extra+1);
+  libre=false;h.MED[4]=1;S.filmando=true;frame();S.filmando=false;
+  assert.equal(h.pedidos,antes+extra+2);
+}
+if(dib.includes('retornoRuletaTV')){
+  h.NT=0;h.nEnsayoMetal=()=>false;
+  let envios=0;
+  h.ensayaVistaTV=(st,cam,dado)=>{assert.equal(cam,S.cam);assert(!dado);envios++};
+  usa(dib.slice(dib.indexOf('function retornoRuletaTV('),dib.indexOf('// Mientras se abre un tablero')));
+  for(const clase of ['ru-ov','fz-mtov kt-azar']){
+    const panel=h.document.createElement('div');
+    panel.className=clase;h.document.body.appendChild(panel);
+    S.tapado=panel;frame();h.AHORA+=430;
+    const agenda=()=>S.retornoTV={capa:panel,desde:h.AHORA+110};
+    envios=0;agenda();frame();assert.equal(envios,0);
+    for(let i=0;i<90;i++)frame();
+    assert.equal(envios,1);
+    agenda();panel.remove();h.AHORA+=150;frame();
+    assert.equal(envios,1);S.tapado=null;
+  }
+  console.log('Retorno de ambas ruletas · un ensayo por premio y ninguno tras salir');
 }

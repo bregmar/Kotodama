@@ -16,7 +16,7 @@ v("G.FZ_MECA && G.FZ_MECA.setup(st, S);", "await pasoCarga(.65); G.FZ_MECA && G.
 v("try { S.lobby = !test", "await pasoCarga(.73); try { S.lobby = !test")
 v("try { G.FZ_CESPED &&", "await pasoCarga(.78); try { G.FZ_CESPED &&")
 v("    p.obj = await makeMon(p.c, 1.4);\n", "    await pasoCarga(.86 + i * .035); p.obj = await makeMon(p.c, 1.4);\n")
-v("(test ? testPlay() : play())", "window.cargaFin && cargaFin(); (test ? testPlay() : play())")
+v("(test ? testPlay() : play())", "window.cargaFin && cargaFin(); if(G._fzRutaTV)return; (test ? testPlay() : play())")
 # El anfitrión ya tiene esqueleto, textura y material al levantar la cortina.
 # En las reanudaciones sin bienvenida y en práctica no hace falta montarlo.
 v("  if (K.VOZ) S.pl.forEach", """
@@ -29,7 +29,7 @@ v("  if (K.VOZ) S.pl.forEach", """
       if(S!==partida||st.dead)return;
       await pasoCarga(.97);
       await prepararEntradaTV(partida,guia,pasoCarga);
-      if(typeof estrenaTableroTV==='function')await estrenaTableroTV(partida,pasoCarga);
+      if(typeof estrenaTableroTV==='function')await estrenaTableroTV(partida,pasoCarga,()=>hud());
     }catch(e){console.warn('Preparar tablero',e)}
     if(S!==partida||st.dead)return;
   }

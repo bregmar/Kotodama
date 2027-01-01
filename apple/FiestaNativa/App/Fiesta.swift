@@ -135,12 +135,19 @@ final class TurnosMetal {
   private let huecos = DispatchSemaphore(value: TurnosMetal.superficies - 1)
   private(set) var repetidas = 0
   private var inicio = 0.0
+  // Sólo el hilo de dibujo reserva superficies. La consulta no consume
+  // un turno, ni espera a que se presente el cuadro anterior.
+  func haySitio() -> Bool {
+    guard huecos.wait(timeout: .now()) == .success else { return false }
+    huecos.signal()
+    return true
+  }
+  func repite(_ ahora: Double) {
+    if repetidas == 0 { inicio = ahora }
+    repetidas += 1
+  }
   func pide(_ ahora: Double) -> Bool {
-    guard huecos.wait(timeout: .now()) == .success else {
-      if repetidas == 0 { inicio = ahora }
-      repetidas += 1
-      return false
-    }
+    guard huecos.wait(timeout: .now()) == .success else { repite(ahora); return false }
     return true
   }
   func suelta() { huecos.signal() }
@@ -181,10 +188,13 @@ final class Pintor: NSObject {
     if rapido > 1 { for _ in 1..<rapido { m.adelanta(1 / 30.0) } }
     #endif
     if Ajustes.lee() { interfaz(m) }
-    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }; if P.isEmpty { costoGPU = 0; finRepeticion(ya); return }
+    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
+    let omitido = m.med[5] == 1
+    if P.isEmpty && !omitido { costoGPU = 0; finRepeticion(ya); return }
     // avanza ya atendió los mandos, audio, reloj y controles 2D. Si la GPU
     // está llena, no tocar la terna de uniformes, huesos ni superficies.
-    guard turnos.pide(ya) else {
+    if omitido { turnos.repite(ya) }
+    guard !omitido && turnos.pide(ya) else {
       m.med[4] = 1
       Ritmo.uno.repetida = true
       costoGPU = max(costoGPU, periodo * 2)
