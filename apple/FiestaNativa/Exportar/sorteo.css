@@ -12,7 +12,7 @@
 .kfj-tv .kt-arte img{display:block;width:106px;height:106px}
 .kfj-tv .kt-pixel{font-size:38px;background:#19376c;color:#6affd4;padding:6px 17px;border-radius:12px}
 .kfj-tv .kt-hallazgo{font-size:37px;color:#ffe49b;line-height:1.1;margin-top:48px;min-height:82px;font-weight:800}
-.kfj-tv #fz-mezcla{position:absolute;bottom:28px;left:53px;display:flex;gap:22px;align-items:center;padding:0 24px;height:62px;background:#252044;color:#fff;border:3px solid #8673ca;border-radius:31px;font-size:25px}
+.kfj-tv #fz-mezcla{position:absolute;bottom:28px;left:420px;width:386px;box-sizing:border-box;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:0 18px;height:62px;background:#252044;color:#fff;border:3px solid #8673ca;border-radius:31px;font-size:23px}
 .kfj-tv #fz-mezcla span{min-width:66px;padding:3px 10px;background:#605c93;color:white;border-radius:22px;font-weight:800}
 .kfj-tv #fz-mezcla.activo span{background:#75f5da;color:#142949}
 .kfj-tv #fz-mezcla:disabled{opacity:1;color:#ded8ff}
@@ -22,3 +22,8 @@
 .kfj-tv .fz-test-c.ta em{background:#6345bd}
 .kfj-tv .kt-por-ver{grid-column:1 / -1;width:100%;box-sizing:border-box;padding:23px 25px;background:#211941;border:2px solid #8065b9;border-radius:19px;font-size:25px;color:#eee9ff;text-align:center;line-height:1.25}
 .kfj-tv .kt-por-ver b{display:block;font-size:32px;color:#ffdb88;margin-bottom:5px}
+
+/* Pie de 1280 px. Reservar el extremo izquierdo para #tvbar en ambos idiomas. */
+.kfj-tv #fz-mezcla b{font-size:22px;line-height:23px}
+.kfj-tv .fz-el-r .fz-el-start{max-width:392px}
+.kfj-tv .fz-el-r .fz-el-start b{font-size:28px}

@@ -40,24 +40,38 @@ const muestra = (z, k) => {
   if (!k || P.calma || !G.FZ_DESPLAZA?.perfiles[k]) return;
   const yo = P;
   const viva = () => P === yo && z.pj === k && yo.x.ov.isConnected;
-  z.espera = setTimeout(() => {
+  const carga = z.espera = setTimeout(() => {
     if (!viva()) return;
     const marco = document.createElement('div'), tira = document.createElement('img');
     marco.className = 'el-viaje'; tira.alt = '';
+    // Son 14 muestras de un ciclo, sin duplicar la pose de cierre. Conservar
+    // el busto hasta tener la tira y usar un único reloj por selector.
+    tira.addEventListener('load', () => {
+      if (!viva() || z.espera !== carga || !tira.naturalWidth) return;
+      marco.appendChild(tira); z.foto.parentNode.appendChild(marco);
+      z.tira = marco; z.foto.hidden = true;
+      z.inicio = performance.now(); z.cuadro = -1;
+      if (yo.reloj == null) animar(yo);
+    });
     tira.src = 'img/fiesta/viajes-tv/' + k + ('raijin ryu kappa tengu grulla fenix geisha kodama monje kitsune hakuryu'.split(' ').includes(k)?'-v3':k==='buda'?'-v2':'') + '.webp';
-    marco.appendChild(tira); z.foto.parentNode.appendChild(marco);
-    z.tira = marco; z.foto.hidden = true;
-    const t = performance.now();
-    const avanza = () => {
-      if (!viva() || marco !== z.tira) return;
-      const q = Math.floor((performance.now() - t) / 76);
-      if (q >= 14) return reposo(z);
-      tira.style.transform = 'translateX(' + (-174 * q) + 'px)';
-      z.espera = setTimeout(avanza, Math.max(12, t + 76 * (q + 1) - performance.now()));
-    };
-    avanza();
-  }, 250);
+  }, 200);
 };
+function animar(selector) {
+  selector.reloj = null;
+  if (P !== selector || !selector.x.ov.isConnected) return;
+  const ahora = performance.now();
+  let sigue = false;
+  for (const e of selector.placas) {
+    const z = e._p;
+    if (!z.tira) continue;
+    sigue = true;
+    const q = Math.floor((ahora - z.inicio) / 76) % 14;
+    if (q === z.cuadro) continue;
+    z.cuadro = q;
+    z.tira.firstElementChild.style.transform = 'translateX(' + (-174 * q) + 'px)';
+  }
+  if (sigue) selector.reloj = setTimeout(() => animar(selector), 38);
+}
 const placa = i => {
   const s = P.x.slots[i], h = s.kind === 'human', p = h ? P.paso[i] || 0 : 0, u = P.sobre[i], k = h && u !== 'az' ? u.slice(3) : null, el = P.placas[i], z = el._p;
   clase(el, 'el-pl' + (h ? '' : ' cpu') + (p === 2 ? ' ya' : p ? ' casi' : '') + (h && !P.turno[i] && !p ? ' espera' : ''));
@@ -105,7 +119,7 @@ const mueve = (i, dx, dy) => {
 // Un mando de más: entra como persona en el primer lugar que tenía la compu.
 const entra = () => { const s = P.x.slots, i = s.findIndex(z => z.kind !== 'human'); if (i < 0) return; const usados = s.filter(z => z.kind === 'human').map(z => z.pid), pid = K.order().find(p => !usados.includes(p) && K.state.profiles[p]); if (!pid) return; s[i] = { kind: 'human', pid }; P.x.ready[pid] = false; P.paso[i] = 0; P.sobre[i] = P.cosas.find((u, q) => q && libre(i, u)) || 'az'; suena('select'); pinta(); };
 const nivel = () => { const C = P.x.slots.filter(s => s.kind === 'cpu'); if (!C.length) return; const v = ((C[0].lvl ?? 1) + 1) % 3; P.x.slots.forEach((s, i) => { if (s.kind === 'cpu') { s.lvl = v; P.x.LV0[i] = v; } }); P.x.saveLv(); suena('move'); pinta(); };
-const cierra = () => { P.placas.forEach(e => reposo(e._p)); P.x.ov.classList.remove('el-on','con-viaje'); P = null; };
+const cierra = () => { clearTimeout(P.reloj); P.placas.forEach(e => reposo(e._p)); P.x.ov.classList.remove('el-on','con-viaje'); P = null; };
 const sale = () => { const x = P.x; cierra(); suena('back'); x.salir(); };
 const sigue = () => { const x = P.x, A = {}; lista().forEach((g, n) => { A[g.index] = n; }); G.FZ_ASIENTO = A; suena('start'); cierra(); x.seguir(); };
 

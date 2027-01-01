@@ -63,7 +63,7 @@ function opcion(){
 }
 function ajuste(){
   const si=habilitado();
-  const texto=si?L('Incluir juegos de Arcade','Include arcade games'):L('Completa Shibuya para mezclar Arcade','Finish Shibuya to mix in Arcade');
+  const texto=si?L('Incluir Arcade','Include Arcade'):L('Arcade al terminar Shibuya','Arcade after Shibuya');
   return '<button id="fz-mezcla"'+(si?'':' disabled')+' aria-pressed="'+opcion()+'"><b>'+texto+'</b><span></span></button>';
 }
 function conectar(b,sonar){

@@ -61,6 +61,9 @@ inicio = s.index("El monje vive en el templo")
 viejo = s[inicio:s.index("']",inicio)]
 nuevo = 'Al amanecer, el monje barre los escalones de Katsuō-ji. Dicen que, antes de tocar la campana, cuenta los daruma que han llegado durante la noche. Termina una partida en Katsuō-ji para que te acompañe.'
 s = cambia(s, viejo, nuevo)
+# Las rondas ya no desbloquean a Grulla ni a Fénix. El premio depende del mapa.
+s = tramo(s,'    const prize = (r) =>','    const ring = (n) =>', '''    const prize = () => '';
+''')
 s = cambia(s, '  const F = K.fichas ? K.fichas(P) : { f: 0 };\n', '')
 a = s.index('<button class="fz-cs-chip" id="xch"')
 s = cambia(s, s[a:s.index('</button>',a)+9], '')
