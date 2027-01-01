@@ -197,6 +197,15 @@ final class Motor {
   func directos() { Motor.actual = self
     // Evitar intermediarios de Objective-C para cada atributo. Los datos
     // se copian al consumirlos y ningún puntero de JS sale de la llamada.
+    directo("nTex") { c, _, _, n, a, _ in
+      guard let m = Motor.actual, n >= 2, let a = a else { return JSValueMakeBoolean(c, false) }
+      let id = JSValueToNumber(c, a[0], nil)
+      guard id.isFinite, id > 0, id <= Double(Int32.max), id.rounded() == id else {
+        return JSValueMakeBoolean(c, false)
+      }
+      let color = JSValueToNumber(c, a[1], nil) == 1
+      return JSValueMakeBoolean(c, m.preparaTextura(Int(id), srgb: color))
+    }
     directo("nGeo") { c, _, _, argc, a, _ in
       guard let m = Motor.actual, argc >= 8, let a = a else { return JSValueMakeUndefined(c) }
       let id = Int(JSValueToNumber(c, a[0], nil)), n = Int(JSValueToNumber(c, a[1], nil))
@@ -332,6 +341,36 @@ final class Motor {
     directo("nReloj") { c, _, _, _, _, _ in JSValueMakeNumber(c, CACurrentMediaTime() * 1000) }
   }
   func cuentas() -> String { let L = Lienzo.todos.values, m = Double(1 << 20); return String(format: "memoria: gráfica %.0f MB, %d mallas, %d copias, %d texturas de %.0f MB, %d lienzos de %.0f MB, %d nodos, %d dibujos", Double(dev.currentAllocatedSize) / m, mallas.count, copias.count, tex.count, tex.values.reduce(0.0) { $0 + Double($1.allocatedSize) } / m, L.count, L.reduce(0.0) { $0 + Double($1.w * $1.h * 4) } / m, pagina.nodos.count, Dibujos.guardadas.count) }
+  // Sólo se confirma la versión al completar la copia y encolar los
+  // niveles de detalle. Metal conserva las texturas usadas en los envíos.
+  private func preparaTextura(_ id: Int, srgb: Bool) -> Bool {
+    if let d = fotos[id] { tex[id] = pintor.ktx(d, srgb); return tex[id] != nil }
+    guard let l = Lienzo.de(id), let d = l.g.data else { return false }
+    let f: MTLPixelFormat = srgb ? .rgba8Unorm_srgb : .rgba8Unorm
+    if tex[id]?.width != l.w || tex[id]?.height != l.h || tex[id]?.pixelFormat != f {
+      let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: l.w, height: l.h, mipmapped: true)
+      q.usage = .shaderRead
+      guard let nueva = dev.makeTexture(descriptor: q) else {
+        Bitacora.di("Sin reserva de textura de \(l.w) × \(l.h)")
+        return false
+      }
+      tex[id] = nueva
+    }
+    guard let t = tex[id] else { return false }
+    let fila = l.g.bytesPerRow
+    func sube(_ y: Int, _ alto: Int, _ datos: UnsafeRawPointer) {
+      t.replace(region: MTLRegionMake2D(0, y, l.w, alto), mipmapLevel: 0, withBytes: datos, bytesPerRow: fila)
+    }
+    if srgb { franjas.entrega(d, l.w, l.h, fila, sube) } else { sube(0, l.h, d) }
+    if t.mipmapLevelCount > 1 {
+      guard let b = cola.makeCommandBuffer(), let e = b.makeBlitCommandEncoder() else { return false }
+      e.generateMipmaps(for: t)
+      e.endEncoding()
+      b.commit()
+    }
+    if Lienzo.archivos[id] != nil { Lienzo.todos[id] = nil }
+    return true
+  }
   func puentes() {
     let di: @convention(block) (String) -> Void = { Bitacora.di("juego: \($0.prefix(1200))") }; pon("nDi", di); let ri: @convention(block) (Bool) -> String = { Ritmo.uno.linea($0) }; pon("nRitmo", ri); let rt: @convention(block) (Double) -> Void = { s in Ritmo.uno.tabla(s).forEach { Bitacora.di($0) } }; pon("nTabla", rt); puenteAbajo()
     let li: @convention(block) (Int, Int, Int) -> Void = { Lienzo.todos[$0] = Lienzo($1, $2) }; pon("nLienzo", li)
@@ -357,28 +396,6 @@ final class Motor {
       return true
     }
     pon("nEnsayoMetal", ensayo)
-    let te: @convention(block) (Int, Int) -> Void = { [unowned self] id, srgb in
-      if let d = fotos[id] { tex[id] = pintor.ktx(d, srgb == 1); return }
-      guard let l = Lienzo.de(id), let d = l.g.data else { return }
-      let f: MTLPixelFormat = srgb == 1 ? .rgba8Unorm_srgb : .rgba8Unorm
-      if tex[id]?.width != l.w || tex[id]?.height != l.h || tex[id]?.pixelFormat != f {
-        let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: l.w, height: l.h, mipmapped: true)
-        tex[id] = dev.makeTexture(descriptor: q)
-      }
-      guard let t = tex[id] else { return }
-      let fila = l.g.bytesPerRow
-      func sube(_ y: Int, _ alto: Int, _ datos: UnsafeRawPointer) {
-        t.replace(region: MTLRegionMake2D(0, y, l.w, alto), mipmapLevel: 0, withBytes: datos, bytesPerRow: fila)
-      }
-      if srgb == 1 { franjas.entrega(d, l.w, l.h, fila, sube) } else { sube(0, l.h, d) }
-      if t.mipmapLevelCount > 1, let b = cola.makeCommandBuffer(), let e = b.makeBlitCommandEncoder() {
-        e.generateMipmaps(for: t)
-        e.endEncoding()
-        b.commit()
-      }
-      if Lienzo.archivos[id] != nil { Lienzo.todos[id] = nil }
-    }
-    pon("nTex", te)
     let pr: @convention(block) (Int, String, Int, Int) -> Bool = { [unowned self] id, s, nt, na in let h = Sombras.firma(s); firmas[id] = h; if let v = lib.makeFunction(name: "s\(h)::v_"), let f = lib.makeFunction(name: "s\(h)::f_") { progs[id] = Prog(v: v, f: f, nt: nt, na: na); return true }; Sombras.guarda(h, s); do { let l = try dev.makeLibrary(source: s, options: nil); progs[id] = Prog(v: l.makeFunction(name: "v_")!, f: l.makeFunction(name: "f_")!, nt: nt, na: na); return true } catch { Bitacora.di("sombreador \(id): \("\(error)".prefix(600))"); return false } }; pon("nProg", pr)
     let pe: @convention(block) (Int, Int, JSValue, JSValue, JSValue) -> Void = { [unowned self] id, n, si, sw, mo in let N = Int(mo.objectForKeyedSubscript("length")?.toInt32() ?? 0); var mk = [UInt32](repeating: 0, count: n), mp: [Float] = []; let ms = (0..<N).compactMap { bytes(mo.atIndex($0))?.0.assumingMemoryBound(to: Float.self) }
       if ms.count == N, N > 0 { for v in 0..<n { var hay = false; for m in ms where abs(m[v * 3]) + abs(m[v * 3 + 1]) + abs(m[v * 3 + 2]) > 1e-7 { hay = true; break }; if hay { mk[v] = UInt32(mp.count / (3 * N) + 1); for m in ms { mp.append(m[v * 3]); mp.append(m[v * 3 + 1]); mp.append(m[v * 3 + 2]) } } } }; if mp.isEmpty { mp = [0, 0, 0, 0] }

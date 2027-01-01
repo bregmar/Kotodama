@@ -305,6 +305,8 @@ Yasaka llegó a 1062 ms sin imagen en 53112634429. La calidad automática ya cue
 
 Los lienzos 2D de Impulso, Shuriken, Pulso, Filo y Patio pueden sustituir el dibujo anterior si aún no se ha consumido. Se conserva la escala y la preparación inicial. Las lecturas y dependencias fuerzan la copia. Comparar el tiempo de página de los mismos juegos en repaso.txt. Esa prueba adelanta tres pulsos por presentación, así que no interpretar el ahorro como FPS reales.
 
+La prueba 53113191014 se interrumpió en nTex al reservar una textura durante Shinkansen. No se confirmó la causa interna de Metal. Se usa un puente directo que confirma la carga, con reintento si se rechaza. Se preparan también los carteles fuera de cámara antes de la cuenta atrás, con un máximo de cuatro mapas por tanda. Las vías comparten flechas y cuadros.
+
 Codex gestiona el envío de esta rama de tvOS. Consultar Actions y el grupo antes de enviar otra compilación. Queda la validación de la partida larga en el Apple TV físico.
 
 ## Lo que hay que saber primero

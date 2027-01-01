@@ -124,6 +124,14 @@ v('fiesta-minis-shinkansen.js',
 v('fiesta-minis-shinkansen.js','    const fans = []; if (G.FZ_DARUMA3D)', '    await tramo(); const fans = []; if (G.FZ_DARUMA3D)')
 v('fiesta-minis-shinkansen.js','      const zn = zone(z), tr = train(col(i), st);','      await tramo(); const zn = zone(z), tr = train(col(i), st);')
 
+# Compartir la misma pintura de flechas y cuadros entre las cuatro vías.
+v('fiesta-minis-shinkansen.js','    const zone = (z) =>', '    let cuadrosTV, flechasTV;\n    const zone = (z) =>')
+v('fiesta-minis-shinkansen.js','const ck = C.canvasTex(32, 128,', 'const ck = cuadrosTV ??= C.canvasTex(32, 128,')
+v('fiesta-minis-shinkansen.js','const arrows = [], ar = C.canvasTex(128, 128,', 'const arrows = [], ar = flechasTV ??= C.canvasTex(128, 128,')
+v('fiesta-minis-shinkansen.js','    const tg = F.tags(st, P.map(p => p.tag),',
+  """    if(typeof texturasTrenTV==='function')await texturasTrenTV(sc,st,tramo);
+    const tg = F.tags(st, P.map(p => p.tag),""")
+
 # Al entrar en la Ruleta del Destino ya se ve una imagen del tablero. Dejar
 # esa imagen bajo la transición. El panel, los mandos y el reloj siguen vivos.
 v('fiesta.js', 'this.tapaM = m; return false; }\n    if (this.tapaM !== m)',

@@ -30,7 +30,30 @@ const refraccion=(S,cam)=>{
   }
 };
 const aire=()=>{ AIRE[0]=0; const U=PANTALLA.comp; if(!U||PANTALLA.cn!==CUA)return; const v=k=>U[k]?U[k].value:0; AIRE[1]=1; AIRE[2]=PANTALLA.halo||0; AIRE[3]=v('tDosel')?tex(v('tDosel')):0; AIRE[0]=1; const f=v('uFoc'),s=v('uSol'),b=v('uBruma'),c=v('uClaro'),r=PANTALLA.rango; AIRE[4]=v('uDof');AIRE[5]=f.x;AIRE[6]=f.y;AIRE[7]=f.z;AIRE[8]=v('uCerca');AIRE[9]=v('uEspejo');AIRE[10]=v('uFase');AIRE[11]=v('uSombra');for(let i=0;i<4;i++){AIRE[12+i]=b[i];AIRE[16+i]=c[i]}AIRE[20]=s.x;AIRE[21]=s.y;AIRE[22]=v('uLadera');AIRE[23]=v('uRasante');AIRE[24]=r?r.x:0;AIRE[25]=r?r.y:1;AIRE[26]=v('uBloom');AIRE[27]=v('uSat');AIRE[28]=v('uVig') };
-const tex=t=>{const im=t&&t.image;if(!im||!im._id||!im._pinta)return 0;im._pinta();const c=TEX.get(im);if(c!==im._ver){TEX.set(im,im._ver);nTex(im._id,t.colorSpace==='srgb'?1:0)}if(!TDES.has(t)){TDES.add(t);t.addEventListener('dispose',()=>{if(!TEX.has(im))return;TEX.delete(im);SUCIO++;IDOS.add(im._id);LIBERA.ya(2,im._id)})}return im._id};
+const tex=t=>{const im=t&&t.image;if(!im||!im._id||!im._pinta)return 0;im._pinta();const c=TEX.get(im);if(c!==im._ver){if(nTex(im._id,t.colorSpace==='srgb'?1:0)===false)return 0;TEX.set(im,im._ver)}if(!TDES.has(t)){TDES.add(t);t.addEventListener('dispose',()=>{if(!TEX.has(im))return;TEX.delete(im);SUCIO++;IDOS.add(im._id);LIBERA.ya(2,im._id)})}return im._id};
+// Preparar mapas visibles y fuera de cámara antes de mover el tren.
+// No crear una segunda versión si la cortina ya preparó el mismo lienzo.
+async function texturasTrenTV(sc,st,paso){
+  const vistas=new Set(), cola=[];
+  sc.traverse(o=>{
+    if(!o.material)return;
+    for(const m of Array.isArray(o.material)?o.material:[o.material]){
+      const t=m?.map, im=t?.image;
+      if(!t?.isTexture||!im?._id||!im._pinta||im._gl||vistas.has(im))continue;
+      vistas.add(im);
+      if(TEX.get(im)!==im._ver)cola.push(t);
+    }
+  });
+  let comienzo=nReloj(), lote=0;
+  for(let i=0;i<cola.length;i++){
+    if(st.dead||st.s!==sc)return;
+    tex(cola[i]);
+    if(i+1<cola.length&&(++lote>=4||nReloj()-comienzo>=3)){
+      await paso();
+      lote=0;comienzo=nReloj();
+    }
+  }
+}
 const IDOS=new Set(); // imágenes desechadas desde el último cuadro de la escena
 const PROG=new Map(),UNI=new Float32Array(4*65536),TUS=new Float32Array(131072),HUE=new Float32Array(16*4096),ATR=new WeakMap(),TDES=new WeakSet(),VIR=new WeakMap(),PIEL=new WeakMap();let NU=0,NH=0,OBJ=null;
 const propio=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);

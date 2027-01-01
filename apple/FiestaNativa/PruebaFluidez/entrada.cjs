@@ -25,6 +25,31 @@ S.board.add(S.board.children[0].clone());
 let turnos=0,actual=S;
 K.games._fz=()=>actual;
 (async()=>{
+  {
+    let tiempo=0,fallo=true,total=0,pasos=0;
+    const tren=new Function(...Object.keys(a),src.slice(0,src.indexOf('// ¿Cabe en la cámara?'))+
+      '\nreturn texturasTrenTV;')(...Object.values({...a,nReloj:()=>tiempo,nTex:id=>{
+        tiempo+=1;total++;return !(fallo&&id===3);
+      }}));
+    const sc=new T.Scene(),st={s:sc},listas=[];
+    for(let i=1;i<=12;i++){
+      const im={_id:i,_pinta(){},_ver:1};
+      const t=new T.CanvasTexture(im);
+      listas.push(im);
+      sc.add(new T.Mesh(new T.PlaneGeometry(),[new T.MeshBasicMaterial({map:t}),new T.MeshBasicMaterial({map:t})]));
+    }
+    await tren(sc,st,()=>{pasos++});
+    assert.equal(total,12);assert.equal(pasos,3);
+    fallo=false;
+    await tren(sc,st,()=>assert.fail('sólo una textura pendiente'));
+    assert.equal(total,13);
+    await tren(sc,st,()=>assert.fail('las versiones estables se conservan'));
+    assert.equal(total,13);
+    for(const i of listas)i._ver++;
+    await tren(sc,st,()=>{st.dead=true});
+    assert.equal(total,16);
+    console.log('Shinkansen · 12 mapas compartidos en cuatro tandas, reintento y salida durante la preparación');
+  }
   global.CARGANDO=true;
   await preparar(S,guia,()=>{turnos++});
   assert(turnos>=12&&turnos<20);
