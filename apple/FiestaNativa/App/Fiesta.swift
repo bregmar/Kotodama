@@ -134,15 +134,15 @@ final class Cadencia {
 final class TurnosMetal {
   static let superficies = 3
   private var pendientes = [() -> Bool]()
-  // Permitir que CPU y GPU trabajen en paralelo a ritmo normal. Si el
-  // dibujo previo ya lleva dos pulsos de 60 Hz, no alargar la cola.
-  private var limite = Double.infinity
+  // No poner otra escena a pantalla completa detrás de una que aún
+  // ocupa la GPU. Las capas pequeñas pueden seguir usando dos envíos.
+  private var grande = false
   private(set) var repetidas = 0
   private var inicio = 0.0
-  func haySitio(_ ahora: Double = CACurrentMediaTime()) -> Bool {
+  func haySitio() -> Bool {
     while let primero = pendientes.first, primero() { pendientes.removeFirst() }
-    if pendientes.isEmpty { limite = .infinity }
-    return ahora < limite && pendientes.count < Self.superficies - 1
+    if pendientes.isEmpty { grande = false }
+    return !grande && pendientes.count < Self.superficies - 1
   }
   func repite(_ ahora: Double) {
     if repetidas == 0 { inicio = ahora }
@@ -152,13 +152,13 @@ final class TurnosMetal {
     }
   }
   func pide(_ ahora: Double) -> Bool {
-    guard haySitio(ahora) else { repite(ahora); return false }
+    guard haySitio() else { repite(ahora); return false }
     return true
   }
   // Registrar sólo después de commit. Un fallo al crear el búfer no
   // consume plaza. Un envío con error tampoco bloquea los siguientes.
-  func enviado(pantalla: Bool = false, ahora: Double = CACurrentMediaTime(), _ termino: @escaping () -> Bool) {
-    if pantalla { limite = ahora + 1.0 / 30 }
+  func enviado(pantalla: Bool = false, _ termino: @escaping () -> Bool) {
+    grande = grande || pantalla
     pendientes.append(termino)
   }
   func corta(_ ahora: Double) -> Double {
@@ -212,7 +212,7 @@ final class Pintor: NSObject {
     // avanza ya atendió los mandos, audio, reloj y controles 2D. Si la GPU
     // está llena, no tocar la terna de uniformes, huesos ni superficies.
     if omitido { turnos.repite(ya) }
-    guard !omitido && turnos.pide(CACurrentMediaTime()) else {
+    guard !omitido && turnos.pide(ya) else {
       m.med[4] = 1
       Ritmo.uno.repetida = true
       costoGPU = max(costoGPU, periodo * 2)
