@@ -315,6 +315,10 @@ Codex gestiona el envío de esta rama de tvOS. Consultar Actions y el grupo ante
 
 Sobre #1114. En elige.js el personaje confirmado sigue en marcha. Separé las ayudas de Arcade en sorteo.js y sorteo.css, y quité los premios antiguos por duración en independiente.py. Revisé los dos idiomas y la salida en Chromium. Exportación BIEN con 227 guiones. Queda verificar el ciclo y los mandos en el aparato.
 
+### PR #1116 · 2027-01-01 · Teatro y actor del telón
+
+Sobre #1115. El escenario enlaza dos salidas alternativas cada tres rondas. Tres maquillajes abren la obra competitiva de tinta. Terminar la partida añade a Kabukimaru. Pasaron doce simulaciones de reglas y las pruebas de exportación. Faltan validar la presentación, el terreno y el rendimiento en tvOS físico.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

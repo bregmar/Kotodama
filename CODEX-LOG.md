@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1116](https://github.com/bregmar/Kotodama/pull/1116) · Apple TV · Teatro y actor del telón
+
+Sobre #1115. El escenario enlaza dos salidas alternativas cada tres rondas. Tres maquillajes abren la obra competitiva de tinta. Terminar la partida añade a Kabukimaru. Pasaron doce simulaciones de reglas y las pruebas de exportación. Faltan validar la presentación, el terreno y el rendimiento en tvOS físico.
+
 ## 2027-01-01 · [PR #1115](https://github.com/bregmar/Kotodama/pull/1115) · Apple TV · Selector y controles de rondas
 
 Sobre #1114. En elige.js el personaje confirmado sigue en marcha. Separé las ayudas de Arcade en sorteo.js y sorteo.css, y quité los premios antiguos por duración en independiente.py. Revisé los dos idiomas y la salida en Chromium. Exportación BIEN con 227 guiones. Queda verificar el ciclo y los mandos en el aparato.
