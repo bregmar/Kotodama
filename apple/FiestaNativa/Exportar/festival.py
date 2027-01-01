@@ -364,12 +364,17 @@ function teatro(cv,pl,m){"""),
   ("  if(m===0){\n    const x=w/2", """  if(m===1&&!v)pabellonTV(fondo,w,h,d);
   if(m===0){
     const x=w/2"""),
+  ("  function onda(x,y,r,u,c,alto=1){", """  // Una textura compartida por los doce reflejos, incluso en la demostración.
+  const brilloTV=m===1&&!quieto?lienzo(32,32):null;
+  if(brilloTV)estrella(brilloTV.getContext('2d'),16,16,15,blanco);
+  function onda(x,y,r,u,c,alto=1){"""),
+  ("soltar(){cara.width=base.width=0;", "soltar(){if(brilloTV)brilloTV.width=0;cara.width=base.width=0;"),
   ("reloj=s.t;g.drawImage(base,0,0);", "reloj=s.t;g.cuadroCompletoTV?.();g.drawImage(base,0,0);"),
   ("if(!guino)forma(g,[w/2,centro,x,y]", "if(!guino&&v)forma(g,[w/2,centro,x,y]"),
   ("oval(g,x,y,radio,radio,golpe?'#b7283f':'#161e49',tono,golpe?7:3);", """oval(g,x,y,radio,radio,golpe?'#b7283f':banda(g,y-radio,2*radio,'#151935','#282453',tono),tono,golpe?7:3);
-          if(!quieto)for(let k=0;k<3;k++){
-            const a=reloj*.84+i+k*tau/3;
-            estrella(g,x+radio*.85*Math.cos(a),y+radio*.85*Math.sin(a),radio*(.055+.038*Math.cos(reloj*4+k)),blanco);
+          if(brilloTV)for(let k=0;k<3;k++){
+            const a=reloj*.84+i+k*tau/3,r=radio*(.055+.038*Math.cos(reloj*4+k))*16/15;
+            g.drawImage(brilloTV,x+radio*.85*Math.cos(a)-r,y+radio*.85*Math.sin(a)-r,2*r,2*r);
           }"""),
   ('if(!guino)actor(rey,w/2,centro+d*.095,d*.18,true);',"""if(!guino){
         const u=destapa&&!quieto&&rey.eleccion>=0?Math.max(0,Math.min(1,(s.t-s.cambio)/.35)):0;
