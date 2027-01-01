@@ -106,10 +106,10 @@ final class MTLDevice {
   }
 }
 SWIFT
-sed -n '/^  final class Turnos {/,/^  var recogidas = /p' Motor.swift
+sed -n '/^  final class Porcion {/,/^  var recogidas = /p' Motor.swift
 cat <<'SWIFT'
-let dev = MTLDevice(), anillo = Turnos()
-var ultimos: [MTLBuffer] = []
+let dev = MTLDevice(), anillo = Turnos(Bloques(32))
+var ultimos: [Porcion] = []
 let tamanos = [4096, 8, 128, 16, 3000, 256, 80, 3200, 4096, 4096, 4096, 4096]
 for i in 0..<12000 {
   let n = tamanos[i % tamanos.count]
@@ -133,18 +133,18 @@ for i in 0..<600 {
 precondition(dev.pedidos == 9)
 let noCabe = [UInt8](repeating: 0, count: 5000).withUnsafeBytes { anillo.pon(dev, $0.baseAddress!, 5000, envio: 12001) }
 precondition(noCabe == nil)
-let gpu = MTLDevice(), rgb = Turnos(), fondos = Rellenos()
-let blancoBase = fondos.dame(gpu, 100, blanco: true)
-let negroBase = fondos.dame(gpu, 100, blanco: false)
+let gpu = MTLDevice(), rgb = Turnos(Bloques(4096)), fondos = Rellenos()
+let blancoBase = fondos.dame(gpu, 100, blanco: true)!
+let negroBase = fondos.dame(gpu, 100, blanco: false)!
 for i in 0..<12000 {
   let claro = i % 2 == 0
-  let fondo = fondos.dame(gpu, 4 + (i % 64) * 4, blanco: claro)
+  let fondo = fondos.dame(gpu, 4 + (i % 64) * 4, blanco: claro)!
   precondition(fondo === (claro ? blancoBase : negroBase))
   let f = fondo.contents().assumingMemoryBound(to: Float.self)
   precondition(f[i % 64] == (claro ? 1 : 0))
 }
 precondition(gpu.pedidos == 2)
-var pendientes: [MTLBuffer] = []
+var pendientes: [Porcion] = []
 for i in 0..<12000 {
   let r = Float(i)
   let valores: [Float] = [r, 0.125, 0.5, 0, 1, r]
@@ -158,11 +158,29 @@ for i in 0..<12000 {
   pendientes.append(b)
   if pendientes.count > 3 { pendientes.removeFirst() }
 }
-precondition(gpu.pedidos == 6)
-let ancho = fondos.dame(gpu, 2048, blanco: true)
+precondition(gpu.pedidos == 3)
+let ancho = fondos.dame(gpu, 2048, blanco: true)!
 precondition(blancoBase !== ancho && ancho.length == 2048 && negroBase === fondos.dame(gpu, 128, blanco: false))
 precondition(blancoBase.contents().load(as: Float.self) == 1)
 print("12.000 actualizaciones RGB en cuatro reservas, tres imágenes anteriores intactas y 12.000 usos de dos rellenos.")
+// Cientos de mallas, índices cortos y páginas de cuatro turnos.
+let falso = MTLDevice(), piezas = Bloques(4096)
+var lecturas: [Porcion] = []
+for i in 0..<1024 {
+  let n = [12, 128, 68, 255][i % 4]
+  let datos = [UInt8](repeating: UInt8(i % 251), count: n)
+  let x = datos.withUnsafeBytes { piezas.copia(falso, $0.baseAddress!, n) }!
+  precondition(x.inicio % 256 == 0 && x.length == n && x.inicio + n <= x.metal.length)
+  lecturas.append(x)
+}
+precondition(falso.pedidos == 64)
+precondition(piezas.reserva(falso, 5000) == nil)
+precondition(fondos.dame(falso, 5000, blanco: true) == nil)
+for (i, x) in lecturas.enumerated() {
+  let b = x.contents().assumingMemoryBound(to: UInt8.self)
+  for j in 0..<x.length { precondition(b[j] == UInt8(i % 251)) }
+}
+print("1024 atributos en 64 páginas. Índices cortos, tamaño, alineación y datos comprobados.")
 let libre: UInt64 = 512 * 1024 * 1024
 let casos: [(Double, Double, UInt64, Bool)] = [(800.0,700.0,libre,true),(810,700,libre,false),(821,700,libre,false),
                                (821,700,libre,true),(869,700,libre,true),(869,700,1,true),(680,700,libre,false),

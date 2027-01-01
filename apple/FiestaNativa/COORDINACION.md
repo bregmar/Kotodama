@@ -270,6 +270,13 @@ Exportar/revisa.sh terminó en BIEN con 228 guiones. En Chromium se jugaron las 
 - En la traza local de cuatro jugadores aparecen las mismas 16 piezas. Durante el saludo pasaron de 8 a 0 las altas de geometría y de 1 a 0 la pintura y la subida de textura. Las capturas muestran esos recuentos. Falta contrastar en tvOS el segundo pico de 2,9 s y comprobar el rendimiento en el aparato.
 - Pasó la exportación local con los 227 guiones, incluidas las pruebas de 18 ventajas y de conservación de la colección.
 
+### PR #1110 · Apple TV · Compartir reservas de Metal entre mallas y matrices
+
+- Motor.swift agrupa las mallas pequeñas en páginas de 256 KiB con inicio alineado y longitud individual. Los índices, sombras, materiales, colores y matrices respetan el desplazamiento de cada región. Las actualizaciones tienen páginas propias y mantienen los cuatro turnos de escritura. Un fallo de reserva en estos caminos ya no se fuerza con una exclamación.
+- El simulador 53071545773 se interrumpió con SIGABRT en la llamada nGeo al jugar Farolitos Gemelos. También midió 983 y 1943 ms en nIns y 216 y 147 ms en nTrozo durante el saludo. La traza identifica la operación, sin precisar la causa interna de Metal. nGeo ahora usa el puente directo, sin intermediarios de Objective-C.
+- En la secuencia local de 617 mallas de Sensō-ji, el recuento estimado de reservas de atributos e índices pasa de 2329 a 151. Las imágenes son gráficas de diagnóstico. Falta verificar el tiempo en el simulador y en el televisor.
+- PruebaFluidez/ritmo.sh mantiene las pruebas de rotación de búferes y añade 1024 porciones con lectura byte a byte, índices de 12 bytes y fallos de reserva. Repetir ambos lotes de minijuegos antes de enviar.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1110](https://github.com/bregmar/Kotodama/pull/1110) · Apple TV · Compartir reservas de Metal entre mallas y matrices
+
+- Motor.swift agrupa las mallas pequeñas en páginas de 256 KiB con inicio alineado y longitud individual. Los índices, sombras, materiales, colores y matrices respetan el desplazamiento de cada región. Las actualizaciones tienen páginas propias y mantienen los cuatro turnos de escritura. Un fallo de reserva en estos caminos ya no se fuerza con una exclamación.
+- El simulador 53071545773 se interrumpió con SIGABRT en la llamada nGeo al jugar Farolitos Gemelos. También midió 983 y 1943 ms en nIns y 216 y 147 ms en nTrozo durante el saludo. La traza identifica la operación, sin precisar la causa interna de Metal. nGeo ahora usa el puente directo, sin intermediarios de Objective-C.
+- En la secuencia local de 617 mallas de Sensō-ji, el recuento estimado de reservas de atributos e índices pasa de 2329 a 151. Las imágenes son gráficas de diagnóstico. Falta verificar el tiempo en el simulador y en el televisor.
+- PruebaFluidez/ritmo.sh mantiene las pruebas de rotación de búferes y añade 1024 porciones con lectura byte a byte, índices de 12 bytes y fallos de reserva. Repetir ambos lotes de minijuegos antes de enviar.
+
 ## 2027-01-01 · [PR #1109](https://github.com/bregmar/Kotodama/pull/1109) · Apple TV · Preparar las expresiones antes del primer saludo
 
 - En dibujo.js el tren prepara las mejillas que aparecerán durante la bienvenida y el volumen de recorte de las mallas con actualización previa al dibujo. Se conserva la visibilidad de cada expresión.
