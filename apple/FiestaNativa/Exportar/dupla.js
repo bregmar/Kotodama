@@ -9,6 +9,10 @@ function partido(A){
   const {p}=A,parejas=p.length===4,n=parejas?2:1;
   const b=A.balon={salida:0,x:160,y:centro,vx:0,vy:0,ultimo:null,giro:0};
   const orden=p.slice();
+  const humanos=p.some(q=>!q.cpu);
+  // La ayuda sólo modera rivales. Un compañero de CPU conserva su capacidad de apoyar.
+  for(const q of p)q.rival=q.cpu&&humanos&&(!parejas||p[q.i^1].cpu);
+  const cargaPara=q=>q.cpu?.21:.18;
   let esquina=0,atasco=0,ex=0,ey=0,descanso=0,pared=0,saque=0;
   function colocar(){
     for(const q of p){
@@ -16,7 +20,7 @@ function partido(A){
       q.dir=q.mirar=q.lado?-1:1;
       q.x=160-q.dir*(parejas&&q.i%2?99:51);
       q.y=centro+(parejas?(q.i%2?19:-8)*q.dir:0);
-      q.patada=0;q.entrada=0;q.atento=false;q.cd=0;q.carga=0;q.vistaTV=2*q.dir;
+      q.patada=0;q.entrada=0;q.armado=false;q.cd=0;q.carga=0;q.vistaTV=2*q.dir;
     }
     b.x=160;b.y=centro;b.vx=saque*54;b.vy=0;b.ultimo=null;b.salida=0;
     ex=b.x;ey=b.y;atasco=esquina=0;
@@ -81,9 +85,13 @@ function partido(A){
   function mover(q,dt){
     q.patada=Math.max(0,q.patada-dt);
     q.entrada=Math.max(0,q.entrada-dt);
-    if(q.pulso){
+    // Admitir una pulsación un poco antes del contacto. Un remate por pulsación.
+    if(!q.pulsado)q.armado=false;
+    if(q.pulso&&!q.cpu)q.armado=true;
+    if(q.pulso||(q.armado&&!q.entrada&&cerca(q))){
+
       if(cerca(q)){
-        q.carga=dt;
+        q.armado=false;q.carga=dt;
         // Amortiguar un balón que aún está al alcance del pie. No se pega
         // al portador y otro jugador puede cortar el tiro durante el gesto.
         const velocidad=Math.hypot(b.vx,b.vy);
@@ -98,9 +106,9 @@ function partido(A){
     }else if(q.carga){
       q.carga+=dt;
       if(A.t<b.salida||dist(q,b)>25||b.ultimo&&b.ultimo.lado!==q.lado&&A.t-b.toque<.12)q.carga=0;
-      else if(!q.pulsado||q.carga>=.21)chutar(q,q.carga>=.21);
+      else if(!q.pulsado||q.carga>=cargaPara(q))chutar(q,q.carga>=cargaPara(q));
     }
-    const paso=dt*98/Math.max(1,Math.hypot(q.dx,q.dy));
+    const paso=dt*(q.rival?[86,parejas?96:94,98][q.nivel]:98)/Math.max(1,Math.hypot(q.dx,q.dy));
     q.x=L(q.x+(q.entrada?q.ax*dt*183:q.dx*paso),22,298);
     q.y=L(q.y+(q.entrada?q.ay*dt*183:q.dy*paso),41,169);
   }
@@ -193,16 +201,20 @@ function partido(A){
     const d=dist(q,b),socio=parejas&&p[q.i^1];
     const cubrir=socio&&dist(socio,b)+4<d;
     const libre=cerca(q);
+    const error=q.rival?[1,parejas?.34:.54,0][q.nivel]:0;
+    if(error)q.proximo+=.125*error;
+    const margen=error?(A.azar()-.5)*18*error:0;
+    const vision=.098*(1-error*.83);
     const x=cubrir?160-q.dir*L(64+(160-b.x)*q.dir*.43,24,111):
-      L(b.x+b.vx*.098-q.dir*7,22,298);
-    const y=cubrir?centro+L((b.y-centro)*.31,-34,34):L(b.y+b.vy*.097,41,169);
+      L(b.x+b.vx*vision-q.dir*7,22,298);
+    const y=cubrir?centro+L((b.y-centro)*.31,-34,34):L(b.y+b.vy*vision+margen,41,169);
     const m=Math.max(5,Math.hypot(x-q.x,y-q.y));
     // El rival no conoce la puntería ni la intención del otro mando.
     if(!parejas&&b.vx*q.dir< -86&&(b.x-q.x)*q.dir>0){
-      return {x:-q.dir*.92,y:L((b.y+b.vy*.18-q.y)/14,-1,1)};
+      return {x:-q.dir*.92,y:L((b.y+b.vy*(.18-.12*error)+margen-q.y)/14,-1,1)};
     }
     return {x:libre?q.dir:(x-q.x)/m,y:libre?L((centro-b.y)/32,-1,1):(y-q.y)/m,
-      a:libre||(!cubrir&&d<36&&!q.cd&&A.azar()<.34)};
+      a:libre||(!cubrir&&d<36-error*7&&!q.cd&&A.azar()<.34-error*.23)};
   };
   A.pintar=g=>{
     const t=A.reducido?0:A.t;
@@ -232,7 +244,7 @@ function partido(A){
       const marca=L(x-q.dir*12,7,313);
       g.r(marca-5,y-21,11,10,tinta);g.r(marca-5,y-12,11,1,c);
       g.texto(String(q.i+1),marca,y-16,q.color,8,9);
-      if(q.carga)g.r(x-8,y+11,Math.ceil(17*q.carga/.21),2,oro);
+      if(q.carga)g.r(x-8,y+11,Math.ceil(17*q.carga/cargaPara(q)),2,oro);
       if(q.cd&&!q.entrada)g.r(x-8,y+11,Math.ceil(17*q.cd/.84),2,'#242344');
     }
     const x=b.x,y=b.y,c=b.ultimo?camisetas[b.ultimo.lado]:oro;

@@ -26,14 +26,46 @@ for(let n=1;n<=10;n++){
   assert(nuevo&&cartas.includes(sale));assert.equal(cartas.length,Math.min(5,n));
 }
 X.recordar(op.slice(0,6).map(x=>x.id));
-const conteo=[0,0,0,0,0];
+const conteo=[0,0,0,0,0],porJuego=Array(10).fill(0);
+const mezcla=op.map((f,i)=>i===9?{...f,t:'a',id:'a:9'}:f);
 for(let i=0;i<50000;i++){
-  const {cartas,sale}=X.preparar(op,'g:0',azar);
-  assert(!cartas.includes(op[0]));assert.equal(new Set(cartas).size,5);
+  const {cartas,sale}=X.preparar([...mezcla,mezcla[0]],'g:0',azar);
+  porJuego[sale.k]++;assert.equal(new Set(cartas).size,5);
   assert([1,2].includes(cartas.filter(f=>!X.abiertos().has(f.id)).length));
   conteo[cartas.indexOf(sale)]++;
 }
 assert(conteo.every(n=>n>9550&&n<10450));
+assert(porJuego.slice(0,6).every(n=>n>4200&&n<4850),porJuego);
+assert(porJuego.slice(6).every(n=>n>5350&&n<6000),porJuego);
+const ultimas=op.slice(0,7);
+for(let i=0;i<4;i++){
+  const lote=X.preparar(ultimas,null,azar);
+  assert(!lote.estreno);
+  X.confirmar({...lote,sale:lote.cartas.find(f=>X.abiertos().has(f.id))});
+}
+assert(!X.preparar(ultimas,null,azar,'e-3v1').estreno);
+reinicia();
+assert(G.FZ_SORTEO.preparar(ultimas,null,azar).estreno);
+G.FZ_SORTEO=X;
+for(let i=0;i<200;i++)assert.equal(X.preparar(ultimas,null,azar).sale,op[6]);
+const extra=Array.from({length:95},(_,k)=>({t:'d',id:'d:prueba'+k}));
+let turnos=0,racha=0,max=0;
+while(turnos<475&&extra.some(f=>!X.abiertos().has(f.id))){
+  const lote=X.preparar(extra,null,azar);
+  X.confirmar(lote);turnos++;
+  racha=lote.nuevo?0:racha+1;max=Math.max(max,racha);
+}
+assert(extra.every(f=>X.abiertos().has(f.id)));assert(max<=4);
+console.log('Colección simulada de 95 ·',turnos,'giros · hasta',max,'repeticiones seguidas');
+
+for(let i=0;i<500;i++){
+  const lote=X.preparar(op.slice(0,7),'g:0',azar);
+  assert(lote.cartas.includes(op[6]));
+  assert.equal(X.preparar(op.slice(0,5),'g:0',azar).cartas.length,5);
+  assert.equal(X.preparar(op.slice(0,6),'g:0',azar).nuevo,false);
+  assert.equal(X.preparar(op.slice(0,6).concat(op.slice(6),mezcla[9]),null,azar).cartas.filter(f=>!X.abiertos().has(f.id)).length,2);
+}
+console.log('Por juego (incluye último y Arcade)',porJuego.join(' '));
 X.recordar(['d:filo']);assert(!X.abiertos().has('s:filo'));
 G.FZ_ARCADE.jugar=async(s,id,indices)=>{
   assert.deepEqual(indices,[2,0,3,1]);return {orden:indices,puntos:[2,2,1,1]};
@@ -53,7 +85,7 @@ async function prueba(){
     calmMini:()=>false,sleep:async()=>{},leer:async()=>{},sfx:{fan(){},go(){}},
     performance:{now:()=>t},requestAnimationFrame:f=>{t+=50;f();},tone(){},$:()=>({}),$$:()=>tarjetas};
   const crear=()=>new Function(...Object.keys(args),fs.readFileSync(path.join(base,'revelacion.js'),'utf8')+';return giroTV')(...Object.values(args));
-  const lote=X.preparar(op.slice(5),null,azar);
+  const lote=X.preparar(op.slice(5),null,azar,'prueba');
   lote.sale=lote.cartas.find(f=>f.id!=='g:5');lote.nuevo=true;
   const girar=crear();
   await girar(lote,true);assert(!X.abiertos().has(lote.sale.id));

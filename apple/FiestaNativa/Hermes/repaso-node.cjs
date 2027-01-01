@@ -41,6 +41,7 @@ require(path.join(raiz,process.argv[2]?'cometa.js':'apple/FiestaNativa/App/motor
 require(path.join(raiz,process.argv[2]?'diamante.js':'apple/FiestaNativa/App/motor/diamante.js'));
 require(path.join(raiz,process.argv[2]?'farol.js':'apple/FiestaNativa/App/motor/farol.js'));
 require(path.join(raiz,process.argv[2]?'kabuki-juegos.js':'apple/FiestaNativa/App/motor/kabuki-juegos.js'));
+if(process.argv[2])require('../PruebaFluidez/album-completo.cjs')(G,texto);
 const fuente=fs.readFileSync(path.join(__dirname,'repaso.js'),'utf8');
 let S,falla,activos=0,probados=new Set(),lotes=[],modos={};
 G._fzOpen=async pl=>{

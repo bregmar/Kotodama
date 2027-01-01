@@ -312,8 +312,14 @@ function tablas(st,S){
  const T=THREE,s=st.s;
  S.groundAt=()=>0;s.userData.boardSky=true;
  if(s.fog){s.fog.color.set(0x993c41);s.fog.near=40;s.fog.far=89}
+ const penumbra=lienzo(128,64,c=>{
+       const a=c.createRadialGradient(64,32,0,64,32,60);
+       a.addColorStop(0,'#321025cf');a.addColorStop(1,'#30102300');c.fillStyle=a;c.fillRect(0,0,128,64);
+     }), planos=new Map();
  function plan(w,h,map,x,y,z,suelo){
-   const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,side:T.DoubleSide}));
+   const key=w+'/'+h;
+   if(!planos.has(key))planos.set(key,new T.PlaneGeometry(w,h));
+   const o=new T.Mesh(planos.get(key),new T.MeshBasicMaterial({map,side:T.DoubleSide}));
    o.position.set(x,y,z);if(suelo)o.rotation.x=-pi/2;s.add(o);return o;
  }
  const oro=lienzo(1024,192,c=>{
@@ -381,10 +387,7 @@ function tablas(st,S){
    for(let k=0;k<2;k++){
      const t=recorte(3.56,2.85,flor,d*(k?8.2:8.1),1.45,k?5.45:-4.4,-d*.21);
      if(k)t.scale.x=-1;
-     const sombra=plan(5.9,3.38,lienzo(128,64,c=>{
-       const a=c.createRadialGradient(64,32,0,64,32,60);
-       a.addColorStop(0,'#321025cf');a.addColorStop(1,'#30102300');c.fillStyle=a;c.fillRect(0,0,128,64);
-     }),t.position.x,.009,t.position.z,true);sombra.material.transparent=true;
+     const sombra=plan(5.9,3.38,penumbra,t.position.x,.009,t.position.z,true);sombra.material.transparent=true;
    }
  }
  const plato=plan(10.9,10.9,lienzo(512,512,c=>{

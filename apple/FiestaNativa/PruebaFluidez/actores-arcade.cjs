@@ -22,7 +22,7 @@ async function probar(){
     assert((await inst.lista).every(Boolean));
     const tablero=l.abrir(actores);await tablero.lista;
     for(const q of actores){
-      const compatible=!['tanuki','hakuryu'].includes(q.pj);
+      const compatible=!['tanuki','hakuryu','kabukimaru'].includes(q.pj);
       for(let j=0;j<8;j++){
         q.dx=Math.sin(j*Math.PI/4);q.dy=Math.cos(j*Math.PI/4);
         for(const pose of ['idle','correr','saltar','ganar','perder','atento']){

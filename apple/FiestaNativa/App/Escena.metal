@@ -37,10 +37,19 @@ struct Fo { float4 pos [[position]]; float2 u; };
 vertex Fo vFondo(uint v [[vertex_id]]) { float2 p = float2(v == 1 ? 3 : -1, v == 2 ? 3 : -1); Fo o; o.pos = float4(p, 1, 1); o.u = float2(p.x * .5 + .5, .5 - p.y * .5); return o; }
 fragment float4 fFondo(Fo i [[stage_in]], constant Cuadro &C [[buffer(1)]], texture2d<float> M [[texture(0)]]) { constexpr sampler s(filter::linear); return float4(M.sample(s, i.u).rgb, 1); }
 // ---------- acabado: resplandor, saturación, tinte y viñeta de fiesta-look.js ----------
-struct Aca { float4 u; float2 d; };
+struct Aca { float4 u; float2 d, r; };
+// Cuadrícula común para las escenas auxiliares. La interfaz se compone después.
+inline float2 texelTV(float2 uv, float2 rejilla) {
+  if (rejilla.y < 1) return uv;
+  return (floor(uv * rejilla) + .5) / rejilla;
+}
+inline float3 gamaTV(float3 color, float2 rejilla) {
+  if (rejilla.y < 1) return color;
+  return floor(saturate(color) * 31.0 + .5) / 31.0;
+}
 fragment float4 fBrillo(Fo i [[stage_in]], texture2d<float> M [[texture(0)]], constant Aca &A [[buffer(0)]]) { constexpr sampler s(filter::linear); float3 c = M.sample(s, i.u).rgb; float l = mix(dot(c, float3(.2126, .7152, .0722)), max(c.r, max(c.g, c.b)), .42); return float4(min(c, 40.) * smoothstep(.9, 1.5, l), 1); }
 fragment float4 fBorra(Fo i [[stage_in]], texture2d<float> M [[texture(0)]], constant Aca &A [[buffer(0)]]) { constexpr sampler s(filter::linear); float2 d = A.d; float3 c = M.sample(s, i.u).rgb * .227; c += (M.sample(s, i.u + d * 1.385).rgb + M.sample(s, i.u - d * 1.385).rgb) * .316; c += (M.sample(s, i.u + d * 3.231).rgb + M.sample(s, i.u - d * 3.231).rgb) * .070; return float4(c, 1); }
-fragment float4 fAcabado(Fo i [[stage_in]], texture2d<float> M [[texture(0)]], texture2d<float> B [[texture(1)]], constant Aca &A [[buffer(0)]]) { constexpr sampler s(filter::linear); float4 m = M.sample(s, i.u); float3 br = B.sample(s, i.u).rgb * A.u.x, c = m.rgb + br; float l = dot(c, float3(.2126, .7152, .0722)); c = max(float3(0), mix(float3(l), c, mix(1.02, A.u.y, smoothstep(.015, .25, l)))); c *= mix(float3(1.02, 1, .973), float3(1, 1.025, 1.06), A.u.w); float2 d = i.u - .5; c *= 1 - dot(d, d) * A.u.z; return float4(cod(acesE(c, 1.05)), saturate(m.a)); }
+fragment float4 fAcabado(Fo i [[stage_in]], texture2d<float> M [[texture(0)]], texture2d<float> B [[texture(1)]], constant Aca &A [[buffer(0)]]) { constexpr sampler s(filter::linear); float2 celda = texelTV(i.u, A.r); float4 m = M.sample(s, celda); float3 br = B.sample(s, celda).rgb * A.u.x, c = m.rgb + br; float l = dot(c, float3(.2126, .7152, .0722)); c = max(float3(0), mix(float3(l), c, mix(1.02, A.u.y, smoothstep(.015, .25, l)))); c *= mix(float3(1.02, 1, .973), float3(1, 1.025, 1.06), A.u.w); float2 d = i.u - .5; c *= 1 - dot(d, d) * A.u.z; return float4(gamaTV(cod(acesE(c, 1.05)), A.r), saturate(m.a)); }
 
 // Igual que el paso final de fiesta-look.js: halo del tablero, fondo suave según la profundidad, bruma del valle y sol entre las copas.
 struct Aire { float4 g, foco, b, bruma, claro, sol, rango, uso; float4x4 cam; float4 pr, loto; };
@@ -65,6 +74,7 @@ fragment float4 fAire(FoA i [[stage_in]], texture2d<float> M [[texture(0)]], tex
       uv += k * (p * sin(fase) + float2(.38 * cos(fase + p.y * 11), 0)) / escala;
     }
   }
+  uv = texelTV(uv, Q.r);
   float4 m = M.sample(s, uv); float3 c = m.rgb; float dof = A.foco.x, foco = A.foco.y, noche = Q.u.w, cerca = A.b.x, medidaU = length(i.u - .5);
   if (dof > 0) { float z = A.foco.z * A.foco.w / (A.foco.w - D.sample(n, i.u) * (A.foco.w - A.foco.z));
     if (cerca > 0) { float mar = max(.85, foco * .22), k = smoothstep(mar, mar + foco * mix(2., .92, cerca), z - foco); float4 f = F.sample(s, i.u); c = mix(c, f.rgb / max(f.a, .001), smoothstep(.025, .23, f.a) * k * cerca * dof); }
@@ -78,4 +88,4 @@ fragment float4 fAire(FoA i [[stage_in]], texture2d<float> M [[texture(0)]], tex
         float linde = medio * (1 - smoothstep(3., 10., y)); c += clave * linde * (.055 + .17 * banda) * mix(A.claro.rgb, A.bruma.rgb, .18) * (1 - clamp(c, 0., 1.)); c *= mix(float3(1), mix(float3(.71, .84, 1.03), float3(.82, .88, 1), noche), velo * (1 - luz)); c = mix(c, A.bruma.rgb, lejos * aire * (.037 - .017 * est)); c += A.claro.rgb * velo * luz * mix(.23, .085, noche) * smoothstep(.30, .87, 1 - i.u.y); } } }
   float3 halo = B.sample(s, i.u).rgb; c += halo * A.uso.x;
   if (A.b.y > 0) { float br = smoothstep(.24, .59, medidaU), oro = smoothstep(.18, .62, c.r - c.b); float3 lago = c * float3(.74, .93, 1.17) + float3(.025, .019, .064); lago = mix(lago, c * float3(1.21, 1.03, .96), oro); lago += halo * (.11 + .27 * br); lago = mix(lago, float3(.20, .42, .85), br * .19); c = mix(c, lago, A.b.y); }
-  float l = dot(c, float3(.2126, .7152, .0722)); c = max(float3(0), mix(float3(l), c, mix(1.02, A.uso.y, smoothstep(.015, .25, l)))); c *= mix(float3(1.02, 1, .973), float3(1, 1.025, 1.06), noche); c *= 1 - medidaU * medidaU * A.uso.z; return float4(cod(acesE(c, 1.05)), saturate(m.a)); }
+  float l = dot(c, float3(.2126, .7152, .0722)); c = max(float3(0), mix(float3(l), c, mix(1.02, A.uso.y, smoothstep(.015, .25, l)))); c *= mix(float3(1.02, 1, .973), float3(1, 1.025, 1.06), noche); c *= 1 - medidaU * medidaU * A.uso.z; return float4(gamaTV(cod(acesE(c, 1.05)), Q.r), saturate(m.a)); }

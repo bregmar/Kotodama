@@ -64,15 +64,15 @@ editar('fiesta',
   }
   const gs = lines.filter(l => l.st);"""))
 
-# Conservar el descanso de diez rondas y el reparto de modos de equipos.
+# Conservar el reparto de modos de equipos. Todos los juegos del modo participan.
 # El formato se fija antes de formar las tarjetas, nunca el ganador.
 editar('fiesta-equipos',
     ("      const k = pickKey(S,m);", """      if(G.FZ_SORTEO){
         const X=G.FZ_SORTEO;
-        const libres=keysFor(m).filter(k=>!S.tcuando?.[k]||S.round-S.tcuando[k]>=10);
+        const libres=keysFor(m);
         const entradas=X.fichas('e',TEAM,libres);
         if(m==='2v2')entradas.push(...X.arcade(S,'equipos',4));
-        const lote=X.preparar(entradas,S.ultimaTV);
+        const lote=X.preparar(entradas,S.ultimaTV,Math.random,'e-'+m);
         if(!lote)continue;
         const k=lote.sale.k;
         if(lote.sale.t==='e'){
@@ -87,7 +87,7 @@ editar('fiesta-equipos',
 # pero no se crea una visita al mundo secreto ni se cambia el mapa.
 editar('fiesta-pixel',
     (tramo('fiesta-pixel','async function elegir(A,indices,duelo){','function puestos('),"""async function elegir(A,indices,duelo){
-  return G.FZ_SORTEO.girarArcade(A.S,opciones(A.S,duelo));
+  return G.FZ_SORTEO.girarArcade(A.S,opciones(A.S,duelo),duelo);
 }
 """),
     ('async function partida(A,E,duelo){','async function partida(A,E,duelo,mixto,parejas){'),

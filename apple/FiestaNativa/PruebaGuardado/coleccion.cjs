@@ -36,7 +36,10 @@ for(const [bi,k] of Object.values(rutas).entries()){
 assert.deepEqual(terminar({pl:[humana('j1',5,2),humana('j2',1,3)],bi:3}).map(p=>p[0]),['kappa','tengu']);
 const {j1,j2}=K.state.profiles;
 assert.deepEqual(j1.fiesta.retosTV,['ryu','kappa']);
-assert.deepEqual(j2.fiesta.retosTV,['tengu']);
+// Los dos jugaron los tres primeros mapas. Cada uno conserva su propio logro.
+assert.deepEqual(j2.fiesta.retosTV,['ryu','tengu']);
+assert.equal(j1.fiesta.mundosTV.length,11);
+assert.equal(j2.fiesta.personajesTV.length,11);
 assert(!lista().includes('hakuryu'));
 j2.fiesta.hakuryu=1;
 assert.deepEqual(lista().sort(),Object.keys(selector.PJ).sort());

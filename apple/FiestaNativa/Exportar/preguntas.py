@@ -10,6 +10,5 @@ def v(f, *P):
 # Estrellas doradas: el viaje sale solo, sin «¿vas o te quedas?» ni elegir premio al final. Nunca gasta fichas de una persona, salvo en el sello, que es lo que se busca.
 v('fiesta-viajes.js', ("preguntar=(h,t,botones,des,auto)=>humano&&!pasaje?", "preguntar=(h,t,botones,des,auto)=>false?"),
   ("plan.opciones,plan.bloqueos,plan.auto)]);", "plan.opciones,plan.bloqueos,humano&&(id==='daruma'||id==='yuki')?1:plan.auto)]);"))
-# Semáforo verde de Shibuya: la gente te lleva sin preguntar. Tambores: se empieza a tocar directamente.
+# Semáforo verde de Shibuya: la gente te lleva sin preguntar.
 v('fiesta-shibuya.js', ("    if(A.human(i)) {\n      const detalle=", "    if(false) {\n      const detalle="))
-v('fiesta-cuentos.js', ("  if(A.human(guia)){\n    const k=await A.ask(tambor()", "  if(false){\n    const k=await A.ask(tambor()"))

@@ -27,30 +27,47 @@ function barajar(v,azar){
   }
   return v;
 }
-// Separar la composición del sorteo. Las tarjetas misteriosas tienen
-// exactamente el mismo peso que las visibles. Solo la elegida se abre.
-function preparar(opciones,anterior,azar=Math.random){
+// Las rachas se guardan por formato y se actualizan solo al revelar la
+// tarjeta. Una práctica, una precarga o salir durante el giro no cuentan.
+const rachas=Object.create(null),llave=modo=>'kFjRacha1_'+modo;
+function sequia(modo){
+  if(rachas[modo]===undefined){
+    const v=Number(leer(llave(modo)));
+    rachas[modo]=Number.isInteger(v)&&v>=0&&v<=4?v:0;
+  }
+  return rachas[modo];
+}
+function confirmar({sale,modo,pendientes}){
+  const nuevo=!abiertos().has(sale.id);
+  recordar([sale.id]);
+  if(!modo||!pendientes)return;
+  const n=nuevo?0:Math.min(4,sequia(modo)+1);
+  rachas[modo]=n;
+  guardar(llave(modo),String(n));
+}
+function preparar(opciones,anterior,azar=Math.random,modo=opciones[0]?.t){
   const unicos=new Map();
   for(const f of opciones)unicos.set(f.id,f);
-  if(unicos.size>=5)unicos.delete(anterior);
+
   if(!unicos.size)return null;
   const nuevas=[],conocidas=[],todo=abiertos();
   for(const f of unicos.values())(todo.has(f.id)?conocidas:nuevas).push(f);
   const cuantos=Math.min(5,unicos.size);
-  const cupo=Math.max(cuantos-conocidas.length,Math.min(nuevas.length,1+(azar()<.5?1:0)));
+  // La cuota se acerca todo lo posible a la proporción del catálogo.
+  // Con poco historial se llena la fila igualmente. Sin exclusiones por
+  // formato, tarjeta anterior ni posición. El ganador se sortea al final.
+  const minimo=Math.max(cuantos-conocidas.length,nuevas.length?1:0);
+  const objetivo=Math.min(2,cuantos*nuevas.length/unicos.size);
+  const cupo=Math.max(minimo,Math.floor(objetivo+azar()));
   const cartas=barajar(nuevas,azar).slice(0,cupo).concat(barajar(conocidas,azar).slice(0,cuantos-cupo));
-  // Si se mezclan formatos, reservar un hueco arcade cuando sea compatible
-  // con el cupo. No cambia el azar del ganador ni se añaden duplicados.
-  const arcade=f=>f.t==='a';
-  if(!cartas.some(arcade)){
-    for(const lote of [nuevas,conocidas]){
-      const extra=lote.find(arcade),j=cartas.findIndex(f=>lote.includes(f));
-      if(extra&&j>=0){cartas[j]=extra;break;}
-    }
-  }
   barajar(cartas,azar);
-  const sale=cartas[Math.floor(azar()*cartas.length)];
-  return {cartas,sale,nuevo:!todo.has(sale.id)};
+  // Un estreno pesa cinco y un juego conocido cuatro. El quinto intento
+  // tras cuatro repeticiones se limita a las incógnitas de este formato.
+  const pendientes=cupo>0,estreno=pendientes&&sequia(modo)>=4;
+  const peso=f=>todo.has(f.id)?(estreno?0:4):5;
+  let boleto=Math.floor(azar()*(cupo*5+(cuantos-cupo)*(estreno?0:4)));
+  const sale=cartas.find(f=>(boleto-=peso(f))<0);
+  return {cartas,sale,nuevo:!todo.has(sale.id),pendientes,modo,estreno};
 }
 const fichas=(t,registro,ids)=>ids.map(k=>({id:t+':'+k,t,k,M:registro[k]}));
 function arcade(s,modo,n){
@@ -78,5 +95,5 @@ function conectar(b,sonar){
     guardar(preferencia,si?'1':'0');b.setAttribute('aria-pressed',String(si));pinta();sonar();
   };
 }
-G.FZ_SORTEO={preparar,fichas,arcade,abiertos,recordar,opcion,ajuste,conectar,habilitado,L};
+G.FZ_SORTEO={preparar,confirmar,fichas,arcade,abiertos,recordar,opcion,ajuste,conectar,habilitado,L};
 })(K.games=K.games||{});

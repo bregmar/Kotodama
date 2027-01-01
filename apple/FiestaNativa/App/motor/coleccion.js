@@ -103,13 +103,15 @@ function terminar(S){
     localStorage.setItem(clave,JSON.stringify([...paginas]));
     if(!tenia.has(datos[0]))nuevos.push(datos);
   }
-  for(const [k,[es,en,cumple]] of Object.entries(retos)){
-    if(tenia.has(k))continue;
-    const p=personas.find(q=>cumple(q,paginas));
-    if(!p)continue;
+  for(const p of personas){
     const perfil=K.state.profiles[p.pid],f=perfil.fiesta||(perfil.fiesta={});
-    f.retosTV=[...(f.retosTV||[]),k];
-    nuevos.push([k,es,en]);
+    f.mundosTV=[...new Set([...(f.mundosTV||[]),id])];
+    f.personajesTV=[...new Set([...(f.personajesTV||[]),datos[0]])];
+    for(const [k,[es,en,cumple]] of Object.entries(retos)){
+      if(!cumple(p,paginas))continue;
+      if(k!=='ryu'||f.mundosTV.length>=3)f.retosTV=[...new Set([...(f.retosTV||[]),k])];
+      if(!tenia.has(k)){nuevos.push([k,es,en]);tenia.add(k)}
+    }
   }
   // final() persiste los cambios juntos con el vestuario de cada plaza.
   return nuevos.length?nuevos:null;
@@ -172,33 +174,65 @@ function sala(mapas){
   panel.querySelector('#bk').onclick=cerrar;
   ver(0);foco(tarjetas[0]);
 }
-const revelar=async nuevos=>{
-  for(const premio of nuevos)if(await muestraPremio(premio)===false)break;
+const revelar=async (nuevos,musica=true)=>{
+  for(const premio of nuevos)if(await muestraPremio(premio,musica)===false)break;
 };
-const muestraPremio=premio=>new Promise(res=>{
+const muestraPremio=(premio,musica)=>new Promise(res=>{
   const k=premio[0],p=document.createElement('div');
   p.setAttribute('role','dialog');p.className='estampas estPremio';
-  p.innerHTML='<div class="estSol"><img src="'+tinta(k)+'" alt=""><div class="estLuz"><img src="'+carpeta+k+'.webp" alt=""></div></div>'+
-    '<h1>'+L('¡Has desbloqueado un nuevo personaje!','You unlocked a new character!')+'</h1><h2></h2><p></p><button id="ok">'+L('Continuar','Continue')+'</button>';
+  p.innerHTML='<img class="estFondo" src="img/tele/telon.webp" alt="">'+
+    '<div class="estSol"><img class="estSombra" src="'+tinta(k)+'" alt="">'+
+    '<div class="estLuz"><img src="'+carpeta+k+'.webp" alt=""></div></div>'+
+    '<img class="estRayos" src="img/tele/destello.webp" alt="">'+
+    '<h1></h1><h2></h2><p></p><button id="ok">'+L('Continuar','Continue')+'</button>';
   document.body.appendChild(p);
+  const sol=p.querySelector('.estSol'),sombra=p.querySelector('.estSombra');
   const luz=p.querySelector('.estLuz'),tira=luz.querySelector('img'),ok=p.querySelector('#ok');
+  const rayos=p.querySelector('.estRayos'),tit=p.querySelector('h1');
   const quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const t0=performance.now();let sonado=false,espera;
-  function cuadro(){
-    if(!p.isConnected)return res(false);
-    const ms=quieto?2250:performance.now()-t0;
-    const u=Math.max(0,Math.min(1,(ms-280)/680)),y=Math.round(320*(1-u*u*(3-2*u)));
-    luz.style.top=y+'px';tira.style.top=-y+'px';
-    const f=Math.min(15,Math.max(0,Math.floor((ms-960)/82)));
-    tira.style.left=(-320*f)+'px';
-    if(u===1&&!sonado){
-      sonado=true;p.querySelector('h2').textContent=nombre(k);p.querySelector('p').textContent=vinculo(premio);
-      K.sfx?.fan?.();
-    }
-    if(f<15)espera=setTimeout(cuadro,u<1?34:80);
+  tit.textContent=L('¿Quién se une a la fiesta?','Who’s joining the party?');
+  const t0=performance.now(),audio=G.FZ_FESTIVAL;
+  const intro=musica&&K.MUS?.on&&audio?.toca('estreno',.85);
+  if(intro)K.MUS.duck(3010,.20);
+  const limita=x=>Math.max(0,Math.min(1,x)),suave=x=>x*x*(3-2*x);
+  let sonado=false,espera,salio=false,voz=false,fin=false;
+  function salir(valor){
+    if(fin)return;fin=true;clearTimeout(espera);
+    if(intro){intro();K.MUS.duck(1,1)}
+    if(voz)K.VOZ?.callar?.();
+    p.remove();res(valor);
   }
-  ok.onclick=()=>{clearTimeout(espera);p.remove();res();};
-  cuadro();foco(ok);
+  function cuadro(){
+    if(!p.isConnected)return salir(false);
+    const ms=quieto?3000:performance.now()-t0;
+    const u=suave(limita((ms-736)/350)),y=Math.round(320*(1-u));
+    if(!salio&&ms>100){salio=true;if(!intro)G.FZ_FINAL?.snd?.taiko(0,.46)}
+    if(ms<1250||!sonado){
+      luz.style.top=y+'px';tira.style.top=-y+'px';
+      sombra.style.opacity=String(1-u);
+    }
+    const t=limita((ms-965)/680),latido=Math.sin(Math.PI*t)*(1-t);
+    if(t<1||!sonado||sol._fin!==true){
+      sol.style.transform='scale('+(quieto?1.16:.88+.21*suave(limita(ms/645))-.09*suave(limita((ms-640)/290))+.16*suave(t)+.4*latido).toFixed(3)+')';
+      sol._fin=t===1;
+    }
+    const destello=limita((ms-872)/1120);
+    if(destello<1||!rayos._fin){
+      rayos.style.opacity=quieto?'0':String(Math.min(1,destello*4,2*(1-destello)));
+      rayos.style.transform='scale('+( .58+.46*suave(destello)).toFixed(3)+')';
+      rayos._fin=destello===1;
+    }
+    const f=Math.min(15,Math.max(0,Math.floor((ms-961)/90)));
+    if(f!==tira._f){tira._f=f;tira.style.left=(-320*f)+'px'}
+    if(ms>=975&&!sonado){
+      sonado=true;tit.textContent=L('¡Nuevo personaje desbloqueado!','New character unlocked!');
+      p.querySelector('h2').textContent=nombre(k);p.querySelector('p').textContent=vinculo(premio);
+      if(!intro)G.FZK?.sfx?.fan?.();
+    }
+    if(ms>=1720&&!voz){voz=true;K.VOZ?.say?.(k,'elige',{cut:true,vigente:()=>p.isConnected})}
+    if(f<15)espera=setTimeout(cuadro,ms<1950?33:75);
+  }
+  ok.onclick=()=>salir();cuadro();foco(ok);
 });
 G.FZ_ESTAMPAS={ruta,lista,sellos,sala,terminar,revelar};
 })();

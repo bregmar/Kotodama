@@ -11,17 +11,21 @@ def v(f, *P):
 f = D + '/fiesta-japon.js'; t = open(f).read(); a = t.index("    app.innerHTML = T.whoScene()"); b = t.index("    K.tv?.mount($('.kfj-pie'));")
 t = t[:a] + """    const otra = window.inicioListo; window.inicioListo = true;
     app.innerHTML = `<div class="kin${otra ? ' ya' : ''}"><img class="kin-f" src="img/inicio/portada.jpg" alt=""></div><div class="kfj-menu"><h1 class="kin-l"><b>Kotodama</b><i>Fiesta</i><small>${L('Japón', 'Japan')}</small></h1>
-      <div class="kfj-bs">${boton('fjJ', L('Jugar', 'Play'), '', 'pri')}${boton('fjC', L('Cargar partida guardada', 'Load saved game'), '')}${boton('fjH', L('Personajes', 'Characters'), '')}${boton('fjM', L('Mapas', 'Maps'), '')}${boton('fjI', en ? 'Español' : 'English', '')}</div>
+      <div class="kfj-bs">${boton('fjJ', L('Jugar', 'Play'), '', 'pri')}${boton('fjC', L('Cargar partida guardada', 'Load saved game'), '')}${boton('fjH', L('Personajes', 'Characters'), '')}${boton('fjM', L('Mapas', 'Maps'), '')}${boton('fjU', L('Jugadores','Players')+' · '+G.FZ_FAMILIA.nombre(S.current), '')}${boton('fjI', en ? 'Español' : 'English', '')}</div>
       <div class="kfj-pie"></div></div>`;
     const P = () => K.cur(), $ = (s) => app.querySelector(s);
     $('#fjJ').onclick = () => { sonInicio('elegir'); modosTele(); };
     $('#fjH').onclick = () => { sonInicio('elegir'); G.FZ_ESTAMPAS.sala(false); };
     $('#fjM').onclick = () => { sonInicio('elegir'); G.FZ_ESTAMPAS.sala(true); };
     $('#fjC').onclick = () => { sonInicio('elegir'); K.partidas.screen(P(), 'fz', 'load'); };
+    $('#fjU').onclick = () => G.FZ_FAMILIA.sala();
     $('#fjI').onclick = () => { localStorage.kFjIdioma = en ? 'es' : 'en'; localStorage.kFjVozIni = en ? 'es' : 'en'; location.reload(); };
 """ + t[b:]
 open(f, 'w').write(t)
 v('fiesta-japon.js',
+  ("name: L('Jugador ', 'Player ') + (i + 1)", "name: G.FZ_FAMILIA.nombre(id)"),
+  ("S.current = IDS[0]; K.order = () => IDS.slice();","S.current = IDS.includes(S.current) ? S.current : IDS[0]; K.order = G.FZ_FAMILIA.orden;"),
+  ("IDS.slice(0, plazas())","K.order().slice(0, plazas())"),
   ("G.FZ_PLAZAS = () =>", "window.plazasTele = (n) => { if (n) elegidas = n; return plazas(); }; G.FZ_PLAZAS = () =>"),
   ("document.dispatchEvent(new Event('kfj-menu'));", "document.dispatchEvent(new Event('kfj-menu')); entradaTele(otra);"),
   ("  T.press(app, () => { });\n", "  T._started = true;\n"))
@@ -57,10 +61,10 @@ v('fiesta.js',
   ("free = PJ_READY.filter(k => !taken.includes(k) && !resv(k, '')); const c", "free = (G.FZ_ESTAMPAS?.lista() || PJ_READY).filter(k => !taken.includes(k) && !resv(k, '')); const c"),
   ('  G.FZ_ALBUM?.lazos?.(S,true);', '''  G.FZ_ALBUM?.lazos?.(S,true);
   let estampa;
-  try { estampa=G.FZ_ESTAMPAS?.terminar(S); } catch(e) { console.warn('Guardar estampa',e); }'''),
+  try { estampa=G.FZ_ESTAMPAS?.terminar(S); if(estampa?.length&&music.on)G.FZ_FESTIVAL?.prepara('estreno'); } catch(e) { console.warn('Guardar estampa',e); }'''),
   ('G.FZ_FINAL && G.FZ_FINAL.end();', '''G.FZ_FINAL && G.FZ_FINAL.end();
   if(estampa && S===partida) {
-    try { await G.FZ_ESTAMPAS.revelar(estampa); } catch(e) { console.warn('Mostrar estampa',e); }
+    try { await G.FZ_ESTAMPAS.revelar(estampa,music.on); } catch(e) { console.warn('Mostrar estampa',e); }
     if(S!==partida)return;
   }'''))
 

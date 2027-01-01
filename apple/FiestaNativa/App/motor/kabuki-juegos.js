@@ -188,9 +188,15 @@ function juegoVisual(sc,C,T){
     const m=new T.Mesh(geo,new T.MeshStandardMaterial({color:col,roughness:.68}));
     raiz.add(m);m.position.set(x,y,z);return m;
   };
-  const capa=(g,w,h,x,y,z,pinta,op=1)=>{
-    const map=C.canvasTex(512,512,pinta);
-    const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({
+  // Recursos de una partida. Conservar materiales independientes para
+  // la opacidad, compartir solo superficies y dibujos idénticos.
+  const texturas=new Map(),planos=new Map();
+  const capa=(g,w,h,x,y,z,pinta,op=1,clave=pinta)=>{
+    const key=w+'/'+h;
+    if(!planos.has(key))planos.set(key,new T.PlaneGeometry(w,h));
+    if(!texturas.has(clave))texturas.set(clave,C.canvasTex(512,512,pinta));
+    const map=texturas.get(clave);
+    const o=new T.Mesh(planos.get(key),new T.MeshBasicMaterial({
       map,transparent:true,opacity:op,depthWrite:false,side:T.DoubleSide}));
     o.position.set(x,y,z);g.add(o);return o;
   };
@@ -251,9 +257,9 @@ async function jugar(S,tipo){
     forma(abanico,new T.CylinderGeometry(.088,.095,1.99,12),0x6c2631,0,.62,0);
     for(const y of [.04,.29,.65])forma(abanico,new T.CylinderGeometry(.112,.112,.12,12),0xf6b234,0,y,0);
     for(const [k,sign] of [-1,1].entries()){
-      soles.push(capa(abanico,3.08,3.08,0,2.19,.05,c=>signo(c,k===0)));
+      soles.push(capa(abanico,3.08,3.08,0,2.19,.05,c=>signo(c,k===0),1,'astro'+k));
       const o=tarima(2.88,sign*3.12,1,k?0x3a52a9:0xd94235);
-      capa(o,3.37,3.37,0,.04,.1,c=>signo(c,k===0)).rotation.x=-PI/2;pisos.push(o);
+      capa(o,3.37,3.37,0,.04,.1,c=>signo(c,k===0),1,'astro'+k).rotation.x=-PI/2;pisos.push(o);
     }
   }
   if(tipo===2){
@@ -280,7 +286,7 @@ async function jugar(S,tipo){
     if(!tipo){
       p.x=(p.i-(n-1)/2)*3.37;p.z=.85;
       for(let j=0;j<=3;j++){
-        const o=capa(sc,3.55,3.55,p.x,3.74,j*.01,c=>careta(c,j));o.renderOrder=1+j;m.capas.push(o);
+        const o=capa(sc,3.55,3.55,p.x,3.74,j*.01,c=>careta(c,j),1,'mascara'+j);o.renderOrder=1+j;m.capas.push(o);
         if(j){const guia=o.clone();guia.material=o.material.clone();guia.material.opacity=.29;
           guia.position.z-=.006;guia.renderOrder=1;sc.add(guia);o.userData.guia=guia}
       }
@@ -292,7 +298,7 @@ async function jugar(S,tipo){
           c.strokeStyle=j%2?'#ccedff':'white';c.lineWidth=13-2*j;c.beginPath();
           c.arc(256,-58,307+j*42,.84,2.3);c.stroke();
         }
-      });
+      },1,'viento');
       m.viento.rotation.order='YXZ';m.viento.rotation.x=-PI/2;
       m.arma=capa(sc,1.32,1.2,0,0,0,c=>{
         const {l}=tinta(c);

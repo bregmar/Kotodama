@@ -12,7 +12,7 @@ K.load=()=>{
   for(const id of plazas){
     perfiles[id]=Object.assign(K.blankProfile(id),anterior?.profiles?.[id],{id});
   }
-  K.state={profiles:perfiles,current:plazas[0],settings:Object.assign(K.defaultSettings(),anterior?.settings)};
+  K.state={profiles:perfiles,current:plazas.includes(anterior?.current)?anterior.current:plazas[0],settings:Object.assign(K.defaultSettings(),anterior?.settings)};
 };
 K.cur=()=>K.state?.profiles?.[K.state.current];
 // Los módulos de vestuario, mascotas y mapas comparten esta referencia.

@@ -199,5 +199,170 @@ function aplauso(S,antes,addF){
     addF(i,1,null,window.KFJ?.en?'Applause':'Aplausos');
   });
 }
-G.FZ_HUELLAS={aplauso,texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};
+// Huellas sobre la rasante real, antes del salto de Neko o de elevar la montura.
+// Un lote de instancias por trazo, geometrías fijas y una sola estela por tablero.
+const firmas={
+ kappa:['agua',0x184772,0x489cce,0xadffff],ryu:['agua',0x064f92,0x30b2be,0xe5ffff],
+ raijin:['surco',0x572082,0xffbe28,0xfffba9],fenix:['pluma',0xc62e31,0xff9a16,0xfff2ba],
+ grulla:['papel',0x47247c,0xd981c2,0xfff7cf],tengu:['pluma',0x273483,0x7aadff,0xcaffff],
+ kitsune:['llama',0x2953ae,0x3fe6df,0xfcfff0],neko:['pata',0x663e66,0xff9493,0xffdeb6],
+ geisha:['flor',0x942463,0xff779f,0xfff0ea],kodama:['hoja',0x316932,0x8bdf40,0xfeffc9],
+ kabukimaru:['tinta',0x291828,0xc42635,0xffd469],monje:['loto',0xb55715,0xffb327,0xfff7b2],
+ buda:['loto',0xbd5171,0xff9084,0xffedac],samurai:['corte',0x143594,0x68baff,0xffffff],
+ zumian:['onda',0x382962,0xa19acc,0xffffcc],inoshishi:['pezuña',0x723955,0xd97a3b,0xffdb8a],
+ komaa:['pata',0x9e3514,0xff9725,0xffed9e],komaun:['pata',0x184277,0x5daddf,0xc6fff2],
+ hakuryu:['escama',0x4168ab,0xc4f5ff,0xffe589]
+};
+const rastros=new WeakMap();
+function iniciarRastro(s,T){
+  const g=new T.Group(),mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.84,depthWrite:false});
+  mat.forceSinglePass=true;g.name='Viaje · reflejos';s.board.add(g);
+  const obj=new T.Object3D(),total=36;
+  let cabeza=0,ultimo=null,desde=0,px=0,pz=0,dormido=true;
+  const tipos=new Map(),lotes=[];
+  const slots=Array.from({length:total},()=>({vida:0}));
+  function lote(nombre,arte,alpha=.84){
+    const pos=[],col=[],idx=[];
+    function banda(n,p){
+      const base=pos.length/3;
+      for(let j=0;j<=n;j++)for(let l=0;l<2;l++){
+        const [x,z,c,y=0]=p(j/n,l);
+        pos.push(x,y,z);col.push(c.r,c.g,c.b);
+        if(l&&j){const k=base+2*j;idx.push(k-2,k-1,k,k,k-1,k+1);}
+      }
+    }
+    arte(banda);
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(idx);
+    const m=mat.clone();m.forceSinglePass=true;m.opacity=alpha;
+    const mesh=new T.InstancedMesh(geo,m,total);
+    mesh.count=0;mesh.name='Huella · '+nombre;mesh.frustumCulled=false;mesh.visible=false;
+    mesh.renderOrder=lotes.length+6;
+    g.add(mesh);lotes.push(mesh);return mesh;
+  }
+  function crear(id){
+    if(tipos.has(id))return;
+    const [tipo,a,b,c]=firmas[id],f=new T.Color(a),m=new T.Color(b),l=new T.Color(c);
+    const pi=Math.PI,sen=Math.sin,cos=Math.cos;
+    const trazo=lote(id,r=>{
+      // Arco irisado, hoja con nervadura o pincelada afilada a mano.
+      function hoja(x,z,ang,w,h,tinta=m,punta=l,pliegue=0){
+        for(const signo of [-1,1])r(8,(u,v)=>{
+          const ancho=w*sen(pi*u)**.83,b=ancho*v*signo+pliegue*u*u,d=h*u;
+          return [x+b*cos(ang)+d*sen(ang),z+d*cos(ang)-b*sen(ang),
+            tinta.clone().lerp(punta,(v?.23:.57)*u+.22*(signo>0)),.014*sen(pi*u)*(1-v)];
+        });
+      }
+      function arco(rad,a,b,ancho,color){
+        r(16,(u,v)=>{const k=a+u*b,d=rad+v*ancho*sen(pi*u)**.55;
+          return [cos(k)*d,sen(k)*d,color.clone().lerp(l,u),.008];});
+      }
+      if(tipo==='agua'){
+        // Dos bordes irregulares y un reflejo más frío en el lado opuesto al sol.
+        const borde=t=>.79+.091*sen(3*t+.5)+.08*cos(5*t)+.044*sen(9*t);
+        for(let k=0;k<3;k++)r(40,(u,v)=>{
+          const t=u*pi*2,d=borde(t)*[0,.64,.89,1][k+v];
+          const color=f.clone().lerp(m,.24+.48*(d+.4*sen(t)));
+          if(k+v===3)color.lerp(l,.14+.19*Math.max(0,cos(4*t)));
+          return [cos(t)*d,sen(t)*d*.79,color];
+        });
+        for(let j=0;j<4;j++)r(9,(u,v)=>{
+          const t=u-.5;
+          return [t*(.49-.055*j)+.13-.12*j,.16-.115*j+.05*u+v*.041*sen(u*pi),j===1?l:m,.007];
+        });
+      }else if(tipo==='pata'||tipo==='pezuña'){
+        const dedos=tipo==='pata'?4:2;
+        for(let j=0;j<dedos;j++){
+          const k=(j-(dedos-1)*.5);
+          hoja(.18*k,.12-.06*k*k,k*.32,dedos===2?.145:.094,dedos===2?.66:.28,m,l);
+        }
+        if(dedos===4)for(const j of [-1,1])hoja(.086*j,-.38,-j*.29,.185,.47,f,m);
+      }else if(tipo==='loto'||tipo==='flor'){
+        for(let j=0;j<5;j++)hoja(0,0,2*pi*j/5,.19,.52,m,l);
+        arco(.1,0,pi*2,.05,l);
+      }else if(tipo==='papel'||tipo==='escama'){
+        for(const j of [-1,1])hoja(0,-.35,j*.72,.17,.73,m,j>0?l:f);
+        hoja(0,-.5,0,.074,.83,f,l);
+      }else if(tipo==='onda'){
+        for(let k=0;k<3;k++)arco(.36+k*.14,k*2,4.7,.095,k?m:l);
+      }else if(tipo==='surco'){
+        for(const j of [-1,1])for(let k=0;k<6;k++)r(1,(u,v)=>{
+          const dx=t=>.31+.116*sen(t*4.1)+.112*cos(t*1.7);
+          return [j*(dx(k+u)+.063*v),.91-(k+u)*.3,v?m:l];
+        });
+      }else{
+        const pluma=tipo==='pluma',w=tipo==='corte'?.043:.166;
+        for(let k=0;k<(tipo==='hoja'?1:3);k++)
+          hoja(.14*k,-.65+.17*k,.17*k,w,1.22-.29*k,k===2?l:m,k===1?f:l,pluma?-.41:-.25);
+        if(pluma)for(let j=1;j<=4;j++)hoja(-.026*j,-.42+.16*j,-.98,.05,.39,m,l);
+      }
+    },tipo==='agua'?.36:.87);
+    const luz=lote('eco '+id,r=>{
+      if(tipo==='agua'){
+        for(let j=0;j<3;j++)r(13,(u,v)=>{
+          const t=(j*.67+.59*u)*pi,d=.64+.083*v*sen(pi*u);
+          return [cos(t)*d,sen(t)*d,l.clone().lerp(m,u*.63),.018];
+        });
+      }
+      for(let k=0;k<2;k++)r(4,(u,v)=>{
+        const x=(u-.5)*(k?.37:.29),z=(v-.5)*.087*(1-Math.abs(u-.5)*2);
+        return [.42+(k?x:z),.1+(k?z:x),l,.028];});
+    },.94);
+    tipos.set(id,{tipo,trazo,luz});
+  }
+  for(const p of s.pl){const id=p.c?.pj;if(firmas[id])crear(id);}
+  mat.dispose();
+  function poner(mesh,x,y,z,r,ang,h){
+    obj.position.set(x,y,z);obj.rotation.set(0,ang,0);obj.scale.set(r,r,r*h);obj.updateMatrix();
+    mesh.setMatrixAt(mesh.count++,obj.matrix);
+  }
+  s.st.upd.push((_,dt)=>{
+    if(dormido)return;
+    const oculto=s.st.ahorro||s.st.rescate||s.st.neo||s.st.s!==s.board;
+    for(const m of lotes)m.count=0;
+    dormido=true;desde+=dt;
+    for(const q of slots){
+      if(q.vida<=0)continue;
+      q.vida-=dt;
+      if(q.vida<=0||oculto)continue;
+      dormido=false;
+      const u=1-q.vida/q.dur,w=q.art.tipo==='agua',a=q.ang;
+      const tam=q.tam*Math.min(1,.34+u*10,q.vida*(w?1.21:3.1));
+      const y=q.y+.016*(q.n%3);
+      poner(q.art.trazo,q.x,y,q.z,tam,a,w?1.15:1);
+      const t=(u*(w?3:1.4))%1;
+      if(t<.94)poner(q.art.luz,q.x,y+.023+(!w?u*.39:0),q.z,tam*(.26+.67*t)*Math.min(1,(1-t)*7),a+.74*t,1);
+    }
+    for(const mesh of lotes){mesh.visible=mesh.count>0;if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;}
+    if(oculto||dormido){ultimo=null;for(const q of slots)q.vida=0;}
+  });
+  return (id,x,y,z,ang)=>{
+    const art=tipos.get(id);if(!art)return;
+    const w=art.tipo==='agua',d=Math.hypot(x-px,z-pz);
+    if(ultimo===id&&desde<.21&&d<(w?.63:1.01))return;
+    dormido=false;ultimo=id;desde=0;px=x;pz=z;
+    const q=slots[cabeza++%total],n=cabeza,lado=n%2?1:-1;
+    const dx=w?.14:.19;
+    q.art=art;q.n=n;q.tam=w?.73+.12*Math.sin(n*2.4):id==='zumian'?.81:.58;
+    q.x=x+lado*dx*Math.cos(ang);q.z=z-lado*dx*Math.sin(ang);q.y=y+.023;
+    q.ang=ang+(w?.73*Math.sin(n*2.45):lado*.21);
+    q.vida=q.dur=w?4.5:id==='raijin'?2.4:1.73;
+  };
+}
+function trazar(s,i,o,altura){
+  if(!s.board||s.st.s!==s.board||s.st.ahorro||s.st.rescate||s.st.neo||o.userData.viajeCalmo)return;
+  const id=s.pl[i]?.c?.pj;if(!firmas[id])return;
+  let fn=rastros.get(s.board);
+  if(fn===false)return;
+  if(!fn){
+    if(localStorage.kFzHuellas==='0'||localStorage.kFzMonturas==='0'||localStorage.kFzPaso==='0'||localStorage.kFzCam==='0'||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){rastros.set(s.board,false);return;}
+    fn=iniciarRastro(s,window.THREE);rastros.set(s.board,fn);
+  }
+  const v=o.position;
+  fn(id,v.x,v.y-altura,v.z,o.rotation.y);
+}
+
+G.FZ_HUELLAS={trazar,aplauso,texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};
 })();

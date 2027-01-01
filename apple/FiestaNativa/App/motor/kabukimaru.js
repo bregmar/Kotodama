@@ -99,6 +99,12 @@ function actor(h=2){
   for(const t of ['normal','bien','pena','cierre'])caras[t]=textura(T,384,320,c=>rostro(c,t));
   const cara=malla(cabeza,new T.SphereGeometry(1,36,28,.39,PI-.78,.46,PI-.92),material(0xffffff,caras.normal),0,0,0);
   cara.scale.set(.601,.567,.505);
+  // El labio sigue la curvatura de la máscara bajo la línea del maquillaje.
+  const labios=nodo(cabeza,0,-.251,.456);
+  labios.rotation.x=.447;
+  const interior=oval(labios,material(0x491427),0,-.01,0,.075,.047,.009);
+  const lengua=oval(labios,material(0xe96769),0,-.025,.006,.045,.018,.006);
+  const diccion={};let apertura=0;
   const pierna=[],brazo=[];
   for(const s of [-1,1]){
     const b=nodo(tronco,.26*s,.39,0);brazo.push(b);
@@ -140,7 +146,9 @@ function actor(h=2){
   d.pj='kabukimaru';d.h=h;d.w=.76*h;
   d.act=(n,secs)=>{accion=n;dura=secs||1.27};
   d.pose=(n,u)=>{const w=/walk|run|move/.test(n);aplicar(u,2*PI*u,+w,/cheer|win/.test(n)?Math.min(1,u*2):0,/sad|lose/.test(n)?1:0);return 1};
-  d.anim=()=>[accion,1];d.expresionMini=d.act;d.mood=d.act;
+  d.anim=()=>[accion,1];d.expresionMini=d.act;
+  d.mood=(n,secs)=>{K.VOZ?.mood?.(d.pj,n,g);d.act(n,secs)};
+  labios.visible=false;
   d.tick=dt=>{
     dt=Math.max(0,Math.min(.075,dt));tiempo+=dt;
     if((dura-=dt)<=0)accion='idle';
@@ -149,6 +157,14 @@ function actor(h=2){
     vel+=((/walk|run|move/.test(accion)||paso>.002&&paso<2?1:0)-vel)*f;
     gana+=((/win|cheer|happy|celebr|jump/.test(accion)?1:0)-gana)*f;
     pierde+=((/sad|lose|fall|hurt|fail|hit/.test(accion)?1:0)-pierde)*f;
+    const nivel=K.VOZ?.mouth?.(d.pj,diccion)??0;
+    apertura+=(nivel*(1-.56*(diccion.aire||0))-apertura)*(1-Math.exp(-44*dt));
+    labios.visible=apertura>.038;
+    if(labios.visible){
+      labios.scale.set(1-.43*(diccion.redondeo||0),.19+.91*apertura,1);
+      lengua.visible=apertura>.24;
+      interior.position.y=-.01-.006*apertura;
+    }
     fase+=dt*(7+vel*4);aplicar(tiempo,fase,vel,gana,pierde);
   };
   aplicar(0,0,0,0,0);g.reloj=traje;return g;

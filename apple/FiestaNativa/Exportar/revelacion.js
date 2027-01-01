@@ -4,7 +4,7 @@ const sorteoTV=G.FZ_SORTEO;
 const giroTV=async (opciones,ensayo=false)=>{
   const partida=S, {sale,cartas,nuevo}=opciones;
   const L=sorteoTV.L,quieto=calmMini(),descubiertos=sorteoTV.abiertos();
-  const titulo=L('Hora del minijuego','Minigame time');
+  const titulo=opciones.estreno?L('¡Nuevo juego garantizado!','New game guaranteed!'):L('Hora del minijuego','Minigame time');
   const ficha=f=>{
     const dibujo=f.t==='a'?'<b class="kt-pixel">PIX</b>':G.FZ_ICONH?.(f.k,f.M)||'<b>★</b>';
     return '<div class="kt-arte">'+dibujo+'</div><strong>'+esc(f.M.n)+'</strong>';
@@ -42,7 +42,7 @@ const giroTV=async (opciones,ensayo=false)=>{
     if(nuevo)naipes[ganador].innerHTML=ficha(sale);
     naipes[ganador].classList.add('premiada');
     if(!ensayo&&!partida.test){
-      sorteoTV.recordar([sale.id]);partida.ultimaTV=sale.id;
+      sorteoTV.confirmar(opciones);partida.ultimaTV=sale.id;
     }
     $('.kt-hallazgo',o).textContent=(nuevo?L('¡Desbloqueado!  ','Unlocked!  '):'')+sale.M.n;
     sfx.go();
@@ -51,8 +51,8 @@ const giroTV=async (opciones,ensayo=false)=>{
     await leer(lectura);
   }finally{o.remove();}
 };
-const girarArcadeTV=async (s,lista)=>{
-  const sorteo=sorteoTV.preparar(lista.map(M=>({t:'a',id:'a:'+M.id,k:M.id,M})),s.ultimaTV);
+const girarArcadeTV=async (s,lista,indices)=>{
+  const sorteo=sorteoTV.preparar(lista.map(M=>({t:'a',id:'a:'+M.id,k:M.id,M})),s.ultimaTV,Math.random,indices?'a-duelo':'a-grupo');
   if(!sorteo)return;
   await giroTV(sorteo);
   if(S===s)return sorteo.sale.M;
