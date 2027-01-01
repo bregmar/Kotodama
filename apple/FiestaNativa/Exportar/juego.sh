@@ -45,6 +45,7 @@ N.insert(N.index('fiesta-japon'),'huellas')
 N.insert(N.index('fiesta-japon'),'practica')
 N.insert(N.index('fiesta-japon'),'kabukimaru')
 N.insert(N.index('fiesta-japon'),'kabuki')
+N.insert(N.index('fiesta-japon'),'kabuki-juegos')
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
