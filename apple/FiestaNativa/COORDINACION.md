@@ -250,6 +250,13 @@ Exportar/revisa.sh terminó en BIEN con 228 guiones. En Chromium se jugaron las 
 - Pasaron los 227 guiones y las pruebas de exportación. El ensayo con reloj simulado reutiliza 41 geometrías, detiene la tarea al salir y comprueba el esqueleto del anfitrión.
 - Pendiente comparar los dos lotes con Metal y los tiempos en el Apple TV físico antes de considerar cerrado el diagnóstico.
 
+### PR #1107 · Apple TV · Cuatro personajes iniciales y catorce por descubrir
+
+- Una familia nueva puede elegir Samurái, Inoshishi, Zumian o Kitsune. Cada uno de los diez tableros tiene una recompensa distinta. Sensō-ji, donde aparece el viaje a Hiroshima, da la grulla de origami. Kinkaku-ji da al Fénix.
+- Kappa requiere cinco azules y Tengu tres victorias de minijuego por persona en una partida. Ryūjin requiere tres mapas distintos y Hakuryū mantiene el secreto de las joyas. No se suman los contadores de la CPU ni los de dos personas. Los premios simultáneos aparecen en orden al terminar.
+- El álbum, el selector y el sorteo comparten los dieciocho personajes. Se respetan los registros anteriores. Nuevas tiras de celebración a partir de los modelos propios de Kappa, Tengu y Ryūjin. Las tarjetas usan nombres breves y la ficha muestra el completo.
+- Pasaron la exportación de 227 guiones y las pruebas de guardado, incluida la de los 18 personajes. Capturas de la sala exportada en Chromium. Falta comprobar en el Apple TV el foco con cuatro mandos y la aparición de varios premios tras el podio.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

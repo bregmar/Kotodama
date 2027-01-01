@@ -50,12 +50,17 @@ p.write_text(s[:s.index('// ---------- menú principal (Inicio)')])
 p = d/'fiesta.js'
 s = p.read_text()
 s = tramo(s,'PJ_OWNER.inoshishi =','const PJ_READY =',"PJ.samurai = 'Samurái';\n")
+s = tramo(s, "const PJ_READY =", "const pjOpen =", "const PJ_READY=['samurai','inoshishi','zumian','kitsune'];\n")
+s = tramo(s, 'const pjHas =', 'PJ_SECRET.forEach')
+s = tramo(s, 'const pjOpen =','\n', "const pjOpen=()=>G.FZ_ESTAMPAS?.lista()||PJ_READY;")
+s = tramo(s,'  // personaje secreto nuevo: revelación sorpresa','  const rz =')
+s = tramo(s,'  if (nw.length) { const k = nw[0];','  const ov = document.createElement', "  let act0=0,tab='pj',st3=null;\n")
+s = cambia(s, '  G.FZ_DESBLOQUEOS?.boton(o,P);', '')
 s = tramo(s,' // el monje se gana practicando','\n')
 inicio = s.index("El monje vive en el templo")
 viejo = s[inicio:s.index("']",inicio)]
 nuevo = 'Al amanecer, el monje barre los escalones de Katsuō-ji. Dicen que, antes de tocar la campana, cuenta los daruma que han llegado durante la noche. Termina una partida en Katsuō-ji para que te acompañe.'
 s = cambia(s, viejo, nuevo)
-s = tramo(s,'const pjPrac =','const pjOpen =')
 s = cambia(s, '  const F = K.fichas ? K.fichas(P) : { f: 0 };\n', '')
 a = s.index('<button class="fz-cs-chip" id="xch"')
 s = cambia(s, s[a:s.index('</button>',a)+9], '')
@@ -79,6 +84,7 @@ s = tramo(s,'    if (k === 0) { F.wins', '  const FN = G.FZ_FINAL, B0', '''    i
   }
   const logrosTV=lines.length?'<div class="gn">'+lines.join('')+'</div>':'';
 ''')
+s = cambia(s,"    if (S.rounds >= 30) F.r30 = 1; if (S.rounds >= 15) F.r15 = 1; if (k <= 1)", "    if (k <= 1)")
 s = tramo(s,', nx = G.FZ_BOARDS[G.FZ_BYRANK ?', ', RKJ =')
 s = tramo(s,'    ${lines.length ? `<div class="gn">','    <button class="ok" id="ok">','    ${logrosTV}\n')
 s = tramo(s,'    ${lines.length ? `<div class="card"','    <button class="btn wide" id="ok">','    ${logrosTV}\n')

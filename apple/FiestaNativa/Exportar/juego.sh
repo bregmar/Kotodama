@@ -100,6 +100,8 @@ for m in re.finditer(r'<style>(.*?)</style>|<link rel="stylesheet" href="(?!http
 open(sys.argv[1]+'/pagina.css','w').write('\n'.join(r))
 P
 mkdir -p "$D/ui/img/tele" && cp apple/FiestaNativa/Exportar/arte/tren.png "$D/ui/img/tele/" && find "$D/ui" -name '*.heic' -delete; rsync -a --include='*/' --include='*.webp' --include='*.png' --include='*.svg' --include='*.jpg' --include='*.mp4' --exclude='*' --exclude='pj3d' img/fiesta img/inicio img/titulo img/lugares "$D/ui/img/" && rm -rf "$D/ui/img/fiesta/pj3d" && cp img/*.png img/*.webp "$D/ui/img/" 2>/dev/null; du -sh "$D/ui"
+# Animaciones propias de los tres logros de la edición de salón.
+mkdir -p "$D/ui/img/fiesta/coleccion-tv" && cp apple/FiestaNativa/Exportar/arte/coleccion/*.webp "$D/ui/img/fiesta/coleccion-tv/" || exit 1
 # El retrato antiguo de Kodama recorta la hoja y conserva un suelo blanco.
 # También los lectores antiguos de la silueta deben recibir el cuerpo completo.
 cp "$D/ui/img/fiesta/pj-cut/kodama-luz.webp" "$D/ui/img/fiesta/pj-cut/kodama.webp" || exit 1

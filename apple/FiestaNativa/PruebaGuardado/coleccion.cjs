@@ -1,0 +1,42 @@
+// Usa el selector que llega a la tele, no una segunda lista de personajes.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const d=path.resolve(process.argv[2]),m=new Map();
+global.window=global;
+global.localStorage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)};
+const rutas={sensoji:'grulla',chureito:'raijin',katsuoji:'monje',kinkakuji:'fenix',
+  ginkakuji:'geisha',yasaka:'komaa',nara:'buda',kasuga:'kodama',zojoji:'komaun',shibuya:'neko'};
+const G={FZ_BOARDS:Object.keys(rutas).map(id=>({id}))};
+global.K={games:G,state:{profiles:{j1:{fiesta:{}},j2:{}}}};
+const f=fs.readFileSync(path.join(d,'fiesta.js'),'utf8');
+const selector=new Function('G',f.slice(f.indexOf('const PJ = { kitsune:'),f.indexOf('\n',f.indexOf('const pjOpen=')))+
+  '\nreturn {PJ,PJ_READY,pjOpen}')(G);
+require(path.join(d,'coleccion.js'));
+const {lista,terminar}=G.FZ_ESTAMPAS;
+const base=['samurai','inoshishi','zumian','kitsune'];
+assert.deepEqual(selector.PJ_READY,base);
+const humana=(pid,blue,mini1)=>({kind:'human',pid,sx:{blue,mini1}});
+const cpu={kind:'cpu',sx:{blue:8,mini1:7}};
+const pl=[humana('j1',4,2),humana('j2',1,1),cpu];
+for(const s of [{pl,bi:0,test:{}},{pl:[cpu],bi:1},{pl,bi:10},{pl:[humana('j5',5,3)],bi:3}]){
+  assert.equal(terminar(s),null);
+}
+assert.deepEqual(selector.pjOpen(),base);
+for(const [bi,k] of Object.values(rutas).entries()){
+  const premios=terminar({pl,bi}).map(p=>p[0]);
+  assert.deepEqual(premios,bi===2?[k,'ryu']:[k]);
+  assert.equal(terminar({pl,bi}),null);
+  assert.equal(lista().length,5+bi+(bi>=2?1:0));
+  assert.deepEqual(selector.pjOpen(),lista());
+}
+assert.deepEqual(terminar({pl:[humana('j1',5,2),humana('j2',1,3)],bi:3}).map(p=>p[0]),['kappa','tengu']);
+const {j1,j2}=K.state.profiles;
+assert.deepEqual(j1.fiesta.retosTV,['ryu','kappa']);
+assert.deepEqual(j2.fiesta.retosTV,['tengu']);
+assert(!lista().includes('hakuryu'));
+j2.fiesta.hakuryu=1;
+assert.deepEqual(lista().sort(),Object.keys(selector.PJ).sort());
+assert.equal(lista().length,18);
+m.clear();
+K.state.profiles={j1:{stamps:[{kind:'fiesta',temple:'kinkakuji'}],fiesta:{top2:[0],pjSeen:['neko','fantasma']}}};
+assert.deepEqual(lista().sort(),[...base,'grulla','fenix','neko'].sort());
+console.log('Álbum TV · 4 iniciales, 10 tableros, 3 logros y un secreto. Se conservan los descubrimientos de la familia.');

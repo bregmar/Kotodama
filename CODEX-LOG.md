@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1107](https://github.com/bregmar/Kotodama/pull/1107) · Apple TV · Cuatro personajes iniciales y catorce por descubrir
+
+- Una familia nueva puede elegir Samurái, Inoshishi, Zumian o Kitsune. Cada uno de los diez tableros tiene una recompensa distinta. Sensō-ji, donde aparece el viaje a Hiroshima, da la grulla de origami. Kinkaku-ji da al Fénix.
+- Kappa requiere cinco azules y Tengu tres victorias de minijuego por persona en una partida. Ryūjin requiere tres mapas distintos y Hakuryū mantiene el secreto de las joyas. No se suman los contadores de la CPU ni los de dos personas. Los premios simultáneos aparecen en orden al terminar.
+- El álbum, el selector y el sorteo comparten los dieciocho personajes. Se respetan los registros anteriores. Nuevas tiras de celebración a partir de los modelos propios de Kappa, Tengu y Ryūjin. Las tarjetas usan nombres breves y la ficha muestra el completo.
+- Pasaron la exportación de 227 guiones y las pruebas de guardado, incluida la de los 18 personajes. Capturas de la sala exportada en Chromium. Falta comprobar en el Apple TV el foco con cuatro mandos y la aparición de varios premios tras el podio.
+
 ## 2027-01-01 · [PR #1106](https://github.com/bregmar/Kotodama/pull/1106) · Apple TV · Preparar el primer dibujo y a Tanuki antes de abrir el tablero
 
 - Los dos tirones de 1,6 a 3,5 segundos de los registros de referencia se sitúan tras retirar el tren, al estrenar el escenario y presentar al anfitrión, antes de la primera ruleta. Preparar las mallas, materiales y texturas bajo el tren en porciones, sin presentar a Tanuki antes de tiempo.
