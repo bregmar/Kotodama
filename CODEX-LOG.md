@@ -1,5 +1,10 @@
 # Registro de Codex
 
+## 2027-01-01 · Envío de Apple TV desde el PR #1120
+
+Mario pidió a Codex integrar y enviar la versión de la familia. La referencia de juego es 6949cad76 en main. Se usará el flujo manual de TestFlight, sin tocar la rama de Claude, la web ni los contadores de envío. Comprobar Actions antes de repetir el envío. El simulador tenía un verificador antiguo de 92 pruebas. PruebaFluidez/validar.sh y fiesta-hermes.yml ahora exigen los lotes correctos de 48 y 47, además de las ruletas y 36 Arcade. Hermes/repaso-node.cjs prueba los registros y comprueba que rechace resultados incompletos o intercambiados. Esta corrección solo modifica pruebas y notas. Pendiente jugar en el Apple TV físico.
+
+
 ## 2027-01-01 · [PR #1120](https://github.com/bregmar/Kotodama/pull/1120) · Apple TV · Cámara de los cruces, voces y partida familiar
 
 Sobre #1119, cadena #1115 a #1120. Solo tvOS. Exportar/salon.py y camara-tv.js eliminan un bucle por redondeo al apilar nombres con el zoom. Apertura y dibujo con recuperación. En un cruce, Ver mapa > Cámara centra origen y destinos, confirmar recorre las luces. Se probaron cuatro fichas juntas y fallos inyectados en entrada y giro. Nueva elección y explicación del puente del Fuji, salto de Tanuki, huellas, turnos de Shibuya, dados, premios, perfiles, fichas, Hōju, mirador, Arcade, minas, fútbol y sorteo. Exportar/articulacion.py generó diccion.json con 1.116 tomas ES/EN. Kabukimaru comparte voz de Samurái. Nueva salida en Audio.swift y acabado de Shibuya en Escena.metal. Ver Exportar/voz-tv/LEEME.md. Exportar/revisa.sh correcto con 235 guiones, 160.000 colocaciones de etiquetas, 60.000 dados, 17.160 rutas y todas las voces a dos latencias. Hermes/repaso-node.cjs y PruebaFluidez/recorrido-node.cjs correctos. Capturas locales en docs/revision/familiaTV. Pendientes de Xcode, Apple TV físico, navegación tras dado en Arakurayama con varios mandos, HDMI, sincronización perceptiva, rendimiento de Metal y 25 rondas. Sin subir a TestFlight.

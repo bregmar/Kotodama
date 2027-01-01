@@ -1,5 +1,10 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-01 · Envío de Apple TV desde el PR #1120
+
+Mario pidió a Codex integrar y enviar la versión de la familia. La referencia de juego es 6949cad76 en main. Se usará el flujo manual de TestFlight, sin tocar la rama de Claude, la web ni los contadores de envío. Comprobar Actions antes de repetir el envío. El simulador tenía un verificador antiguo de 92 pruebas. PruebaFluidez/validar.sh y fiesta-hermes.yml ahora exigen los lotes correctos de 48 y 47, además de las ruletas y 36 Arcade. Hermes/repaso-node.cjs prueba los registros y comprueba que rechace resultados incompletos o intercambiados. Esta corrección solo modifica pruebas y notas. Pendiente jugar en el Apple TV físico.
+
+
 Actualizado el 2026-12-31 (integración web v491, último envío confirmado 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
 
 ## Entrega de Apple TV · PR #1086
