@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1117](https://github.com/bregmar/Kotodama/pull/1117) · Apple TV · Leer los sucesos y seguir el carrito
+
+Sobre #1116. El mando principal confirma los sucesos de tablero y se sigue mejor a la CPU. Recta final bilingüe, boca de la bienvenida ligada a los dos audios y recorrido del jinrikisha sobre el suelo real. Verificados el texto, la señal de voz y la posición con el visor. Falta probar latencia de audio, reconexión y mando físico en tvOS.
+
 ## 2027-01-01 · [PR #1116](https://github.com/bregmar/Kotodama/pull/1116) · Apple TV · Teatro y actor del telón
 
 Sobre #1115. El escenario enlaza dos salidas alternativas cada tres rondas. Tres maquillajes abren la obra competitiva de tinta. Terminar la partida añade a Kabukimaru. Pasaron doce simulaciones de reglas y las pruebas de exportación. Faltan validar la presentación, el terreno y el rendimiento en tvOS físico.
