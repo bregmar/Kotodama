@@ -327,6 +327,10 @@ Sobre #1116. El mando principal confirma los sucesos de tablero y se sigue mejor
 
 Sobre #1117. Solo Sensō-ji al inicio y se abre un tablero al completar el anterior sin exigir victoria. Se respetan los tableros completados y las partidas previas. Prueba de colección y selector exportado en Chromium con 10 y 9 candados. Falta probar en el Apple TV.
 
+### PR #1119 · 2027-01-01 · Tres pruebas de teatro
+
+Sobre #1118. Tres pruebas de grupo de dos a cuatro jugadores. PruebaGuardado/kabuki-juegos.cjs simula 405 partidas. Repaso de 95 fichas más Arcade y tres escenas ejecutadas en Chromium. Faltan mandos y Metal físicos.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1119](https://github.com/bregmar/Kotodama/pull/1119) · Apple TV · Tres pruebas de teatro
+
+Sobre #1118. Tres pruebas de grupo de dos a cuatro jugadores. PruebaGuardado/kabuki-juegos.cjs simula 405 partidas. Repaso de 95 fichas más Arcade y tres escenas ejecutadas en Chromium. Faltan mandos y Metal físicos.
+
 ## 2027-01-01 · [PR #1118](https://github.com/bregmar/Kotodama/pull/1118) · Apple TV · Un mundo a la vez
 
 Sobre #1117. Solo Sensō-ji al inicio y se abre un tablero al completar el anterior sin exigir victoria. Se respetan los tableros completados y las partidas previas. Prueba de colección y selector exportado en Chromium con 10 y 9 candados. Falta probar en el Apple TV.
