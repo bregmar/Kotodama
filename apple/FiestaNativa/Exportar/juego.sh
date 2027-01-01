@@ -51,6 +51,7 @@ N.insert(N.index('fiesta-japon'),'festival')
 N.insert(N.index('fiesta-japon'),'cruces')
 N.insert(N.index('fiesta-japon'),'feria-tv')
 N.insert(N.index('fiesta-japon'),'umbral')
+for relato in ('relatos','biombos','verbena','pistas'): N.insert(N.index('fiesta-japon'),relato)
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
@@ -95,6 +96,7 @@ v('fiesta-oido.js','    if(voz){\n','    if(voz){ src.playbackRate.value=tasa=1;
 P
 python3 apple/FiestaNativa/Exportar/salon.py "$D" || exit 1
 python3 apple/FiestaNativa/Exportar/festival.py "$D" || exit 1
+python3 apple/FiestaNativa/Exportar/relatos.py "$D" || exit 1
 mkdir -p "$D/modelos"; [ -f "$D/modelos/ciervo.glb" ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/modelos.js -- "$PWD" "$PWD/$D/modelos" "$PWD/$D/nav.js"
 # texturas de personajes en ASTC, que la gráfica lee sin descomprimir
 pasa() { f="$1"; t=$(mktemp -d); sips -s format png "$f" --out "$t/a.png" > /dev/null && xcrun TextureConverter --compression_format=ASTC5x5 --compressor=ARM --compression_quality=Normal --max_extent=2048 --wrap_mode=Repeat --output="${f%.webp}.ktx" "$t/a.png" > /dev/null 2>&1 && rm "$f"; rm -r "$t"; }; export -f pasa
