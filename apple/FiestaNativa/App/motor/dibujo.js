@@ -237,6 +237,11 @@ async function prepararEntradaTV(S, guia, paso){
   const st=S.st;
   if(!window.CARGANDO||!st||!S.board)return;
   const pendientes=[S.board];
+  // El rubor se activa por parejas al saludar. No recorrer todas las
+  // ramas ocultas del tablero ni activar expresiones antes de la bienvenida.
+  for(const p of S.pl||[])p.obj?.traverse(o=>{
+    if(o.isMesh&&!o.visible&&o.userData.cara)pendientes.push(o);
+  });
   if(guia)pendientes.push(guia);
   const visitados=new Set(),mapas=new Set();
   let t=nReloj(),peor=0,veces=0,ms=0,caro='',etapa='',ultimo=0;
@@ -254,7 +259,7 @@ async function prepararEntradaTV(S, guia, paso){
   textura(S.board.background);
   while(pendientes.length&&vigente()){
     const o=pendientes.pop();
-    if(!o.visible||visitados.has(o))continue;
+    if((!o.visible&&!(o.isMesh&&o.userData.cara))||visitados.has(o))continue;
     visitados.add(o);
     if(o===guia)etapa='guia';
     if(o===S.board)etapa='mapa';
@@ -264,6 +269,8 @@ async function prepararEntradaTV(S, guia, paso){
     const g=o.geometry;
     ultimo=nReloj();
     const e=g?.attributes?.position&&!o.isSprite?geo(g):null;
+    if(e&&propio(o,'onBeforeRender')&&!g.boundingSphere&&
+       (o.frustumCulled!==false||o.isSkinnedMesh))g.computeBoundingSphere();
     if(o.isInstancedMesh)copiasDe(o);
     tramo('malla');
     for(const m of Array.isArray(o.material)?o.material:[o.material]){

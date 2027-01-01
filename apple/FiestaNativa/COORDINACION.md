@@ -263,6 +263,13 @@ Exportar/revisa.sh terminó en BIEN con 228 guiones. En Chromium se jugaron las 
 - El álbum permite consultar la ventaja al buscar cómo conseguir a cada personaje. Hakuryū conserva su secreto hasta obtenerlo. Se oculta el recuadro si las ventajas están desactivadas.
 - Comprobados los 18 personajes en español e inglés antes y después del desbloqueo y las cuatro placas simultáneas con mandos simulados. Las capturas corresponden a Chromium a 1280 por 720. La prueba de viaje abarca 1800 partidas simuladas en diez tableros, guardado, pago único y 2500 pasos adicionales. Queda examinar la lectura a distancia en la tele física.
 
+### PR #1109 · Apple TV · Preparar las expresiones antes del primer saludo
+
+- En dibujo.js el tren prepara las mejillas que aparecerán durante la bienvenida y el volumen de recorte de las mallas con actualización previa al dibujo. Se conserva la visibilidad de cada expresión.
+- PruebaFluidez/entrada.cjs verifica la caché y que las mejillas sigan ocultas. Hermes/ruletas.js separa las operaciones largas durante la bienvenida solo en el simulador y restaura las funciones antes de las ruletas.
+- En la traza local de cuatro jugadores aparecen las mismas 16 piezas. Durante el saludo pasaron de 8 a 0 las altas de geometría y de 1 a 0 la pintura y la subida de textura. Las capturas muestran esos recuentos. Falta contrastar en tvOS el segundo pico de 2,9 s y comprobar el rendimiento en el aparato.
+- Pasó la exportación local con los 227 guiones, incluidas las pruebas de 18 ventajas y de conservación de la colección.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

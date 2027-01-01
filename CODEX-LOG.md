@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1109](https://github.com/bregmar/Kotodama/pull/1109) · Apple TV · Preparar las expresiones antes del primer saludo
+
+- En dibujo.js el tren prepara las mejillas que aparecerán durante la bienvenida y el volumen de recorte de las mallas con actualización previa al dibujo. Se conserva la visibilidad de cada expresión.
+- PruebaFluidez/entrada.cjs verifica la caché y que las mejillas sigan ocultas. Hermes/ruletas.js separa las operaciones largas durante la bienvenida solo en el simulador y restaura las funciones antes de las ruletas.
+- En la traza local de cuatro jugadores aparecen las mismas 16 piezas. Durante el saludo pasaron de 8 a 0 las altas de geometría y de 1 a 0 la pintura y la subida de textura. Las capturas muestran esos recuentos. Falta contrastar en tvOS el segundo pico de 2,9 s y comprobar el rendimiento en el aparato.
+- Pasó la exportación local con los 227 guiones, incluidas las pruebas de 18 ventajas y de conservación de la colección.
+
 ## 2027-01-01 · [PR #1108](https://github.com/bregmar/Kotodama/pull/1108) · Apple TV · Explicar las ventajas de viaje en el álbum y al elegir
 
 - Cada ficha de personaje incluye el nombre de su desplazamiento, la acción que adelanta una ficha y la frecuencia. La selección muestra la condición por jugador y cuándo llega la reserva. Ambas pantallas leen la misma regla que el tablero. No cambian las cantidades ni se crean nuevos premios.
