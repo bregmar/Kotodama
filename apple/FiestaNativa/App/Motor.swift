@@ -306,6 +306,17 @@ final class Motor {
     let le: @convention(block) (Int, Int, Int, Int, Int) -> [Int] = { i, x, y, w, h in guard let l = Lienzo.de(i), let d = l.g.data, w > 0, h > 0 else { return [] }; let p = d.assumingMemoryBound(to: UInt8.self); var o = [Int](repeating: 0, count: w * h * 4); for r in 0..<h where r + y >= 0 && r + y < l.h { for c in 0..<w where c + x >= 0 && c + x < l.w { let s = ((r + y) * l.w + c + x) * 4, t = (r * w + c) * 4, a = Int(p[s + 3]); for k in 0..<3 { o[t + k] = a > 0 ? min(255, Int(p[s + k]) * 255 / a) : 0 }; o[t + 3] = a } }; return o }; pon("nLee", le)
     let po: @convention(block) (Int, JSValue, Int, Int, Int, Int) -> Void = { [unowned self] i, v, x, y, w, h in guard let l = Lienzo.de(i), let d = l.g.data, let (s, n) = bytes(v), n >= w * h * 4 else { return }; let a = s.assumingMemoryBound(to: UInt8.self), p = d.assumingMemoryBound(to: UInt8.self); for r in 0..<h where r + y >= 0 && r + y < l.h { for c in 0..<w where c + x >= 0 && c + x < l.w { let q = (r * w + c) * 4, t = ((r + y) * l.w + c + x) * 4, al = Int(a[q + 3]); for k in 0..<3 { p[t + k] = UInt8(Int(a[q + k]) * al / 255) }; p[t + 3] = UInt8(al) } } }; pon("nPon", po)
     directos()
+    let ensayo: @convention(block) (Int) -> Bool = { [unowned self] k in
+      if k >= 0 { return self.ensayaTablero(k) }
+      guard let b = self.ensayoMetal else { return false }
+      if b.status == .completed || b.status == .error {
+        if b.status == .error { Bitacora.di("ensayo de tablero incompleto") }
+        self.ensayoMetal = nil
+        return false
+      }
+      return true
+    }
+    pon("nEnsayoMetal", ensayo)
     let te: @convention(block) (Int, Int) -> Void = { [unowned self] id, srgb in
       if let d = fotos[id] { tex[id] = pintor.ktx(d, srgb == 1); return }
       guard let l = Lienzo.de(id), let d = l.g.data else { return }
@@ -372,6 +383,34 @@ final class Motor {
   func huesos() { let n = Int(hul[0]); if n < hulHechos { hulHechos = 0 }; if n == hulHechos { return }; let H = UnsafeMutableRawPointer(hue!).assumingMemoryBound(to: simd_float4x4.self); for k in (hulHechos + 1)...n { let l = Int(hul[k * 4]), c = Int(hul[k * 4 + 1]); guard let I = inversas[Int(hul[k * 4 + 2])], I.count >= c, l + c <= 4096 else { continue }; for i in 0..<c { H[l + i] = H[l + i] * I[i] } }; hulHechos = n }
   /// Memoria del cuadro para uniformes y huesos.
   func memoria(_ T: [Toma]) -> (MTLBuffer, MTLBuffer) { if uBuf.isEmpty { uBuf = (0..<3).map { _ in dev.makeBuffer(length: 4 * 4 * 65536)! }; hBuf = (0..<3).map { _ in dev.makeBuffer(length: 64 * 4096)! } }; vez = (vez + 1) % 3; let nu = T.map { Int($0.z[63]) }.max() ?? 0, nh = T.map { Int($0.z[60]) }.max() ?? 0; memcpy(uBuf[vez].contents(), uni, 16 * min(65536, nu + 1)); memcpy(hBuf[vez].contents(), hue, 64 * min(4096, nh)); return (uBuf[vez], hBuf[vez]) }
+  // La primera ejecución de los programas puede tardar mucho más que la
+  // compilación. Dibujar sin presentar, mientras el tren sigue animándose.
+  // El motor consulta el estado en el próximo paso, sin bloquear la pantalla.
+  private var ensayoMetal: MTLCommandBuffer?
+  private func ensayaTablero(_ k: Int) -> Bool {
+    guard k < 32 else { return false }
+    let t = toma(k)
+    guard t.n > 0, let b = cola.makeCommandBuffer() else { return false }
+    hulHechos = 0
+    huesos()
+    let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 320,
+                                                   height: 180, mipmapped: false)
+    q.usage = .renderTarget
+    q.storageMode = .private
+    guard let salida = dev.makeTexture(descriptor: q),
+          let u = dev.makeBuffer(bytes: uni, length: 16 * min(65536, Int(t.z[63]) + 1)),
+          let h = dev.makeBuffer(bytes: hue, length: 64 * max(1, min(4096, Int(t.z[60]))))
+    else { return false }
+    let A = Acabado(pintor.aca)
+    A.talla(320, 180, pintor.muestras)
+    somDe = -1
+    dibuja(b, A, [t], salida, u, h)
+    somDe = -1
+    ensayoMetal = b
+    envio &+= 1
+    b.commit()
+    return true
+  }
   /// Retrato fuera de pantalla: el juego lo copia enseguida a un lienzo 2D.
   func foto(_ k: Int, _ id: Int, _ W: Int, _ H: Int) { huesos(); let w = min(1024, max(8, W)), h = min(1024, max(8, H)), t = toma(k); guard t.n > 0, let b = cola.makeCommandBuffer(), let ub = dev.makeBuffer(bytes: uni, length: 16 * min(65536, Int(t.z[63]) + 1)), let hb = dev.makeBuffer(bytes: hue, length: 64 * max(1, min(4096, Int(t.z[60])))) else { return }; if fotoAca == nil { fotoAca = Acabado(pintor.aca) }; let A = fotoAca!
     if fotoTex == nil || fotoTex!.width != w || fotoTex!.height != h { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .shared; fotoTex = dev.makeTexture(descriptor: q) }; let x = fotoTex!; A.talla(w, h, pintor.muestras); dibuja(b, A, [t], x, ub, hb); b.commit(); b.waitUntilCompleted(); let l = Lienzo(w, h); var px = [UInt8](repeating: 0, count: w * h * 4); x.getBytes(&px, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)

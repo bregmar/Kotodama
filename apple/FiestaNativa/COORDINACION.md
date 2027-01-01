@@ -277,6 +277,12 @@ Exportar/revisa.sh terminó en BIEN con 228 guiones. En Chromium se jugaron las 
 - En la secuencia local de 617 mallas de Sensō-ji, el recuento estimado de reservas de atributos e índices pasa de 2329 a 151. Las imágenes son gráficas de diagnóstico. Falta verificar el tiempo en el simulador y en el televisor.
 - PruebaFluidez/ritmo.sh mantiene las pruebas de rotación de búferes y añade 1024 porciones con lectura byte a byte, índices de 12 bytes y fallos de reserva. Repetir ambos lotes de minijuegos antes de enviar.
 
+### PR #1111 · Apple TV · Dibujar el primer cuadro mientras viaja el tren
+
+- En la revisión 4677f422 ya terminaron los 128 juegos, incluido Farolitos Gemelos. No obstante el primer trabajo de la GPU seguía reteniendo la imagen, con pausas visibles de 1846 y 2941 ms en las pruebas de ruletas. La espera aparecía en operaciones distintas de Metal.
+- Motor.swift y dibujo.js ensayan el primer dibujo a 320 × 180 fuera de pantalla con una cámara independiente y sin ejecutar gestos. El tren sigue activo hasta que Metal termina, con límite de espera y salida si cambia la partida. La imagen jugable mantiene su resolución. El ensayo puede prolongar la carga.
+- Exportar/carga.py instala el paso al abrir un tablero. PruebaFluidez/entrada.cjs revisa final, fallo, salida y límite. En la traza local de Sensō-ji el ensayo preparó 562 filas bajo el tren, con otras dos al empezar. Las gráficas comparan ese reparto de trabajo con el primer cuadro previo. Falta medirlo en tvOS y comprobarlo en el televisor.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

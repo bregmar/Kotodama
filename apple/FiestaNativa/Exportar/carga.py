@@ -29,6 +29,7 @@ v("  if (K.VOZ) S.pl.forEach", """
       if(S!==partida||st.dead)return;
       await pasoCarga(.97);
       await prepararEntradaTV(partida,guia,pasoCarga);
+      if(typeof estrenaTableroTV==='function')await estrenaTableroTV(partida,pasoCarga);
     }catch(e){console.warn('Preparar tablero',e)}
     if(S!==partida||st.dead)return;
   }

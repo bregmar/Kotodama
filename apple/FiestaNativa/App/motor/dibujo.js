@@ -188,7 +188,8 @@ const MP=new TH.Matrix4(),MI=new TH.Matrix4(),VF=new TH.Vector3(),PLA=new Float6
 const cabe=o=>{ if(FRC!==CUA){FRC=CUA;const c=VISTA.cam;MI.copy(c.matrixWorld).invert();MP.multiplyMatrices(c.projectionMatrix,MI);const e=MP.elements;for(let q=0;q<6;q++){const r=q>>1,g=q&1?-1:1;let a=e[3]+g*e[r],b=e[7]+g*e[4+r],d=e[11]+g*e[8+r],w=e[15]+g*e[12+r];const l=Math.hypot(a,b,d)||1;PLA[q*4]=a/l;PLA[q*4+1]=b/l;PLA[q*4+2]=d/l;PLA[q*4+3]=w/l}}
   if(o.frustumCulled===false&&!o.isSkinnedMesh)return true; const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere(); const m=o.matrixWorld.elements,z=Math.max(Math.hypot(m[0],m[1],m[2]),Math.hypot(m[4],m[5],m[6]),Math.hypot(m[8],m[9],m[10])); VF.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); const R=g.boundingSphere.radius*z*(o.isSkinnedMesh?1.5:1)+(o.isSkinnedMesh?.6:0);
   for(let q=0;q<24;q+=4)if(PLA[q]*VF.x+PLA[q+1]*VF.y+PLA[q+2]*VF.z+PLA[q+3]<-R)return false; return true };
-const antes=o=>{if(!cabe(o))return;try{o.onBeforeRender(VISTA.r,VISTA.s,VISTA.cam,o.geometry,o.material,null)}catch(e){if(!avisos[e])avisos[e]=nDi('antes de dibujar '+e)||1}};
+let ensayandoTV=false;
+const antes=o=>{if(ensayandoTV||!cabe(o))return;try{o.onBeforeRender(VISTA.r,VISTA.s,VISTA.cam,o.geometry,o.material,null)}catch(e){if(!avisos[e])avisos[e]=nDi('antes de dibujar '+e)||1}};
 const rehace=f=>{ const i=f.o._fi?f.o._fi.indexOf(f):-1;if(i<0)return;f.obr=propio(f.o,'onBeforeRender');if(f.obr)antes(f.o);f.su=SUCIO;if(f.o._fi.length!==(Array.isArray(f.o.material)?f.o.geometry.groups.length:1)){enlista(f.o);return} const c=llena(f,i);f.vv=vivo(f);if((f.vv||f.siempre)&&!f.env&&f.k>=0){f.env=true;VIV.push(f)}if(c)calienta(f,f.rep++<2?2:12) };
 const visible_=o=>{while(o){if(o===ESC)return true;o=o.parent}return false};
 const mueve=o=>{if(o._fi!==null)MOV.push(o);const h=o.children;for(let i=0;i<h.length;i++)mueve(h[i])};
@@ -305,7 +306,38 @@ async function prepararEntradaTV(S, guia, paso){
   if(vigente())nDi('entrada recursos ms='+Math.round(ms+nReloj()-t)+' pasos='+(veces+1)+
     ' max='+Math.round(peor)+' '+caro+' nodos='+visitados.size+' texturas='+mapas.size);
 }
-// Mientras se abre un tablero, cada cuadro hace un paso y nada más: ni relojes, ni animaciones, ni 3D.
+// El primer dibujo real de Metal se hace detrás del tren. No ejecutar
+// las animaciones de los actores ni mover la cámara que usará la partida.
+async function estrenaTableroTV(S,paso){
+  const st=S.st;
+  const vigente=()=>window.CARGANDO&&!st.dead&&G._fz()===S;
+  if(typeof window.nEnsayoMetal!=='function'||!vigente()||!st.cam||!st.r||st.s!==S.board)return;
+  await paso(.998);
+  if(!vigente())return;
+  const cam=new TH.PerspectiveCamera(st.cam.fov,st.cam.aspect,.1,400);
+  cam.position.copy(st.camP);
+  cam.lookAt(st.camAt);
+  const inicio=nReloj(),k=st.r._k,foto=st.r._foto;
+  let espera=false;
+  ensayandoTV=true;
+  try{
+    NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;
+    tomaDe(st.r,S.board,cam,null,true,true);
+    if(NT>0)espera=nEnsayoMetal(0);
+  }finally{
+    ensayandoTV=false;st.r._k=k;st.r._foto=foto;
+    NT=0;NHL=0;HUL[0]=0;
+  }
+  if(!espera)return;
+  let vueltas=0;
+  while(vigente()&&vueltas<480&&nReloj()-inicio<6500){
+    await paso(.998+.002*(++vueltas/(vueltas+45)));
+    if(!vigente())return;
+    if(!nEnsayoMetal(-1)){espera=false;break}
+  }
+  nDi('ensayo tablero ms='+Math.round(nReloj()-inicio)+' pasos='+vueltas+' limite='+(espera?1:0));
+}
+// Mientras se abre un tablero, el tren avanza por pasos sin adelantar el reloj de la partida.
 // Lo que gasta cada parte (ms) y en qué pantalla se está: 0 menú, 1 tablero, 2 caminando, 3 ruleta de minijuegos, 4 Ruleta del Destino, 5 minijuego, 6 ventana.
 var MED=new Float32Array(8),MEDN=0,ANDA=0; const PQ=new Float64Array(2),pantallaDe=S=>{ if(!S||!S.st)return 0; const d=document; if(d.querySelector('.fz-mtime'))return 3; if(d.querySelector('.ru-ov'))return 4; if(G.FZ_CURM||S.st.render2)return 5; if(d.querySelector('.ar-ov,.gs-ov'))return 6; const o=S.pl[S.cur]&&S.pl[S.cur].obj;if(o){const p=o.position;if(Math.abs(p.x-PQ[0])+Math.abs(p.z-PQ[1])>.05)ANDA=AHORA;PQ[0]=p.x;PQ[1]=p.z} return AHORA-ANDA<300?2:1 };
 var CARGA=null,QUIETO=0; function pasoCarga(v){ if(!window.cargaTele||!window.CARGANDO)return Promise.resolve(); const t=nReloj();

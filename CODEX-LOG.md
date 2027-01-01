@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1111](https://github.com/bregmar/Kotodama/pull/1111) · Apple TV · Dibujar el primer cuadro mientras viaja el tren
+
+- En la revisión 4677f422 ya terminaron los 128 juegos, incluido Farolitos Gemelos. No obstante el primer trabajo de la GPU seguía reteniendo la imagen, con pausas visibles de 1846 y 2941 ms en las pruebas de ruletas. La espera aparecía en operaciones distintas de Metal.
+- Motor.swift y dibujo.js ensayan el primer dibujo a 320 × 180 fuera de pantalla con una cámara independiente y sin ejecutar gestos. El tren sigue activo hasta que Metal termina, con límite de espera y salida si cambia la partida. La imagen jugable mantiene su resolución. El ensayo puede prolongar la carga.
+- Exportar/carga.py instala el paso al abrir un tablero. PruebaFluidez/entrada.cjs revisa final, fallo, salida y límite. En la traza local de Sensō-ji el ensayo preparó 562 filas bajo el tren, con otras dos al empezar. Las gráficas comparan ese reparto de trabajo con el primer cuadro previo. Falta medirlo en tvOS y comprobarlo en el televisor.
+
 ## 2027-01-01 · [PR #1110](https://github.com/bregmar/Kotodama/pull/1110) · Apple TV · Compartir reservas de Metal entre mallas y matrices
 
 - Motor.swift agrupa las mallas pequeñas en páginas de 256 KiB con inicio alineado y longitud individual. Los índices, sombras, materiales, colores y matrices respetan el desplazamiento de cada región. Las actualizaciones tienen páginas propias y mantienen los cuatro turnos de escritura. Un fallo de reserva en estos caminos ya no se fuerza con una exclamación.

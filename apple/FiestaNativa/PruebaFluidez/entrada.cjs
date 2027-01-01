@@ -47,3 +47,37 @@ K.games._fz=()=>actual;
   assert.equal(cuentas,45);
   console.log('Entrada · caché de materiales, corte por tiempo y salida durante el tren');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// La prueba de GPU se hace fuera de la pantalla. No consumir el primer
+// gesto, ni esperar indefinidamente al cambiar de tablero o fallar Metal.
+(async()=>{
+  const fragmento=src.slice(src.indexOf('async function estrenaTableroTV'),src.indexOf('// Mientras se abre un tablero'));
+  const ensayo=new Function('TH','window','G','nReloj','nDi','nEnsayoMetal','pintar',`
+    let NL,NU,NH,NT,NHL,TF=2400,TU=14000,HUL=[0],ensayandoTV=false;
+    ${fragmento}
+    function tomaDe(...a){if(!ensayandoTV)throw Error('animación al preparar');NT++;pintar(...a)}
+    return {lanza:estrenaTableroTV, estado:()=>[ensayandoTV,NT,NHL]};
+  `);
+  for(const modo of ['normal','sinGPU','salir','lento','error']){
+    let t=0,v=0,consultas=0,pinturas=0;
+    const st={s:{},cam:new T.PerspectiveCamera(45,16/9,.1,400),camP:new T.Vector3(0,12,14),
+      camAt:new T.Vector3(),r:{_k:4,_foto:true}};
+    const partida={st,board:st.s};
+    const interfaz=ensayo(T,{CARGANDO:true,nEnsayoMetal:()=>{}},{_fz:()=>partida},()=>t,()=>{},k=>{
+      if(k===0)return modo!=='sinGPU';
+      assert.equal(k,-1);consultas++;
+      return modo==='lento'||consultas<3;
+    },(r,s,c)=>{
+      assert.equal(r,st.r);assert.equal(s,st.s);assert.notEqual(c,st.cam);pinturas++;
+      r._k=0;r._foto=false;
+      if(modo==='error')throw Error('fallo simulado');
+    });
+    const paso=async x=>{assert(x>=.998&&x<=1);t+=20;if(modo==='salir'&&++v===2)st.dead=true};
+    if(modo==='error')await assert.rejects(interfaz.lanza(partida,paso),/fallo simulado/);
+    else await interfaz.lanza(partida,paso);
+    assert.equal(consultas,modo==='normal'?3:modo==='lento'?325:0);
+    assert.equal(pinturas,1);assert.deepEqual(interfaz.estado(),[false,0,0]);
+    assert.deepEqual(st.r,{_k:4,_foto:true});assert.equal(st.cam.position.length(),0);
+  }
+  console.log('Ensayo de Metal · final, rechazo, salida, límite de espera y restauración');
+})().catch(e=>{console.error(e);process.exitCode=1});
