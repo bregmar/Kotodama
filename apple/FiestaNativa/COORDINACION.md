@@ -331,6 +331,10 @@ Sobre #1117. Solo Sensō-ji al inicio y se abre un tablero al completar el anter
 
 Sobre #1118. Tres pruebas de grupo de dos a cuatro jugadores. PruebaGuardado/kabuki-juegos.cjs simula 405 partidas. Repaso de 95 fichas más Arcade y tres escenas ejecutadas en Chromium. Faltan mandos y Metal físicos.
 
+### PR #1120 · 2027-01-01 · Cámara de los cruces, voces y partida familiar
+
+Sobre #1119, cadena #1115 a #1120. Solo tvOS. Exportar/salon.py y camara-tv.js eliminan un bucle por redondeo al apilar nombres con el zoom. Apertura y dibujo con recuperación. En un cruce, Ver mapa > Cámara centra origen y destinos, confirmar recorre las luces. Se probaron cuatro fichas juntas y fallos inyectados en entrada y giro. Nueva elección y explicación del puente del Fuji, salto de Tanuki, huellas, turnos de Shibuya, dados, premios, perfiles, fichas, Hōju, mirador, Arcade, minas, fútbol y sorteo. Exportar/articulacion.py generó diccion.json con 1.116 tomas ES/EN. Kabukimaru comparte voz de Samurái. Nueva salida en Audio.swift y acabado de Shibuya en Escena.metal. Ver Exportar/voz-tv/LEEME.md. Exportar/revisa.sh correcto con 235 guiones, 160.000 colocaciones de etiquetas, 60.000 dados, 17.160 rutas y todas las voces a dos latencias. Hermes/repaso-node.cjs y PruebaFluidez/recorrido-node.cjs correctos. Capturas locales en docs/revision/familiaTV. Pendientes de Xcode, Apple TV físico, navegación tras dado en Arakurayama con varios mandos, HDMI, sincronización perceptiva, rendimiento de Metal y 25 rondas. Sin subir a TestFlight.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
