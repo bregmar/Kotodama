@@ -154,11 +154,6 @@ final class TurnosMetal {
   private var grande = false
   private(set) var repetidas = 0
   private var inicio = 0.0
-  // Cuando hay una señal explícita al final del dibujo, su valor es
-  // suficiente aunque la notificación de la cola se haya retrasado.
-  static func listo(_ numero: UInt64, hasta: UInt64?, terminado: Bool) -> Bool {
-    terminado || (hasta ?? 0) >= numero
-  }
   func haySitio() -> Bool {
     while let primero = pendientes.first, primero() { pendientes.removeFirst() }
     if pendientes.isEmpty { grande = false }
@@ -216,10 +211,6 @@ final class Pintor: NSObject {
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
     if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
   private var generacion: UInt64 = 0
-  // El valor sólo lo escribe la GPU, al final del último pase. Un mismo
-  // evento por pintor y números crecientes para no reciclar una señal.
-  private lazy var finDibujo = dev.makeSharedEvent()
-  private var secuencia: UInt64 = 0
   func pausa(_ si: Bool) { if si { generacion &+= 1 }; _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
   /// Hora fija a la que la tele enseña cada cuadro: el juego avanza con ella aunque el trabajo tarde unas veces más y otras menos.
   private var costoGPU = 0.0
@@ -266,9 +257,6 @@ final class Pintor: NSObject {
     // al hilo de la capa en orden, incluso si no hay otro pulso de juego.
     let pantalla = salidas.contains { $0.texture.width > 640 }, ciclo = generacion
     m.envio &+= 1
-    secuencia += 1
-    let numero = secuencia, marca = finDibujo
-    if let marca = marca { b.encodeSignalEvent(marca, value: numero) }
     b.addCompletedHandler { [weak self] c in
       let bien = c.status == .completed
       if !bien { Bitacora.di("Error de Metal al terminar el cuadro") }
@@ -285,17 +273,8 @@ final class Pintor: NSObject {
     b.commit()
     turnos.enviado(pantalla: pantalla) { [weak self, salidas] in
       let estado = b.status
+      guard estado == .completed || estado == .error else { return false }
       if estado == .error { return true }
-      if estado != .completed {
-        // Evitar leer el evento compartido en el camino habitual. No
-        // suponer que el cuadro terminó por el mero paso del tiempo.
-        guard let p = self, p.turnos.repetidas >= 3 else { return false }
-        let hasta = marca?.signaledValue
-        if p.turnos.repetidas == 29 {
-          Bitacora.di("Entrega pendiente \(numero), estado \(estado.rawValue), última señal \(hasta ?? 0)")
-        }
-        guard TurnosMetal.listo(numero, hasta: hasta, terminado: false) else { return false }
-      }
       if let p = self, ciclo == p.generacion, p.reloj?.isPaused != true {
         var escena = false
         for d in salidas {

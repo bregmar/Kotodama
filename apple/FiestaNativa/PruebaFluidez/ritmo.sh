@@ -18,19 +18,16 @@ let calidad = Calidad(), paso = Cadencia(), reloj = Ritmo()
 let turnos = TurnosMetal()
 let atraso = TurnosMetal()
 for i in 1...100 {
-  let numero = UInt64(i)
-  var marca = numero-1
+  var completo = false
   let t = Double(i)
-  atraso.enviado(pantalla: true) { TurnosMetal.listo(numero, hasta: marca, terminado: false) }
+  atraso.enviado(pantalla: true) { completo }
   precondition(!atraso.pide(t))
   for _ in 0..<600 { precondition(!atraso.haySitio()) }
-  marca = numero
+  completo = true
   precondition(atraso.haySitio())
   _ = atraso.corta(t+0.9)
-  precondition(!TurnosMetal.listo(numero, hasta: nil, terminado: false))
-  precondition(TurnosMetal.listo(numero, hasta: nil, terminado: true))
 }
-print("100 entregas por señal, sin aceptar señales antiguas ni liberar la superficie antes de tiempo.")
+print("100 entregas tras esperas largas sin liberar la superficie antes de tiempo.")
 var inicialListo = false
 turnos.enviado(pantalla: true) { inicialListo }
 for _ in 0..<60 { precondition(!turnos.haySitio()) }

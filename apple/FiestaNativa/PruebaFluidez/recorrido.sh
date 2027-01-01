@@ -7,6 +7,9 @@ lote=$2
 salida=$3
 [[ "$lote" == 0 || "$lote" == 1 ]] || exit 2
 mkdir -p "$salida"
+# Un lote de cinco mapas puede durar más de diez minutos sin eventos de
+# teclado. Mantener el Mac despierto sólo mientras dure esta medición.
+if command -v caffeinate >/dev/null; then caffeinate -di -w "$$" & fi
 app=jp.kotodama.fiestanativa
 cierra() {
   xcrun simctl terminate "$sim" "$app" >/dev/null 2>&1 || true
