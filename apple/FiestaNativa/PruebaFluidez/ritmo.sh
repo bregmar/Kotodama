@@ -17,18 +17,20 @@ cat <<'SWIFT'
 let calidad = Calidad(), paso = Cadencia(), reloj = Ritmo()
 let turnos = TurnosMetal()
 let atraso = TurnosMetal()
-for i in 0..<100 {
-  var termina = false
+for i in 1...100 {
+  let numero = UInt64(i)
+  var marca = numero-1
   let t = Double(i)
-  atraso.enviado(pantalla: true) { termina }
+  atraso.enviado(pantalla: true) { TurnosMetal.listo(numero, hasta: marca, terminado: false) }
   precondition(!atraso.pide(t))
-  precondition(!atraso.comprobar(t+0.149) && atraso.comprobar(t+0.151))
-  for _ in 0..<600 { precondition(!atraso.comprobar(t+0.8) && !atraso.haySitio()) }
-  termina = true
+  for _ in 0..<600 { precondition(!atraso.haySitio()) }
+  marca = numero
   precondition(atraso.haySitio())
   _ = atraso.corta(t+0.9)
+  precondition(!TurnosMetal.listo(numero, hasta: nil, terminado: false))
+  precondition(TurnosMetal.listo(numero, hasta: nil, terminado: true))
 }
-print("100 esperas prolongadas, una sola comprobación por espera, ninguna superficie liberada antes de tiempo.")
+print("100 entregas por señal, sin aceptar señales antiguas ni liberar la superficie antes de tiempo.")
 var inicialListo = false
 turnos.enviado(pantalla: true) { inicialListo }
 for _ in 0..<60 { precondition(!turnos.haySitio()) }
@@ -135,11 +137,11 @@ for _ in 0..<240 {
 precondition(calidad.nivel == 1)
 let retenida = Calidad()
 var tiempo = 0.0
-func ventana(_ perdidos: Int, carga: Bool = false) {
+func ventana(_ perdidos: Int, carga: Bool = false, media: Bool = false) {
   for i in 0..<60 {
     tiempo += 1.0 / 60
     if i < perdidos { retenida.repetida() } else { retenida.grafica(0.001) }
-    retenida.cuadro(1.0 / 60, 0.006, tiempo, media: false, carga: carga)
+    retenida.cuadro(media ? 1.0 / 30 : 1.0 / 60, 0.006, tiempo, media: media, carga: carga)
   }
 }
 for _ in 0..<5 { ventana(20, carga: true) }
@@ -149,7 +151,9 @@ for _ in 0..<4 { ventana(12) }
 precondition(retenida.nivel == 2 && retenida.escala == 0.85)
 for _ in 0..<10 { ventana(12) }
 precondition(retenida.nivel == 2 && retenida.fondo)
-for _ in 0..<60 { ventana(0) }
+for _ in 0..<4 { ventana(12, media: true) }
+precondition(retenida.nivel == 3 && !retenida.fondo)
+for _ in 0..<92 { ventana(0) }
 precondition(retenida.nivel == 0 && retenida.escala == 1)
 print("Saturación sostenida con GPU rápida, recuperación completa y sin rebajar por una sola pausa.")
 _ = paso.mira(0.012, 0.017, pantalla: 1)

@@ -8,7 +8,7 @@
 - Shinkansen comparte las marcas de las vías y anticipa texturas. El puente nTex indica si las pudo preparar y el motor sólo conserva revisiones confirmadas.
 - Calidad también responde a cuadros repetidos sostenidos durante el juego. Pruebas de saturación con GPU rápida y restauración de detalle en ritmo.sh.
 - Lienzo.swift, Motor.swift, motor/nav.js y Exportar/fluidez.py reutilizan fondos y retiran copias pendientes ya consumidas. Impulso, Pulso, Filo, Shuriken y Patio conservan el último dibujo completo de cada presentación.
-- Tras un segundo atasco de Kasuga, Fiesta.swift hace una sola comprobación extra de la cola a los 150 ms. Motor.swift agrupa las cargas fuera de Hermes. Lienzo.swift descarta instantáneas bajo presión y motor/libera.js cancela retiradas de texturas reutilizadas. Pruebas en recursos.cjs y ritmo.sh.
+- Tras repetir el atasco de Kasuga, Fiesta.swift comprueba el avance de la GPU con un evento compartido, usa suavizado 2× si hay soporte y protege la cadencia a 30 Hz. Motor.swift agrupa las cargas fuera de Hermes. Lienzo.swift descarta instantáneas bajo presión y motor/libera.js cancela retiradas de texturas reutilizadas. Pruebas en recursos.cjs y ritmo.sh.
 - Pendiente contrastar con el dispositivo físico, sobre todo la salida de las ruletas y los tres dados. Codex coordina TestFlight en codex/tele-continuidad15.
 
 ## 2027-01-01 · [PR #1113](https://github.com/bregmar/Kotodama/pull/1113) · Apple TV · Primera tirada y vuelta de las ruletas

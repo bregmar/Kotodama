@@ -93,9 +93,12 @@ final class Calidad { var nivel = 0, fija = false, piso = 0; private var n = 0, 
     // Exigir varias ventanas, con entregas reales, antes de bajar el
     // detalle. La carga inicial y la pausa no deben cambiar la resolución.
     let presion = ng >= 12 && retenidos >= 6
+    // Si ni a 30 se llega a presentar el 90 % de la escena, espaciar
+    // más las sombras y omitir la profundidad de campo hasta recuperarse.
+    let saturada = media && presion && retenidos > 6
     retenidos = 0
     let g = ng > 0 ? sg / Double(ng) : 0, j = sj / 60, pierde = tarde > 6; n = 0; tarde = 0; sg = 0; ng = 0; sj = 0; if let k = Ajustes.ya.nivel { nivel = min(3, max(0, k)); return }; if fija { return }
-    let falta = pierde && g > 0.010 ? 3 : presion ? 2 : pierde && j > 0.012 ? 1 : 0
+    let falta = (pierde && g > 0.010) || saturada ? 3 : presion ? 2 : pierde && j > 0.012 ? 1 : 0
     if nivel < falta {
       mal += 1; bien = 0
     } else {
@@ -151,13 +154,10 @@ final class TurnosMetal {
   private var grande = false
   private(set) var repetidas = 0
   private var inicio = 0.0
-  private var comprobado = false
-  // Sólo una sonda tras una espera larga. No necesita dibujo, superficie
-  // ni memoria del juego. Nunca da por terminado el cuadro que espera.
-  func comprobar(_ ahora: Double) -> Bool {
-    guard !comprobado, !pendientes.isEmpty, repetidas > 0, ahora - inicio >= 0.150 else { return false }
-    comprobado = true
-    return true
+  // Cuando hay una señal explícita al final del dibujo, su valor es
+  // suficiente aunque la notificación de la cola se haya retrasado.
+  static func listo(_ numero: UInt64, hasta: UInt64?, terminado: Bool) -> Bool {
+    terminado || (hasta ?? 0) >= numero
   }
   func haySitio() -> Bool {
     while let primero = pendientes.first, primero() { pendientes.removeFirst() }
@@ -184,16 +184,22 @@ final class TurnosMetal {
   func corta(_ ahora: Double) -> Double {
     guard repetidas > 0 else { return 0 }
     repetidas = 0
-    comprobado = false
     return max(0, ahora - inicio)
   }
 }
 
 /// El dibujante: una capa Metal que la página coloca donde va su lienzo 3D.
 final class Pintor: NSObject {
-  let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras: Int = { _ = Ajustes.lee(); let k = Ajustes.ya.muestras ?? 4; return [1, 2, 4].contains(k) ? k : 4 }(), aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, turnos = TurnosMetal()
+  let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras: Int, aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, turnos = TurnosMetal()
   let calidad = Calidad(); var motor: Motor?, reloj: CADisplayLink?, antes = 0.0, n = 0, peor = 0.0, desde = 0.0, gpu = 0.0, primero = true, rapido = 1
-  override init() { cola = dev.makeCommandQueue()!; lib = dev.makeDefaultLibrary()!; aca = try! Acabado(dev, lib); let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 2048, height: 2048, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sViva = dev.makeTexture(descriptor: q)!
+  override init() {
+    _ = Ajustes.lee()
+    // El pase de profundidad y el de color se resuelven juntos. A 1080p
+    // conservar el suavizado sin cuadruplicar el coste de ambos destinos.
+    let n = Ajustes.ya.muestras ?? 2
+    let admiteDos = dev.supportsTextureSampleCount(2)
+    muestras = n == 2 && admiteDos ? 2 : 4
+    cola = dev.makeCommandQueue()!; lib = dev.makeDefaultLibrary()!; aca = try! Acabado(dev, lib); let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 2048, height: 2048, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sViva = dev.makeTexture(descriptor: q)!
     let z = MTLDepthStencilDescriptor(); z.depthCompareFunction = .lessEqual; z.isDepthWriteEnabled = true; prof = dev.makeDepthStencilState(descriptor: z)!; z.isDepthWriteEnabled = false; profNo = dev.makeDepthStencilState(descriptor: z)!; z.depthCompareFunction = .always; profNada = dev.makeDepthStencilState(descriptor: z)!; super.init() }
   /// Una superficie por lienzo 3D: su capa y su imagen en alta gama.
   #if targetEnvironment(simulator)
@@ -210,21 +216,10 @@ final class Pintor: NSObject {
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
     if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
   private var generacion: UInt64 = 0
-  private var sonda: MTLCommandBuffer?
-  // Un envío vacío en la misma cola fuerza el avance de las órdenes
-  // pendientes sin solicitar una segunda imagen de la pantalla.
-  private func compruebaCola(_ ahora: Double) {
-    if let previa = sonda {
-      guard previa.status == .completed || previa.status == .error else { return }
-      sonda = nil
-    }
-    guard turnos.comprobar(ahora), let b = cola.makeCommandBuffer() else { return }
-    sonda = b
-    b.addCompletedHandler { [weak self] _ in
-      DispatchQueue.main.async { [weak self] in self?.entrega() }
-    }
-    b.commit()
-  }
+  // El valor sólo lo escribe la GPU, al final del último pase. Un mismo
+  // evento por pintor y números crecientes para no reciclar una señal.
+  private lazy var finDibujo = dev.makeSharedEvent()
+  private var secuencia: UInt64 = 0
   func pausa(_ si: Bool) { if si { generacion &+= 1 }; _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
   /// Hora fija a la que la tele enseña cada cuadro: el juego avanza con ella aunque el trabajo tarde unas veces más y otras menos.
   private var costoGPU = 0.0
@@ -253,7 +248,6 @@ final class Pintor: NSObject {
       Ritmo.uno.repetida = true
       costoGPU = max(costoGPU, periodo * 2)
       calidad.repetida()
-      compruebaCola(ya)
       return
     }
     finRepeticion(ya)
@@ -272,6 +266,9 @@ final class Pintor: NSObject {
     // al hilo de la capa en orden, incluso si no hay otro pulso de juego.
     let pantalla = salidas.contains { $0.texture.width > 640 }, ciclo = generacion
     m.envio &+= 1
+    secuencia += 1
+    let numero = secuencia, marca = finDibujo
+    if let marca = marca { b.encodeSignalEvent(marca, value: numero) }
     b.addCompletedHandler { [weak self] c in
       let bien = c.status == .completed
       if !bien { Bitacora.di("Error de Metal al terminar el cuadro") }
@@ -288,8 +285,18 @@ final class Pintor: NSObject {
     b.commit()
     turnos.enviado(pantalla: pantalla) { [weak self, salidas] in
       let estado = b.status
-      guard estado == .completed || estado == .error else { return false }
-      if estado == .completed, let p = self, ciclo == p.generacion, p.reloj?.isPaused != true {
+      if estado == .error { return true }
+      if estado != .completed {
+        // Evitar leer el evento compartido en el camino habitual. No
+        // suponer que el cuadro terminó por el mero paso del tiempo.
+        guard let p = self, p.turnos.repetidas >= 3 else { return false }
+        let hasta = marca?.signaledValue
+        if p.turnos.repetidas == 29 {
+          Bitacora.di("Entrega pendiente \(numero), estado \(estado.rawValue), última señal \(hasta ?? 0)")
+        }
+        guard TurnosMetal.listo(numero, hasta: hasta, terminado: false) else { return false }
+      }
+      if let p = self, ciclo == p.generacion, p.reloj?.isPaused != true {
         var escena = false
         for d in salidas {
           let capa = d.layer, tam = capa.drawableSize
