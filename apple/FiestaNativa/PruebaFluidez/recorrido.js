@@ -9,7 +9,7 @@
   console.error = (...a) => { if (!error) error = String(a[0]); original(...a); };
   try {
     const mapa = G.FZ_BOARDS[bi].id;
-    exige(G.FZ_BOARDS.length === 10, 'revisar el reparto de mapas');
+    exige(G.FZ_BOARDS.length === 11, 'revisar el reparto de mapas');
     nDi('RUTA INICIO ' + bi + ' ' + mapa);
     document.querySelector('.kt')?.remove();
     const pl = ['samurai','raijin','ryu','kitsune'].map(pj => ({

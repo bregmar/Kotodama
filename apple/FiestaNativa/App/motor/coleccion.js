@@ -4,6 +4,7 @@
 const G=K.games,L=(es,en)=>window.KFJ?.en?en:es,tr=x=>window.KFJ?.tr?.(x)||x;
 const iniciales=['samurai','inoshishi','zumian','kitsune'];
 const rutas={
+  kabuki:['kabukimaru','El actor de la melena blanca','The white-maned actor'],
   sensoji:['grulla','Las grullas de la paz del viaje a Hiroshima','Paper cranes on the Hiroshima voyage'],
   chureito:['raijin','El trueno que despierta al Fuji','Thunder over Mount Fuji'],
   katsuoji:['monje','El guardián de los daruma','Keeper of the daruma'],
@@ -29,6 +30,7 @@ const piezasTV=[...iniciales,...Object.values(rutas).map(x=>x[0]),...Object.keys
 // Textos propios de la edición de salón. Cada entrada cabe en la tarjeta de
 // la tele sin desplazamiento, incluso al elegir inglés o el tamaño de letra grande.
 const historias={
+  kabukimaru:['Cuando se apagaron los faroles, el pequeño tramoyista marcó el compás con las sandalias. A oscuras, toda la compañía siguió sus pasos. Al encenderse la luz, Kabukimaru estaba en el centro del escenario. Fue su primer aplauso.','When the lanterns went out, the little stagehand tapped a beat with his sandals. In the dark, the whole troupe followed his footsteps. When the lights came on, Kabukimaru was centre stage. His very first applause.'],
   kitsune:['Al amanecer, Kitsune lleva cartas al santuario de Inari. Una vez encontró un sobre sin nombre. Desde entonces viaja en busca de quien dibujó un zorro en lugar de firmar.','At dawn Kitsune carries letters to Inari’s shrine. One envelope had no name. Ever since, Kitsune has been looking for the person who signed it with a little fox.'],
   kappa:['Kappa guarda agua en el plato de su cabeza. Cuando ve una flor marchita se inclina para saludarla. De tanto hacer reverencias, ha plantado un jardín entero.','Kappa carries water in the dish on his head. To water a thirsty flower, he bows. After so many greetings, a whole garden has grown.'],
   tengu:['En el monte Kurama, el pequeño tengu aprendió a dirigir el viento con su abanico. Aún practica el soplo más difícil de todos. Dar la vuelta a una sola página.','On Mount Kurama, little Tengu learned to steer the wind with his fan. He still practises the hardest trick of all. Turning a single page.'],
@@ -49,6 +51,7 @@ const historias={
   hakuryu:['Hakuryū borda los ríos del cielo con un hilo de niebla. Cuando las esferas se reunieron, reconoció en ellas el camino de vuelta a casa.','Hakuryū stitches rivers across the sky with a thread of mist. When the orbs came together, he recognised the way home.']
 };
 const lugares={
+  kabuki:L('Gran Teatro Kabuki','Grand Kabuki Theatre'),
   sensoji:'Sensō-ji',chureito:'Chūreitō · Fuji',katsuoji:'Katsuō-ji',
   kinkakuji:'Kinkaku-ji',ginkakuji:'Ginkaku-ji',yasaka:'Namba Yasaka',
   nara:'Nara',kasuga:'Kasuga Taisha',zojoji:'Zōjō-ji',shibuya:'Shibuya'
@@ -74,7 +77,7 @@ const lista=()=>{
     const f=p.fiesta||{};
     if(f.hakuryu)disponibles.add('hakuryu');
     for(const k of Object.keys(retos))if(f.retosTV?.includes(k))disponibles.add(k);
-    for(const k of f.pjSeen||[])if(piezasTV.includes(k))disponibles.add(k);
+    for(const k of f.pjSeen||[])if(k!=='kabukimaru'&&piezasTV.includes(k))disponibles.add(k);
   }
   if(mapas.size>=3)disponibles.add('ryu');
   return piezasTV.filter(k=>disponibles.has(k));
@@ -123,7 +126,7 @@ function sala(mapas){
     const abierta=mapas?hechas.has(n):libres.has(n);
     const url=mapas?G.FZ_VISTA_MAPA(i):abierta?G.FZ_SEL.bust(n):n==='hakuryu'?'':tinta(n);
     const cols=mapas?2:6;
-    return '<button class="estFicha'+(abierta?' propia':'')+'" style="left:'+((i%cols)*(mapas?326:109))+'px;top:'+Math.floor(i/cols)*(mapas?90:142)+'px">'+
+    return '<button class="estFicha'+(abierta?' propia':'')+'" style="left:'+((i%cols)*(mapas?326:109))+'px;top:'+Math.floor(i/cols)*(mapas?75:111)+'px">'+
       (url?'<img alt="" src="'+url+'">':'<strong>?</strong>')+'<b></b></button>';
   });
   panel.innerHTML='<h1>'+cabecera+'</h1><strong class="estCuenta">'+marca+' / '+piezas.length+'</strong>'+

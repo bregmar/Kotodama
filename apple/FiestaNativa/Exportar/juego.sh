@@ -43,6 +43,8 @@ N.insert(N.index('fiesta-japon'),'retos')
 N.insert(N.index('fiesta-japon'),'balizas')
 N.insert(N.index('fiesta-japon'),'huellas')
 N.insert(N.index('fiesta-japon'),'practica')
+N.insert(N.index('fiesta-japon'),'kabukimaru')
+N.insert(N.index('fiesta-japon'),'kabuki')
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
@@ -105,6 +107,14 @@ mkdir -p "$D/ui/img/fiesta/coleccion-tv" && cp apple/FiestaNativa/Exportar/arte/
 # El retrato antiguo de Kodama recorta la hoja y conserva un suelo blanco.
 # También los lectores antiguos de la silueta deben recibir el cuerpo completo.
 cp "$D/ui/img/fiesta/pj-cut/kodama-luz.webp" "$D/ui/img/fiesta/pj-cut/kodama.webp" || exit 1
+actor=apple/FiestaNativa/Exportar/arte/kabuki
+arte="$D/ui/img/fiesta"
+cp "$actor/luz.webp" "$arte/pj-cut/kabukimaru-luz.webp" &&
+cp "$actor/luz.webp" "$arte/pj-cut/kabukimaru.webp" &&
+cp "$actor/tinta.webp" "$arte/coleccion-tv/kabukimaru-tinta.webp" &&
+cp "$actor/busto.webp" "$arte/pj-busto/kabukimaru.webp" &&
+cp "$actor/viaje.webp" "$arte/viajes-tv/kabukimaru.webp" &&
+cp "$actor/mapa.webp" "$arte/maps/kabuki.webp" || exit 1
 # tvOS no siempre abre WebP: pasan a HEIC con transparencia
 heic() { sips -s format heic -s formatOptions 85 "$1" --out "${1%.webp}.heic" > /dev/null 2>&1 && rm "$1"; }; export -f heic
 swift apple/FiestaNativa/Exportar/fotos.swift img/fiesta/clips "$D/ui/img/fiesta/fotos" && cp apple/FiestaNativa/Exportar/fotos/*.jpg "$D/ui/img/fiesta/fotos/" # fotos de la lista: de los videos y, los juegos sin video, de la pantalla

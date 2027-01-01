@@ -348,13 +348,13 @@
 .estCuenta{position:absolute;left:545px;top:60px;width:141px;background:#ffe199;color:#18274d;font-size:28px;line-height:46px;border-radius:23px;text-align:center}
 .estRej{position:absolute;left:64px;top:149px;width:656px;height:446px}
 .estampas button{border:0;border-radius:23px;color:#22214a;background:#fff3d1;font-weight:800}
-.estampas .estFicha{position:absolute;width:94px;height:120px;padding:0;background:#777895;color:#e8e3f3}
+.estampas .estFicha{position:absolute;width:94px;height:101px;padding:0;background:#777895;color:#e8e3f3}
 .estampas .estFicha.propia{background:#fff3df;color:#23254b}
-.estFicha img{position:absolute;left:5px;top:4px;width:84px;height:84px;object-fit:contain}
+.estFicha img{position:absolute;left:11px;top:1px;width:72px;height:72px;object-fit:contain}
 .estFicha b{position:absolute;left:3px;right:3px;bottom:8px;font-size:16px;line-height:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .estFicha strong{font-size:55px}
-.estampas .sitios .estFicha{width:305px;height:74px;border-radius:16px}
-.sitios .estFicha img{left:5px;top:5px;width:83px;height:64px;border-radius:12px;object-fit:cover}
+.estampas .sitios .estFicha{width:305px;height:68px;border-radius:16px}
+.sitios .estFicha img{left:5px;top:5px;width:83px;height:58px;border-radius:12px;object-fit:cover}
 .sitios .estFicha b{left:99px;right:6px;top:5px;bottom:5px;white-space:normal;text-align:left;font-size:18px;line-height:20px;display:flex;align-items:center}
 .estampas .gp-focus{outline:5px solid #ffb632!important;outline-offset:3px;transform:scale(1.03)}
 .estHoja{position:absolute;left:751px;top:56px;width:476px;height:567px;border-radius:36px;background:#fff7e4;color:#212643;text-align:center}

@@ -9,7 +9,7 @@ async function prueba(bi, fallo='') {
   const original = () => 0;
   const G = {
     FZ_RITMO:{autoMs:original},
-    FZ_BOARDS: Array.from({length:10}, (_,i)=>({id:'mapa'+i})),
+    FZ_BOARDS: Array.from({length:11}, (_,i)=>({id:'mapa'+i})),
     _fzOpen(pl,r,b) {
       assert.equal(r,25); assert.equal(b,bi); assert(G._fzRutaTV && !G._fzShot);
       S={bi:b,pl,st:{},nodes:[{}]}; abierto=true;
@@ -83,10 +83,10 @@ async function prueba(bi, fallo='') {
     assert(log.some(x=>x.startsWith('RUTA FASE '+bi+' mapa'+bi+' '+fase+' '+n+' cuadros=')));
 }
 (async()=>{
-  for(let i=0;i<10;i++)await prueba(i);
+  for(let i=0;i<11;i++)await prueba(i);
   await prueba(5,'pasos');
   await prueba(7,'reloj');
   await prueba(8,'imagen');
   await prueba(3,'parada');
-  console.log('Medidor con reloj simulado verificado en 60 fases, detectó 10 pausas y rechazó pasos incompletos, reloj detenido y congelación del dibujo.');
+  console.log('Medidor con reloj simulado verificado en 66 fases, detectó 11 pausas y rechazó pasos incompletos, reloj detenido y congelación del dibujo.');
 })().catch(e=>{console.error(e);process.exitCode=1});
