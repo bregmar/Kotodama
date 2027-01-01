@@ -202,3 +202,20 @@ if(dib.includes('retornoRuletaTV')){
   }
   console.log('Retorno de ambas ruletas · una preparación por premio y ninguno tras salir');
 }
+
+// Anticipar sólo el tablero completo. Una foto o el propio minijuego
+// no deben heredar la solicitud de la toma anterior.
+{
+  const toma=h.tomaDe;
+  h.PT=80;h.TOMAS=new Float32Array(80);
+  h.tomaDe=()=>{h.NT++};
+  h.MED[4]=h.MED[6]=0;
+  frame();assert.equal(h.MED[7],1);
+  for(const prop of ['filmando','postal','free']){
+    S[prop]=true;frame();assert.equal(h.MED[7],0);S[prop]=false;
+    frame();assert.equal(h.MED[7],1);
+  }
+  h.G.FZ_CURM={};frame();assert.equal(h.MED[7],0);h.G.FZ_CURM=null;
+  h.tomaDe=toma;
+  console.log('Sólo la vista completa del tablero anticipa su superficie.');
+}

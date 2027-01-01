@@ -299,6 +299,8 @@ PruebaFluidez/recorrido.js ya no pasa por el modo foto. Medir con el tren comple
 
 La 14.1 ya está en el grupo interno. En Kasuga el reloj seguía avanzando sin dibujos durante la prueba. Ahora las seis fases de cada tablero exigen también envíos de pantalla completados por Metal. El contador del simulador no mide la presentación del televisor. Para comparar, comprobar RUTA VIDEO y RUTA FASE en los mismos recorridos y revisar las dos ruletas. La carga prepara las matrices pequeñas y los estilos del dragón. El modelo se monta por tramos antes de añadirlo a la escena.
 
+El primer pase completó las 60 fases, pero quedaban esperas de nextDrawable al entrar. La siguiente revisión pide una superficie del tablero por adelantado en otra cola. El hilo principal conserva la cámara, las poses y el envío. Si se pausa o cambia el tamaño se descarta la superficie antigua.
+
 Codex gestiona el envío de esta rama de tvOS. Consultar Actions y el grupo antes de enviar otra compilación. Queda la validación de la partida larga en el Apple TV físico.
 
 ## Lo que hay que saber primero

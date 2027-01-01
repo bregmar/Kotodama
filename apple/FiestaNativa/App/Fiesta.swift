@@ -161,6 +161,27 @@ final class TurnosMetal {
   }
 }
 
+/// Un único pedido en vuelo por capa. Sólo el hilo principal modifica el
+/// casillero. El trabajo externo devuelve la superficie a ese mismo hilo.
+final class Proxima<T> {
+  private var lista: T?
+  private var esperando = false
+  private var generacion: UInt64 = 0
+  func pide(_ iniciar: (@escaping (T?) -> Void) -> Void) {
+    guard !esperando && lista == nil else { return }
+    esperando = true
+    let turno = generacion
+    iniciar { [weak self] resultado in
+      guard let s = self else { return }
+      s.esperando = false
+      if s.generacion == turno { s.lista = resultado }
+    }
+  }
+  var activa: Bool { esperando || lista != nil }
+  func toma() -> T? { defer { lista = nil }; return lista }
+  func retira() { generacion &+= 1; lista = nil }
+}
+
 /// El dibujante: una capa Metal que la página coloca donde va su lienzo 3D.
 final class Pintor: NSObject {
   let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras: Int = { _ = Ajustes.lee(); let k = Ajustes.ya.muestras ?? 4; return [1, 2, 4].contains(k) ? k : 4 }(), aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, turnos = TurnosMetal()
@@ -169,10 +190,33 @@ final class Pintor: NSObject {
     let z = MTLDepthStencilDescriptor(); z.depthCompareFunction = .lessEqual; z.isDepthWriteEnabled = true; prof = dev.makeDepthStencilState(descriptor: z)!; z.isDepthWriteEnabled = false; profNo = dev.makeDepthStencilState(descriptor: z)!; z.depthCompareFunction = .always; profNada = dev.makeDepthStencilState(descriptor: z)!; super.init() }
   /// Una superficie por lienzo 3D: su capa y su imagen en alta gama.
   #if targetEnvironment(simulator)
-  // Contar la presentación del drawable, no los callbacks de animación.
+  // Contar envíos de pantalla completados por Metal en el simulador.
   private(set) var presentadas = 0
   #endif
-  final class Sup { let capa = CAMetalLayer(), aca: Acabado; init(_ p: Pintor) { aca = Acabado(p.aca); capa.device = p.dev; capa.pixelFormat = .bgra8Unorm; capa.colorspace = Tinta.esp; capa.maximumDrawableCount = TurnosMetal.superficies; capa.actions = Capa.quieto; capa.anchorPoint = .zero } }
+  final class Sup {
+    let capa = CAMetalLayer(), aca: Acabado
+    let proxima = Proxima<CAMetalDrawable>()
+    private static let pedidos = DispatchQueue(label: "fiesta.superficie", qos: .userInteractive)
+    // nextDrawable puede esperar al compositor durante la apertura del
+    // tablero. Sólo se delega la petición, sin leer ni modificar la escena.
+    func anticipa() {
+      proxima.pide { [capa] fin in
+        Self.pedidos.async {
+          autoreleasepool {
+            #if targetEnvironment(simulator)
+            let inicio = CACurrentMediaTime()
+            #endif
+            let d = capa.nextDrawable()
+            #if targetEnvironment(simulator)
+            let demora = CACurrentMediaTime() - inicio
+            if demora > 0.05 { Bitacora.di("Superficie en segundo plano ms=\(Int(demora * 1000))") }
+            #endif
+            DispatchQueue.main.async { fin(d) }
+          }
+        }
+      }
+    }
+    init(_ p: Pintor) { aca = Acabado(p.aca); capa.device = p.dev; capa.pixelFormat = .bgra8Unorm; capa.colorspace = Tinta.esp; capa.maximumDrawableCount = TurnosMetal.superficies; capa.actions = Capa.quieto; capa.anchorPoint = .zero } }
   var sups: [Int: Sup] = [:], sombras: [MTLTexture] = []
   func capa(_ i: Int) -> CAMetalLayer { let s = Sup(self); sups[i] = s; return s.capa }
   func sombra(_ k: Int) -> MTLTexture { if k == 0 { return sViva }; while sombras.count < k { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 1024, height: 1024, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sombras.append(dev.makeTexture(descriptor: q)!) }; return sombras[k - 1] }
@@ -181,7 +225,7 @@ final class Pintor: NSObject {
   var sacadas: [(CALayer, CALayer, Int, CGPoint)] = []
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
     if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
-  func pausa(_ si: Bool) { _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
+  func pausa(_ si: Bool) { if si { for s in sups.values { s.proxima.retira() } }; _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
   /// Hora fija a la que la tele enseña cada cuadro: el juego avanza con ella aunque el trabajo tarde unas veces más y otras menos.
   private var costoGPU = 0.0
   var meta = 0.0, metaAntes = 0.0, periodo = 1 / 60.0; let cadencia = Cadencia()
@@ -200,6 +244,9 @@ final class Pintor: NSObject {
     m.med[6] = turnos.repetidas > 0 && !turnos.haySitio() ? 1 : 0
     let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
     let omitido = m.med[5] == 1
+    if !omitido {
+      for (i, s) in sups where s.proxima.activa && P[i] == nil { s.proxima.retira() }
+    }
     if P.isEmpty && !omitido { costoGPU = 0; finRepeticion(ya); return }
     // avanza ya atendió los mandos, audio, reloj y controles 2D. Si la GPU
     // está llena, no tocar la terna de uniformes, huesos ni superficies.
@@ -211,6 +258,21 @@ final class Pintor: NSObject {
       calidad.repetida()
       return
     }
+    // Una única toma completa del tablero puede esperar hasta el siguiente
+    // pulso. Conservar recortes, fotos y varias capas en el camino original.
+    var reservada: CAMetalDrawable?
+    if T.count == 1, let s = sups[T[0].nodo], m.med[7] == 1 || s.proxima.activa {
+      let tam = s.capa.drawableSize
+      guard let d = s.proxima.toma(), d.texture.width == Int(tam.width),
+            d.texture.height == Int(tam.height) else {
+        s.anticipa()
+        turnos.repite(ya)
+        Ritmo.uno.repetida = true
+        m.med[4] = 1
+        return
+      }
+      reservada = d
+    }
     finRepeticion(ya)
     guard let b = cola.makeCommandBuffer() else { m.med[4] = 1; Ritmo.uno.repetida = true; return }
     let (ub, hb) = m.memoria(T)
@@ -219,7 +281,14 @@ final class Pintor: NSObject {
     #endif
     for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0
       let e1 = CACurrentMediaTime()
-      let drawable = s.capa.nextDrawable()
+      // Una capa que cambia de tamaño o pasa a vista dividida puede
+      // tener un pedido anterior. Nunca pedir dos veces a esa misma capa.
+      let drawable: CAMetalDrawable?
+      if let d = reservada { drawable = d }
+      else if s.proxima.activa {
+        let d = s.proxima.toma(), tam = s.capa.drawableSize
+        drawable = d?.texture.width == Int(tam.width) && d?.texture.height == Int(tam.height) ? d : nil
+      } else { drawable = s.capa.nextDrawable() }
       registraEspera("pantalla", desde: e1)
       guard let d = drawable else { m.med[4] = 1; Ritmo.uno.repetida = true; continue }
       #if targetEnvironment(simulator)
@@ -240,6 +309,7 @@ final class Pintor: NSObject {
       if c.status == .error { Bitacora.di("Error de Metal al terminar el cuadro") }
       let g = c.gpuEndTime - c.gpuStartTime; if Ajustes.ya.medir == true { Medidor.uno.suma("efectos", g) }; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g); self?.costoGPU = g; self?.calidad.grafica(g) } }
     b.commit()
+    if reservada != nil && m.med[7] == 1 { sups[T[0].nodo]?.anticipa() }
     turnos.enviado { [b] in
       let estado = b.status
       return estado == .completed || estado == .error
