@@ -5,6 +5,7 @@
 - El recorrido de Kasuga en 14.1 siguió contando pasos sin dibujos nuevos. Fiesta.swift, Motor.swift y motor/dibujo.js consultan el estado real de los envíos de Metal y preparan las matrices pequeñas durante la carga.
 - Exportar reparte el dragón entre pulsos, adelanta sus estilos y prepara el regreso de ambas ruletas. PruebaFluidez y PruebaGuardado cubren saturación, interrupción del montaje y cadencia con y sin imágenes nuevas.
 - Primer pase de simulador con 60 fases completas. Se separa también la espera de la superficie de Metal del hilo de los mandos en el tablero.
+- Lienzo.swift, Motor.swift, motor/nav.js y Exportar/fluidez.py reutilizan fondos y retiran copias pendientes ya consumidas. Impulso, Pulso, Filo, Shuriken y Patio conservan el último dibujo completo de cada presentación.
 - Pendiente contrastar con el dispositivo físico, sobre todo la salida de las ruletas y los tres dados. Codex coordina TestFlight en codex/tele-continuidad15.
 
 ## 2027-01-01 · [PR #1113](https://github.com/bregmar/Kotodama/pull/1113) · Apple TV · Primera tirada y vuelta de las ruletas

@@ -28,6 +28,31 @@ const manda=(id,o)=>{const n=o.length;if(n>MF.length)MF=new Float64Array(n*2);if
 // Los dibujos esperan en cola: antes de que un lienzo cambie, se pintan los que ya lo habían copiado.
 const adelanta=e=>{const D=e._dep;if(D&&D.size){e._dep=null;for(const c of D)c._pinta()}},cumplida=(e,o)=>{if(o.usa)for(const x of o.usa){const D=(x._viejo||x)._dep;D&&D.delete(e)}};
 class Pincel { constructor(c){this.canvas=c;this.o=[];this.v={fillStyle:'#000',strokeStyle:'#000',lineWidth:1,globalAlpha:1,font:'10px sans-serif',textAlign:'start',textBaseline:'alphabetic',lineCap:'butt',lineJoin:'miter',globalCompositeOperation:'source-over',shadowColor:'#0000',shadowBlur:0,shadowOffsetX:0,shadowOffsetY:0,miterLimit:10,filter:'none',imageSmoothingEnabled:true};this.p=[]}
+  // Si hay una lectura, una copia o un cambio de tamaño, _pinta entrega
+  // primero la versión que se observó. No saltar instrucciones parciales.
+  cuadroCompletoTV(){
+    const cv=this.canvas, base=cv._viejo||cv, o=this.o;
+    if(base._dep?.size)adelanta(base);
+    if(this.o!==o || this.p.length)return;
+    if(o.inicioTV!==undefined&&o.anchoTV===cv.width&&o.altoTV===cv.height){
+      if(o.usa){
+        for(let i=o.usosTV;i<o.usa.length;i++){
+          const imagen=o.usa[i];
+          (imagen._viejo||imagen)._dep?.delete(cv);
+        }
+        o.usa.length=o.usosTV;
+        for(const imagen of o.usa){
+          const original=imagen._viejo||imagen;
+          (original._dep||(original._dep=new Set())).add(cv);
+        }
+      }
+      o.length=o.inicioTV;
+      this.v={...o.estiloTV};
+    }else{
+      o.inicioTV=o.length;o.usosTV=o.usa?.length||0;
+      o.anchoTV=cv.width;o.altoTV=cv.height;o.estiloTV={...this.v};
+    }
+  }
   createLinearGradient(...a){return {g:[0,...a],s:[],addColorStop(t,c){this.s.push([t,c])}}} createRadialGradient(...a){return {g:[1,...a],s:[],addColorStop(t,c){this.s.push([t,c])}}} createConicGradient(...a){return {g:[2,...a],s:[],addColorStop(t,c){this.s.push([t,c])}}}
   createPattern(im){im._pinta&&im._pinta();return {im:im._id||0,de:im}} measureText(t){return {width:midoTexto(this.v.font+'\n'+t,this.v.font,String(t)),actualBoundingBoxAscent:8,actualBoundingBoxDescent:2}}
   getImageData(x,y,w,h){this.canvas._pinta();return {data:new Uint8ClampedArray(nLee(this.canvas._id,x,y,w,h)),width:w,height:h}} createImageData(w,h){return {data:new Uint8ClampedArray(4*w*h),width:w,height:h}} putImageData(d,x,y){this.canvas._pinta();nPon(this.canvas._id,d.data,x,y,d.width,d.height);this.canvas._ver++} getLineDash(){return []} isPointInPath(){return false} }
@@ -39,7 +64,7 @@ for(const k of ['moveTo','lineTo','arc','ellipse','quadraticCurveTo','bezierCurv
 for(const k of ['fill','stroke','clip']){const f=Pincel.prototype[k];Pincel.prototype[k]=function(p,...a){if(p instanceof Path2D){this.beginPath();for(const [m,b] of p.l)this[m](...b);return f.call(this,...a)}return f.call(this,p,...a)}}
 for(const k in EST)Object.defineProperty(Pincel.prototype,k,{get(){return this.v[k]},set(x){this.v[k]=x;if(x&&x.g)this.o.push(EST[k],3,'g',x.g,x.s);else if(x&&x.im!==undefined)this.o.push(EST[k],2,'p',x.im);else this.o.push(EST[k],1,x)}});
 var HTML={},nodo=t=>{const e={tagName:t,nodeName:String(t).toUpperCase(),get parentElement(){return this._p||(this._p=nodo('div'))},get parentNode(){return this.parentElement},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],isConnected:true,offsetWidth:100,offsetHeight:40,clientWidth:1920,clientHeight:1080,classList:{add(){},remove(){},toggle(){},contains:()=>false},appendChild(c){this.children.push(c);return c},append(){},prepend(){},insertBefore(c){return c},remove(){},addEventListener(){},removeEventListener(){},setAttribute(){},getAttribute:()=>null,removeAttribute(){},querySelector:()=>nodo('i'),querySelectorAll:()=>[],getBoundingClientRect:()=>({left:0,top:0,width:100,height:40,right:100,bottom:40}),closest:()=>null,animate:()=>({finished:Promise.resolve(),cancel(){},play(){}}),focus(){},cloneNode:()=>nodo(t),toDataURL:()=>''};let h='';Object.defineProperty(e,'innerHTML',{get:()=>h,set:v=>{h=v}});
-  if(t==='canvas'){let w=300,al=150;e._id=++LID;e._ver=0;LIBERA.mira(e,3,e._id);Object.defineProperty(e,'width',{get:()=>w,set:v=>{w=v|0;e._listo=false}});Object.defineProperty(e,'height',{get:()=>al,set:v=>{al=v|0;e._listo=false}});e.getContext=k=>/2d/.test(k)?e._c||(e._c=new Pincel(e)):null;e._pinta=()=>{if(e._dep&&(!e._listo||e._c&&e._c.o.length))adelanta(e);if(!e._listo){nLienzo(e._id,w,al);e._listo=true}if(e._c&&e._c.o.length){const o=e._c.o;manda(e._id,o);e._c.o=[];e._ver++;cumplida(e,o)}}}else if(t==='img'){const E={};e.addEventListener=(n,f)=>{(E[n]=E[n]||[]).push(f)};e.removeEventListener=(n,f)=>{E[n]=(E[n]||[]).filter(x=>x!==f)};let r='';Object.defineProperty(e,'src',{get:()=>r,set:v=>{r=v;const m=nImg(++LID,String(v));if(m&&m[0]){e._id=LID;e._ver=1;LIBERA.mira(e,3,e._id);e._pinta=()=>{};e.width=e.naturalWidth=m[0];e.height=e.naturalHeight=m[1];e.complete=true}Promise.resolve().then(()=>{const ev={type:e._id?'load':'error',target:e};e['on'+ev.type]&&e['on'+ev.type](ev);(E[ev.type]||[]).slice().forEach(f=>f.call(e,ev))})}});e.decode=()=>Promise.resolve()}else{e.width=300;e.height=150} return e};
+  if(t==='canvas'){let w=300,al=150;e._id=++LID;e._ver=0;LIBERA.mira(e,3,e._id);Object.defineProperty(e,'width',{get:()=>w,set:v=>{w=v|0;e._listo=false}});Object.defineProperty(e,'height',{get:()=>al,set:v=>{al=v|0;e._listo=false}});e.getContext=k=>/2d/.test(k)?e._c||(e._c=new Pincel(e)):null;e._pinta=()=>{if(e._dep&&(!e._listo||e._c&&e._c.o.length))adelanta(e);if(!e._listo){nLienzo(e._id,w,al);e._listo=true}if(e._c&&e._c.o.length){const o=e._c.o;manda(e._id,o);e._c.o=[];e._ver++;cumplida(e._c.canvas,o)}}}else if(t==='img'){const E={};e.addEventListener=(n,f)=>{(E[n]=E[n]||[]).push(f)};e.removeEventListener=(n,f)=>{E[n]=(E[n]||[]).filter(x=>x!==f)};let r='';Object.defineProperty(e,'src',{get:()=>r,set:v=>{r=v;const m=nImg(++LID,String(v));if(m&&m[0]){e._id=LID;e._ver=1;LIBERA.mira(e,3,e._id);e._pinta=()=>{};e.width=e.naturalWidth=m[0];e.height=e.naturalHeight=m[1];e.complete=true}Promise.resolve().then(()=>{const ev={type:e._id?'load':'error',target:e};e['on'+ev.type]&&e['on'+ev.type](ev);(E[ev.type]||[]).slice().forEach(f=>f.call(e,ev))})}});e.decode=()=>Promise.resolve()}else{e.width=300;e.height=150} return e};
 document={createElement:nodo,createElementNS:(n,t)=>nodo(t),getElementById:()=>nodo('div'),querySelector:()=>nodo('div'),querySelectorAll:()=>[],addEventListener(){},removeEventListener(){},body:nodo('body'),head:nodo('head'),documentElement:nodo('html'),hidden:false,fonts:{ready:Promise.resolve(),load:()=>Promise.resolve()},createTextNode:()=>nodo('#')};
 Image=function(){return nodo('img')}; const _di=n=>(...a)=>nDi(n+a.map(x=>x&&x.stack?x+' '+x.stack.split('\n').slice(0,3).join(' < '):typeof x==='object'?JSON.stringify(x):x).join(' ')); console={log(){},warn(){},error:_di('ERROR '),info(){},debug(){}};
 fetch=u=>{u=String(u).split('?')[0];const a=nArchivo(u);if(!a)return Promise.resolve({ok:false,status:404});const t=()=>new TextDecoder().decode(new Uint8Array(a));return Promise.resolve({ok:true,status:200,headers:{get:()=>null},arrayBuffer:()=>Promise.resolve(a),text:()=>Promise.resolve(t()),json:()=>Promise.resolve(JSON.parse(t()))})};

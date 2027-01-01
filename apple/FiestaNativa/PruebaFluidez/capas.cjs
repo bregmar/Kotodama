@@ -219,3 +219,34 @@ if(dib.includes('retornoRuletaTV')){
   h.tomaDe=toma;
   console.log('Sólo la vista completa del tablero anticipa su superficie.');
 }
+// Tres pulsos en una presentación de la tele. La instalación del lienzo
+// sigue una sola vez y se conservan lecturas, copias y redimensionados.
+{
+  const recibidos=[];
+  h.LIBERA.mira=()=>{};h.nLienzo=()=>{};h.nTexto=()=>{};
+  h.nPinta=(id,m,n)=>recibidos.push([id,...m.slice(0,n)]);
+  const lienzo=()=>h.document.createElement('canvas').getContext('2d');
+  const c=lienzo(),estable=lienzo(),viejo=lienzo(),final=lienzo(),lector=lienzo();
+  const dibujar=(x,img)=>{
+    c.cuadroCompletoTV();
+    c.save();c.translate(x,1);c.drawImage(img.canvas,4,7);c.restore();
+  };
+  c.scale(2,2);c.drawImage(estable.canvas,0,0);
+  dibujar(41,viejo);dibujar(42,viejo);dibujar(43,final);
+  assert.equal(viejo.canvas._viejo._dep.size,0);
+  assert(estable.canvas._viejo._dep.has(c.canvas));
+  assert(final.canvas._viejo._dep.has(c.canvas));
+  c.canvas._pinta();
+  const ultimo=recibidos.at(-1);
+  assert.deepEqual(ultimo,[c.canvas._id,21,2,2,2,27,3,estable.canvas._id,0,0,17,0,19,2,43,1,27,3,final.canvas._id,4,7,18,0]);
+  assert.equal(final.canvas._viejo._dep.size,0);
+  dibujar(44,final);
+  lector.drawImage(c.canvas,0,0);
+  dibujar(45,final);
+  assert.deepEqual(recibidos.slice(-2).map(x=>x[0]),[c.canvas._id,lector.canvas._id]);
+  assert(recibidos.at(-2).includes(44));
+  c.canvas._pinta();assert(recibidos.at(-1).includes(45));
+  dibujar(51,estable);c.canvas.width+=1;dibujar(52,final);c.canvas._pinta();
+  assert(recibidos.at(-1).includes(51)&&recibidos.at(-1).includes(52));
+  console.log('Lienzo · 3 dibujos en 1 presentación, lecturas y tamaños conservados.');
+}

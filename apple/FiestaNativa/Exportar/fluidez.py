@@ -138,3 +138,20 @@ v('fiesta-ruleta.js', "root.classList.add('card'); await sleep(350);",
   '''root.classList.add('card');
       if(S.st)S.st.retornoTV={capa:root,desde:performance.now()+(human?125:1610)};
       await sleep(350);''')
+
+# El reloj puede avanzar varias veces antes de una presentación. Conservar
+# sólo el último dibujo completo de los lienzos que sustituyen todo el área.
+# Los fondos, la escala, las zonas exteriores y los textos iniciales quedan
+# fuera del bloque que se sustituye.
+for juego, inicio, nombre in (
+    ('impulso', '    g.setTransform(k,0,0,k,0,0);', 'g'),
+    ('shuriken', '    g.setTransform(k,0,0,k,0,0);', 'g'),
+    ('pulso', '      marcas.forEach(a=>{', 'c'),
+    ('filo', '    function pintar(){\n      medir();', 'c'),
+    ('patio', 'function dibujar(c,q,bg){', 'c'),
+):
+    senal = nombre+'.cuadroCompletoTV?.();'
+    if juego in ('filo','patio'):
+        v('fiesta-'+juego+'.js', inicio, inicio+'\n      '+senal)
+    else:
+        v('fiesta-'+juego+'.js', inicio, '    '+senal+'\n'+inicio)

@@ -301,6 +301,8 @@ La 14.1 ya está en el grupo interno. En Kasuga el reloj seguía avanzando sin d
 
 El primer pase completó las 60 fases, pero quedaban esperas de nextDrawable al entrar. La siguiente revisión pide una superficie del tablero por adelantado en otra cola. El hilo principal conserva la cámara, las poses y el envío. Si se pausa o cambia el tamaño se descarta la superficie antigua.
 
+Los lienzos 2D de Impulso, Shuriken, Pulso, Filo y Patio pueden sustituir el dibujo anterior si aún no se ha consumido. Se conserva la escala y la preparación inicial. Las lecturas y dependencias fuerzan la copia. Comparar el tiempo de página de los mismos juegos en repaso.txt. Esa prueba adelanta tres pulsos por presentación, así que no interpretar el ahorro como FPS reales.
+
 Codex gestiona el envío de esta rama de tvOS. Consultar Actions y el grupo antes de enviar otra compilación. Queda la validación de la partida larga en el Apple TV físico.
 
 ## Lo que hay que saber primero
