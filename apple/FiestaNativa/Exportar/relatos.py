@@ -88,6 +88,10 @@ editar('caras',
     despues('if(recibo?.propio && recibo.pierde && !CL)bl=Math.max(bl,recibo.parpado||0);','\n          if(cierreTV&&!CL)bl=Math.max(bl,cierreTV);'))
 editar('fiesta-anim',
     ("'brote', 'hoja', 'penacho', 'moño', 'plumas']", "'brote', 'hoja', 'penacho', 'moño', 'plumas','bigotes','bigoteL','bigoteR']"),
+    # Son funciones hermanas. El resorte de orejas y mangas recibe la
+    # postura actual incluso si el mezclador saltó su actualización.
+    despues('  const seguir = (dt,pie,mirada) => {\n    if (!detalles.length) return;',
+          '\n    const poseTV=ficha?.escenaTV;\n    const pecheraTV=(poseTV?.pecho||0)+(ficha?.pendienteTV||0);'),
     antes('    const inclina=vaiven*DEG*peso*(apoyo+.17*Math.sin(fase-.42));',
           '    const poseTV=ficha?.escenaTV, pecheraTV=(poseTV?.pecho||0)+(ficha?.pendienteTV||0);\n'),
     ('if (pecho && (Math.abs(gesto?.pecho)>.0001 || peso>.0001))','if (pecho && (Math.abs(gesto?.pecho)>.0001 || peso>.0001 || Math.abs(pecheraTV)>.0001))'),

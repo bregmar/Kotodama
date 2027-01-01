@@ -57,7 +57,8 @@ editar('caras',
     ('cl((mirada?.alto || 0) * (miraDeCerca?', 'cl((vidaTV?.pupila||0)+(mirada?.alto || 0) * (miraDeCerca?'),
     ('oro.z += (reflejo-oro.z)', 'oro.z += (Math.max(reflejo,.54*(vidaTV?.brillo||0))-oro.z)'))
 editar('fiesta-anim',
-    ('pecheraTV=(poseTV?.pecho||0)', 'vidaTV=ficha?.latidoTV,pecheraTV=(vidaTV?.pecho||0)+(poseTV?.pecho||0)'),
+    ('const poseTV=ficha?.escenaTV, pecheraTV=', 'const poseTV=ficha?.escenaTV, vidaTV=ficha?.latidoTV, pecheraTV=(vidaTV?.pecho||0)+'),
+    ('const poseTV=ficha?.escenaTV;\n    const pecheraTV=', 'const poseTV=ficha?.escenaTV, vidaTV=ficha?.latidoTV;\n    const pecheraTV=(vidaTV?.pecho||0)+'),
     ('lado*(poseTV?.oreja||0)','lado*((poseTV?.oreja||0)+(vidaTV?.oreja||0))'),
     ('(poseTV?.cola||0)+.85*punta','(poseTV?.cola||0)+(vidaTV?.cola||0)+.85*punta'),
     antes('      pieza.giro += (meta - pieza.giro)', '''      if(vidaTV && pausa && !firme && !recibe && !listo && !baja && !habla &&

@@ -109,6 +109,36 @@ async function gestos(){
   }
   console.log('Actores TV · 19 perfiles, '+cuadros+' cuadros a 15, 30 y 60 Hz, cierre y miradas en los 19 retratos, sin restos al salir.');
 }
+// El resorte que acompaña la cara se ejecuta después de tick y fuera de
+// su ámbito. Probar el código exportado también sin una postura anterior.
+function probarDetalle(){
+  const h=vm.createContext({console,TextEncoder,TextDecoder,URL,localStorage:{},K:{games:{}},matchMedia:()=>({matches:false})});
+  const ejecutar=s=>vm.runInContext(s,h);
+  ejecutar('var window=this,self=this;');
+  for(const f of ['three','fiesta-anim','latidos'])ejecutar(leer(f));
+  const G=h.K.games;
+  const T=h.THREE, ficha=new T.Group(), pivote=new T.Group(), m=new T.Group();
+  ficha.add(pivote);pivote.add(m);ficha.userData.pj='neko';
+  const detalles=['earL','earR','cola','plumas','mangas','brote','bigoteL','bigoteR'];
+  m.morphTargetDictionary=Object.fromEntries(detalles.map((n,i)=>['cara_'+n,i]));
+  m.morphTargetInfluences=detalles.map(()=>0);
+  const pose=G.FZ_ANIM.porte(m,'neko',{});
+  pose.seguir(1/60);
+  assert(m.morphTargetInfluences.every(v=>v===0));
+  G.FZ_LATIDOS.decir(ficha,'triunfo');
+  const vistos=new Set();
+  for(let i=0;i<120;i++){
+    G.FZ_LATIDOS.cuadro(ficha,1/60,true,false,0,0,0,false);
+    m.morphTargetInfluences.fill(0);
+    pose.seguir(1/60);
+    m.morphTargetInfluences.forEach((v,j)=>{
+      assert(Number.isFinite(v)&&Math.abs(v)<=1);
+      if(Math.abs(v)>.001)vistos.add(detalles[j]);
+    });
+  }
+  for(const canal of detalles.slice(0,5))assert(vistos.has(canal),canal);
+  console.log('Movimiento secundario · orejas, cola, plumas y mangas con y sin gesto previo.');
+}
 let terminado=false;
-duelos().then(gestos).then(()=>terminado=true).catch(e=>{console.error(e);process.exitCode=1});
+duelos().then(gestos).then(probarDetalle).then(()=>terminado=true).catch(e=>{console.error(e);process.exitCode=1});
 process.on('beforeExit',()=>{if(!terminado&&!process.exitCode)throw Error('Una elección quedó pendiente')});
