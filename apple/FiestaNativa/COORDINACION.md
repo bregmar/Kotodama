@@ -257,6 +257,12 @@ Exportar/revisa.sh terminó en BIEN con 228 guiones. En Chromium se jugaron las 
 - El álbum, el selector y el sorteo comparten los dieciocho personajes. Se respetan los registros anteriores. Nuevas tiras de celebración a partir de los modelos propios de Kappa, Tengu y Ryūjin. Las tarjetas usan nombres breves y la ficha muestra el completo.
 - Pasaron la exportación de 227 guiones y las pruebas de guardado, incluida la de los 18 personajes. Capturas de la sala exportada en Chromium. Falta comprobar en el Apple TV el foco con cuatro mandos y la aparición de varios premios tras el podio.
 
+### PR #1108 · Apple TV · Explicar las ventajas de viaje en el álbum y al elegir
+
+- Cada ficha de personaje incluye el nombre de su desplazamiento, la acción que adelanta una ficha y la frecuencia. La selección muestra la condición por jugador y cuándo llega la reserva. Ambas pantallas leen la misma regla que el tablero. No cambian las cantidades ni se crean nuevos premios.
+- El álbum permite consultar la ventaja al buscar cómo conseguir a cada personaje. Hakuryū conserva su secreto hasta obtenerlo. Se oculta el recuadro si las ventajas están desactivadas.
+- Comprobados los 18 personajes en español e inglés antes y después del desbloqueo y las cuatro placas simultáneas con mandos simulados. Las capturas corresponden a Chromium a 1280 por 720. La prueba de viaje abarca 1800 partidas simuladas en diez tableros, guardado, pago único y 2500 pasos adicionales. Queda examinar la lectura a distancia en la tele física.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

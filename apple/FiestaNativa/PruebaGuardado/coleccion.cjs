@@ -40,3 +40,23 @@ m.clear();
 K.state.profiles={j1:{stamps:[{kind:'fiesta',temple:'kinkakuji'}],fiesta:{top2:[0],pjSeen:['neko','fantasma']}}};
 assert.deepEqual(lista().sort(),[...base,'grulla','fenix','neko'].sort());
 console.log('Álbum TV · 4 iniciales, 10 tableros, 3 logros y un secreto. Se conservan los descubrimientos de la familia.');
+require(path.join(d,'huellas.js'));
+const H=G.FZ_HUELLAS;
+assert.deepEqual(Object.keys(H.encargo).sort(),Object.keys(selector.PJ).sort());
+for(const en of [false,true]){
+  global.KFJ={en};
+  const tipos=new Set();
+  for(const id of Object.keys(selector.PJ)){
+    const detalle=H.ficha(id);
+    assert.ok(detalle.condicion.includes(en?'+1 coin':'+1 ficha'));
+    assert.ok(detalle.condicion.toLowerCase().includes(H.texto(id).slice(3).toLowerCase()));
+    assert.ok(detalle.limite.includes('5'));
+    tipos.add(detalle.nombre);
+  }
+  assert.equal(tipos.size,18);
+  assert.ok(H.regla().includes('5'));
+}
+localStorage.kFzVentajas='0';
+assert.equal(H.ficha('samurai'),null);
+assert.equal(H.texto('samurai'),'');
+console.log('Ventajas de viaje · 18 condiciones ES/EN, ayuda al elegir y modo sin ventajas.');

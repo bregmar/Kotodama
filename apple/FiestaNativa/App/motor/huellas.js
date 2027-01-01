@@ -3,28 +3,41 @@
 (()=>{
 'use strict';
 const G=K.games;
+// La ficha y las cuatro placas leen el mismo encargo que abre el turno.
+// Las dos primeras frases han de caber junto a la marca de confirmado.
 const encargo={
-  raijin: ['seis','al sacar 6','roll 6'],
-  ryu: ['puente','al cruzar un puente','cross a bridge'],
-  kappa: ['blue','al caer en azul','land on blue'],
-  tengu: ['cruce','al elegir camino','choose a path'],
-  grulla: ['libre','en azul a solas','blue tile alone'],
-  fenix: ['perdida','al perder fichas','lose coins'],
-  buda: ['templo','al visitar el templo','visit a shrine'],
-  geisha: ['compra','al comprar un objeto','buy an item'],
-  kodama: ['desvio','al tomar un desvío','take a detour'],
-  monje: ['uno','al sacar 1','roll 1'],
-  kitsune: ['portal','al usar un portal','use a portal'],
-  neko: ['visita','al visitar a un rival','visit a rival'],
-  samurai: ['duelo','al disputar un duelo','play a duel'],
-  zumian: ['peaje','al pagar peaje','pay a toll'],
-  inoshishi: ['largo','al dar cinco pasos','walk five steps'],
-  komaa: ['adelanta','al pasar a un rival','pass a rival'],
-  komaun: ['red','al caer en rojo','land on red'],
-  hakuryu: ['estrella','al pasar una estrella','pass a star']
+  raijin: ['seis','al sacar 6','roll a 6','Nube de trueno','Thundercloud'],
+  ryu: ['puente','al cruzar un puente','cross a bridge','Cresta de la ola','Wave rider'],
+  kappa: ['blue','al caer en azul','land on blue','Nube de lluvia','Rain cloud'],
+  tengu: ['cruce','al elegir camino','choose a path','Vuelo del viento','Wind rider'],
+  grulla: ['libre','en azul a solas','land alone on blue','Alas de papel','Paper wings'],
+  fenix: ['perdida','al perder fichas','lose coins','Vuelo de fuego','Flame flight'],
+  buda: ['templo','al visitar el templo','visit a shrine','Pasos de loto','Lotus steps'],
+  geisha: ['compra','al comprar un objeto','buy an item','Pasos de cerezo','Cherry blossom steps'],
+  kodama: ['desvio','al tomar un desvío','take a detour','Brote del bosque','Forest sprout'],
+  monje: ['uno','al sacar 1','roll a 1','Nube dorada','Golden cloud'],
+  kitsune: ['portal','al usar un portal','use a portal','Fuego de zorro','Foxfire'],
+  neko: ['visita','al caer con un rival','land with a rival','Salto felino','Cat leap'],
+  samurai: ['duelo','al jugar un duelo','play a duel','Paso de samurái','Samurai stride'],
+  zumian: ['peaje','al pagar un peaje','pay a toll','Pisada de sumo','Sumo stomp'],
+  inoshishi: ['largo','al dar 5 pasos o más','take 5 or more steps','Trote de jabalí','Boar trot'],
+  komaa: ['adelanta','al pasar a un rival','pass a rival','Galope de león','Lion gallop'],
+  komaun: ['red','al caer en rojo','land on red','Paso del guardián','Guardian stride'],
+  hakuryu: ['estrella','al pasar una estrella','pass a star','Vuelo celeste','Sky flight']
 };
 const activo=()=>window.localStorage?.kFzVentajas!=='0';
 const texto=id=>activo()&&encargo[id]?'+1 '+encargo[id][window.KFJ?.en?2:1]:'';
+const regla=()=>window.KFJ?.en?'One coin per 5 rounds. Get it early or on round 3.':
+  'Una ficha cada 5 rondas. Adelántala o cóbrala en la tercera.';
+function ficha(id){
+  const condicion=texto(id);
+  if(!condicion)return null;
+  const en=!!window.KFJ?.en;
+  const pista=encargo[id][en?2:1];
+  return {nombre:encargo[id][en?4:3],condicion:en?pista[0].toUpperCase()+pista.slice(1)+' · +1 coin':'+1 ficha '+pista,limite:en?
+    'Once per 5 rounds. If you miss it, the coin arrives in round 3 or on the last round if sooner.':
+    'Una ficha por cada 5 rondas. Si no la ganas antes, cobras en la tercera o al final de la partida.'};
+}
 const turnos=new WeakMap(),puentes=new WeakMap();
 function puente(S,a,b){
   let vias=puentes.get(S);
@@ -176,5 +189,5 @@ function marcar(S,at,id){
   o.rotation.y=q.angulo;o.visible=true;
   if(o===q.agua)o.material.opacity=0;else o.material.uniforms.uI.value=0;
 }
-G.FZ_HUELLAS={texto,encargo,puente,abrir,dado,paso,evento,cerrar};
+G.FZ_HUELLAS={texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};
 })();

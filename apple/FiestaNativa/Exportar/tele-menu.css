@@ -363,6 +363,17 @@
 .estHoja small{top:242px;color:#a43a2a;font-size:21px}
 .estHoja h2{top:275px;font-size:30px;line-height:32px}
 .estHoja p{top:350px;text-align:left;font-size:21px;font-weight:600;line-height:26px}
+.estHoja.conDon{height:597px}
+.estHoja.conDon img{top:12px;height:154px}
+.estHoja.conDon small{top:168px;font-size:18px}
+.estHoja.conDon h2{top:193px;font-size:27px}
+.estHoja.conDon p{top:241px;font-size:20px;line-height:24px}
+.estHoja .estViaje{position:absolute;left:16px;right:16px;bottom:16px;height:157px;border-radius:24px;background:#19365a;color:#fff7e4}
+.estHoja .estViaje[hidden]{display:none}
+.estViaje b,.estViaje strong,.estViaje div{position:absolute;left:12px;right:12px;text-align:center}
+.estViaje b{top:10px;font-size:20px;line-height:24px;color:#8de8e0}
+.estViaje strong{top:36px;font-size:23px;line-height:32px;color:#ffda77}
+.estViaje div{top:76px;font-size:18px;line-height:22px;font-weight:600}
 .estampas #bk,.estampas #ok{position:absolute;left:64px;top:605px;width:212px;height:53px;font-size:26px}
 .estPremio{background:radial-gradient(circle at 50% 44%,#c35239,#7c2442 61%,#391e46);text-align:center}
 .estPremio h1,.estPremio h2,.estPremio p{position:absolute;left:0;width:100%;text-align:center}

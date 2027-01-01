@@ -128,13 +128,21 @@ function sala(mapas){
   });
   panel.innerHTML='<h1>'+cabecera+'</h1><strong class="estCuenta">'+marca+' / '+piezas.length+'</strong>'+
     '<div class="estRej'+(mapas?' sitios':'')+'">'+fotos.join('')+'</div>'+
-    '<div class="estHoja"><img alt=""><small></small><h2></h2><p></p></div>'+
+    '<div class="estHoja"><img alt=""><small></small><h2></h2><p></p><div class="estViaje" hidden><b></b><strong></strong><div></div></div></div>'+
     '<button id="bk">'+L('Volver','Back')+'</button>';
   document.body.appendChild(panel);
   const tarjetas=Array.from(panel.querySelectorAll('.estFicha')),hoja=panel.querySelector('.estHoja');
+  const viaje=hoja.querySelector('.estViaje');
   const ver=i=>{
     const n=piezas[i],b=mapas?todas[i]:todas.find(m=>rutas[m.id]?.[0]===n);
     const abierta=mapas?hechas.has(n):libres.has(n),ultra=!abierta&&n==='hakuryu';
+    // Mostrar la ventaja antes de desbloquearlo, sin dar pistas del dragón.
+    const don=!mapas&&!ultra&&G.FZ_HUELLAS?.ficha(n);
+    hoja.classList.toggle('conDon',!!don);
+    viaje.hidden=!don;
+    viaje.querySelector('b').textContent=don?don.nombre:'';
+    viaje.querySelector('strong').textContent=don?don.condicion:'';
+    viaje.querySelector('div').textContent=don?don.limite:'';
     const im=hoja.querySelector('img');
     im.hidden=ultra;
     if(!ultra)im.src=mapas?G.FZ_VISTA_MAPA(i):abierta?foto(n):tinta(n);
