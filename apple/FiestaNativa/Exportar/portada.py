@@ -68,3 +68,4 @@ v('fiesta.js',
 import subprocess
 subprocess.run([sys.executable,os.path.join(os.path.dirname(__file__),'sorteo.py'),D],check=True)
 subprocess.run([sys.executable,os.path.join(os.path.dirname(__file__),'independiente.py'),D],check=True)
+subprocess.run([sys.executable,os.path.join(os.path.dirname(__file__),'kabuki.py'),D],check=True)

@@ -1,11 +1,11 @@
-// Comprobar la lista de destinos con las diez topologías del paquete.
+// Comprobar la lista de destinos con las once topologías del paquete.
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const raiz=path.resolve(process.argv[2]);
 global.window=global;global.K={games:{}};global.localStorage={};
 global.document={getElementById(){},addEventListener(){},head:{appendChild(){}},createElement(){return {}}};
 require('../../../vendor/three.js');
 for(const f of fs.readFileSync(path.join(raiz,'guiones.txt'),'utf8').split('\n')){
-  if(/^(fiesta-(boards|jizo|scene|scene2|noche|shibuya|nara|mecanica)|postal|balizas)$/.test(f))
+  if(/^(fiesta-(boards|jizo|scene|scene2|noche|shibuya|nara|mecanica)|postal|kabuki|balizas)$/.test(f))
     require(path.join(raiz,f+'.js'));
 }
 // Usar las mallas y los tamaños reales sin rasterizar en Node.
@@ -13,7 +13,7 @@ const ctx=new Proxy({},{get:()=>()=>({addColorStop(){}})});
 document.createElement=()=>({getContext:()=>ctx});
 require(path.join(raiz,'fiesta-daruma3d.js'));
 const G=K.games;
-assert.equal(G.FZ_BOARDS.length,10);
+assert.equal(G.FZ_BOARDS.length,11);
 for(const [bi,b] of G.FZ_BOARDS.entries()){
   const {N,shrine}=G.FZ_LAYOUT[bi]();
   const s={bi,shrineAt:shrine,nodes:N,pl:[{}],round:1,mec:{}};
@@ -47,4 +47,4 @@ for(const [bi,b] of G.FZ_BOARDS.entries()){
     assert.equal(s.board.children.length,1);
   }else assert.equal(metas.length,1);
 }
-console.log('Destinos de diez planos, postal antigua y carrera correctos.');
+console.log('Destinos de once planos, postal antigua y carrera correctos.');

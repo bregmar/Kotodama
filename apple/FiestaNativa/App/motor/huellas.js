@@ -6,6 +6,7 @@ const G=K.games;
 // La ficha y las cuatro placas leen el mismo encargo que abre el turno.
 // Las dos primeras frases han de caber junto a la marca de confirmado.
 const encargo={
+  kabukimaru:['aplauso','al ganar un minijuego','win a minigame','Paso de tinta','Ink steps'],
   raijin: ['seis','al sacar 6','roll a 6','Nube de trueno','Thundercloud'],
   ryu: ['puente','al cruzar un puente','cross a bridge','Cresta de la ola','Wave rider'],
   kappa: ['blue','al caer en azul','land on blue','Nube de lluvia','Rain cloud'],
@@ -189,5 +190,14 @@ function marcar(S,at,id){
   o.rotation.y=q.angulo;o.visible=true;
   if(o===q.agua)o.material.opacity=0;else o.material.uniforms.uI.value=0;
 }
-G.FZ_HUELLAS={texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};
+function aplauso(S,antes,addF){
+  if(!activo())return;
+  const bloque=Math.ceil(S.round/5);
+  S.pl.forEach((p,i)=>{
+    if(p.c?.pj!=='kabukimaru'||p.viajeCobrado>=bloque||!(p.sx.mini1>antes[i]))return;
+    p.viajeCobrado=bloque;
+    addF(i,1,null,window.KFJ?.en?'Applause':'Aplausos');
+  });
+}
+G.FZ_HUELLAS={aplauso,texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};
 })();

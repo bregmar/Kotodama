@@ -39,7 +39,7 @@ diagnostico() {
   python3 apple/FiestaNativa/PruebaFluidez/diagnostico.py "$inicio" RUTA "$sim" "$f"
 }
 fallos=0
-for ((bi=lote; bi<10; bi+=2)); do
+for ((bi=lote; bi<11; bi+=2)); do
   f="$salida/ruta-$bi.txt"
   j=$(sed "s/bi = TABLERO/bi = $bi/;s|^ *//.*||" apple/FiestaNativa/PruebaFluidez/recorrido.js)
   # Tras cerrar un proceso el simulador puede dejar el siguiente en segundo plano.
