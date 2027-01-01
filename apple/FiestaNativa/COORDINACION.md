@@ -311,6 +311,10 @@ Kasuga se atascó en 53115953608 en los dados y en el segundo intento al andar. 
 
 Codex gestiona el envío de esta rama de tvOS. Consultar Actions y el grupo antes de enviar otra compilación. Queda la validación de la partida larga en el Apple TV físico.
 
+### PR #1115 · 2027-01-01 · Selector y controles de rondas
+
+Sobre #1114. En elige.js el personaje confirmado sigue en marcha. Separé las ayudas de Arcade en sorteo.js y sorteo.css, y quité los premios antiguos por duración en independiente.py. Revisé los dos idiomas y la salida en Chromium. Exportación BIEN con 227 guiones. Queda verificar el ciclo y los mandos en el aparato.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

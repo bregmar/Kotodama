@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1115](https://github.com/bregmar/Kotodama/pull/1115) · Apple TV · Selector y controles de rondas
+
+Sobre #1114. En elige.js el personaje confirmado sigue en marcha. Separé las ayudas de Arcade en sorteo.js y sorteo.css, y quité los premios antiguos por duración en independiente.py. Revisé los dos idiomas y la salida en Chromium. Exportación BIEN con 227 guiones. Queda verificar el ciclo y los mandos en el aparato.
+
 ## 2027-01-01 · [PR #1114](https://github.com/bregmar/Kotodama/pull/1114) · Apple TV · Continuidad de la imagen
 
 - El recorrido de Kasuga en 14.1 siguió contando pasos sin dibujos nuevos. Fiesta.swift, Motor.swift y motor/dibujo.js consultan el estado real de los envíos de Metal y preparan las matrices pequeñas durante la carga.
