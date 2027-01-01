@@ -151,6 +151,14 @@ final class TurnosMetal {
   private var grande = false
   private(set) var repetidas = 0
   private var inicio = 0.0
+  private var comprobado = false
+  // Sólo una sonda tras una espera larga. No necesita dibujo, superficie
+  // ni memoria del juego. Nunca da por terminado el cuadro que espera.
+  func comprobar(_ ahora: Double) -> Bool {
+    guard !comprobado, !pendientes.isEmpty, repetidas > 0, ahora - inicio >= 0.150 else { return false }
+    comprobado = true
+    return true
+  }
   func haySitio() -> Bool {
     while let primero = pendientes.first, primero() { pendientes.removeFirst() }
     if pendientes.isEmpty { grande = false }
@@ -176,6 +184,7 @@ final class TurnosMetal {
   func corta(_ ahora: Double) -> Double {
     guard repetidas > 0 else { return 0 }
     repetidas = 0
+    comprobado = false
     return max(0, ahora - inicio)
   }
 }
@@ -201,6 +210,21 @@ final class Pintor: NSObject {
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
     if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
   private var generacion: UInt64 = 0
+  private var sonda: MTLCommandBuffer?
+  // Un envío vacío en la misma cola fuerza el avance de las órdenes
+  // pendientes sin solicitar una segunda imagen de la pantalla.
+  private func compruebaCola(_ ahora: Double) {
+    if let previa = sonda {
+      guard previa.status == .completed || previa.status == .error else { return }
+      sonda = nil
+    }
+    guard turnos.comprobar(ahora), let b = cola.makeCommandBuffer() else { return }
+    sonda = b
+    b.addCompletedHandler { [weak self] _ in
+      DispatchQueue.main.async { [weak self] in self?.entrega() }
+    }
+    b.commit()
+  }
   func pausa(_ si: Bool) { if si { generacion &+= 1 }; _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
   /// Hora fija a la que la tele enseña cada cuadro: el juego avanza con ella aunque el trabajo tarde unas veces más y otras menos.
   private var costoGPU = 0.0
@@ -218,7 +242,7 @@ final class Pintor: NSObject {
     // Actualizar la señal cada pulso. Nunca depender de un resultado
     // anterior de JavaScript para volver a intentar el dibujo.
     m.med[6] = turnos.repetidas > 0 && !turnos.haySitio() ? 1 : 0
-    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
+    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); m.subeTexturas(); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
     let omitido = m.med[5] == 1
     if P.isEmpty && !omitido { costoGPU = 0; finRepeticion(ya); return }
     // avanza ya atendió los mandos, audio, reloj y controles 2D. Si la GPU
@@ -229,6 +253,7 @@ final class Pintor: NSObject {
       Ritmo.uno.repetida = true
       costoGPU = max(costoGPU, periodo * 2)
       calidad.repetida()
+      compruebaCola(ya)
       return
     }
     finRepeticion(ya)

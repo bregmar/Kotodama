@@ -21,6 +21,12 @@ for(const activar of [false,true]){
     assert.equal(lotes[n][9999],4999);
     R.cuadro();assert.deepEqual([...lotes[n+1]],[2,86]);
   }
+  const antes=lotes.length;
+  R.ya(2,81);R.cuadro();
+  R.reutiliza(81);R.ya(2,81);R.ya(2,81);R.ya(2,82);R.ya(1,82);
+  R.cuadro();R.reutiliza(82);R.cuadro();
+  assert.equal(lotes.length,antes);
+  R.cuadro();assert.deepEqual([...lotes.at(-1)],[2,81,1,82]);
   if(!activar)continue;
   const d=leer('dibujo');
   vm.runInContext('var AHORA=1,CUA=1,NH=0,HUE=new Float32Array(4096*16),nInversas=()=>{};'+

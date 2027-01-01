@@ -16,6 +16,19 @@ sed -n '/^final class Calidad /,/^\/\/\/ El dibujante:/p' Fiesta.swift
 cat <<'SWIFT'
 let calidad = Calidad(), paso = Cadencia(), reloj = Ritmo()
 let turnos = TurnosMetal()
+let atraso = TurnosMetal()
+for i in 0..<100 {
+  var termina = false
+  let t = Double(i)
+  atraso.enviado(pantalla: true) { termina }
+  precondition(!atraso.pide(t))
+  precondition(!atraso.comprobar(t+0.149) && atraso.comprobar(t+0.151))
+  for _ in 0..<600 { precondition(!atraso.comprobar(t+0.8) && !atraso.haySitio()) }
+  termina = true
+  precondition(atraso.haySitio())
+  _ = atraso.corta(t+0.9)
+}
+print("100 esperas prolongadas, una sola comprobación por espera, ninguna superficie liberada antes de tiempo.")
 var inicialListo = false
 turnos.enviado(pantalla: true) { inicialListo }
 for _ in 0..<60 { precondition(!turnos.haySitio()) }
@@ -173,7 +186,20 @@ final class MTLDevice {
 }
 SWIFT
 sed -n '/^  final class Porcion {/,/^  var recogidas = /p' Motor.swift
+sed -n '/^  struct Cargas {/,/^  \/\/ Fin de Cargas/p' Motor.swift
 cat <<'SWIFT'
+var cargas = Cargas()
+for i in 1...12000 {
+  cargas.pide(i, false)
+  cargas.pide(i, true)
+  cargas.pide(i+1, false)
+  cargas.retira(i+1)
+  let lote = cargas.toma()
+  precondition(lote == [i:true] && cargas.toma().isEmpty)
+  cargas.pide(i, false)
+  precondition(cargas.toma() == [i:false])
+}
+print("12.000 tandas de texturas, última versión, retirada y reintento correctos.")
 let pdev = MTLDevice(), previsto = Turnos(Bloques(4096))
 previsto.anticipa(pdev, 512)
 previsto.anticipa(pdev, 512)

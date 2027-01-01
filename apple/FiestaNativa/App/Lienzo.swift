@@ -17,7 +17,12 @@ final class Lienzo {
   }
   let base0: CGAffineTransform
   /// Las fotos grandes ya están en la gráfica: suelta su copia descomprimida. Si hacen falta otra vez, `de` las lee del archivo.
-  static func aligera() { for i in archivos.keys { if let l = todos[i], l.w * l.h > 250_000 { todos[i] = nil } } }
+  static func aligera() {
+    // Entre escenas se pueden reconstruir las instantáneas desde el
+    // contexto. Las fotos con archivo también tienen su propio respaldo.
+    for l in todos.values { l.original = nil }
+    for i in archivos.keys { if let l = todos[i], l.w * l.h > 250_000 { todos[i] = nil } }
+  }
   func imagen(_ i: CGImage) { modificando(); g.saveGState(); g.concatenate(g.ctm.inverted()); g.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h)); g.restoreGState() }
   /// Para la tarjeta gráfica el color va multiplicado por su transparencia en luz lineal; CoreGraphics lo multiplica en sRGB y los tonos translúcidos salían oscuros.
   static let aLineal: [UInt8] = { var t = [UInt8](repeating: 0, count: 65536)

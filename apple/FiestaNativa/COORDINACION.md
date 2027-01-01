@@ -307,6 +307,8 @@ Los lienzos 2D de Impulso, Shuriken, Pulso, Filo y Patio pueden sustituir el dib
 
 La prueba 53113191014 se interrumpió en nTex al reservar una textura durante Shinkansen. No se confirmó la causa interna de Metal. Se usa un puente directo que confirma la carga, con reintento si se rechaza. Se preparan también los carteles fuera de cámara antes de la cuenta atrás, con un máximo de cuatro mapas por tanda. Las vías comparten flechas y cuadros.
 
+Kasuga se atascó en 53115953608 en los dados y en el segundo intento al andar. Tras 150 ms de retención se envía una única comprobación en la misma cola de Metal, sin reservar una superficie ni liberar la anterior antes de tiempo. En 53117930406 el Shinkansen terminó, pero al entrar en Cometa se interrumpió la creación de una textura. Se agrupan las revisiones del mismo pulso fuera de la llamada de Hermes, con un solo envío de los niveles por tanda. Se cancelan las bajas de imágenes reutilizadas y se sueltan las instantáneas de los lienzos bajo presión. Comprobar Kasuga y el paso Shinkansen a Cometa.
+
 Codex gestiona el envío de esta rama de tvOS. Consultar Actions y el grupo antes de enviar otra compilación. Queda la validación de la partida larga en el Apple TV físico.
 
 ## Lo que hay que saber primero

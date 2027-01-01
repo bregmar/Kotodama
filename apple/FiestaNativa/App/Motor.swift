@@ -184,6 +184,22 @@ final class Motor {
     }
   }
   var recogidas = Recogidas()
+
+  // La última revisión de cada mapa es la que consumen todas las tomas del
+  // cuadro. No reservar texturas dentro de una llamada anidada de Hermes.
+  struct Cargas {
+    private(set) var pendientes = [Int: Bool]()
+    mutating func pide(_ id: Int, _ color: Bool) { pendientes[id] = color }
+    mutating func retira(_ id: Int) { pendientes[id] = nil }
+    mutating func toma() -> [Int: Bool] {
+      guard !pendientes.isEmpty else { return [:] }
+      let lote = pendientes
+      pendientes = [:]
+      return lote
+    }
+  }
+  private var cargas = Cargas()
+  // Fin de Cargas
   static weak var actual: Motor?
   /// Una lista puede ser un trozo de un bloque compartido. El sistema da el principio del bloque y hay que sumar el sitio del trozo; se comprueba una vez, por si otra versión ya lo suma.
   static var suma: Bool?
@@ -204,7 +220,12 @@ final class Motor {
         return JSValueMakeBoolean(c, false)
       }
       let color = JSValueToNumber(c, a[1], nil) == 1
-      return JSValueMakeBoolean(c, m.preparaTextura(Int(id), srgb: color))
+      let i = Int(id)
+      guard m.fotos[i] != nil || Lienzo.todos[i] != nil || Lienzo.archivos[i] != nil else {
+        return JSValueMakeBoolean(c, false)
+      }
+      m.cargas.pide(i, color)
+      return JSValueMakeBoolean(c, true)
     }
     directo("nGeo") { c, _, _, argc, a, _ in
       guard let m = Motor.actual, argc >= 8, let a = a else { return JSValueMakeUndefined(c) }
@@ -341,9 +362,26 @@ final class Motor {
     directo("nReloj") { c, _, _, _, _, _ in JSValueMakeNumber(c, CACurrentMediaTime() * 1000) }
   }
   func cuentas() -> String { let L = Lienzo.todos.values, m = Double(1 << 20); return String(format: "memoria: gráfica %.0f MB, %d mallas, %d copias, %d texturas de %.0f MB, %d lienzos de %.0f MB, %d nodos, %d dibujos", Double(dev.currentAllocatedSize) / m, mallas.count, copias.count, tex.count, tex.values.reduce(0.0) { $0 + Double($1.allocatedSize) } / m, L.count, L.reduce(0.0) { $0 + Double($1.w * $1.h * 4) } / m, pagina.nodos.count, Dibujos.guardadas.count) }
-  // Sólo se confirma la versión al completar la copia y encolar los
-  // niveles de detalle. Metal conserva las texturas usadas en los envíos.
-  private func preparaTextura(_ id: Int, srgb: Bool) -> Bool {
+  // Subir después del pulso y antes del primer lector, incluso si aún
+  // no hay escena visible. Un blit por tanda en vez de uno por imagen.
+  func subeTexturas() {
+    guard !cargas.pendientes.isEmpty else { return }
+    let lote = cargas.toma()
+    var niveles = [MTLTexture]()
+    for (i, color) in lote {
+      let ok = autoreleasepool { preparaTextura(i, srgb: color, niveles: &niveles) }
+      if !ok { cargas.pide(i, color) }
+    }
+    guard !niveles.isEmpty else { return }
+    guard let b = cola.makeCommandBuffer(), let e = b.makeBlitCommandEncoder() else {
+      for (i, color) in lote where (tex[i]?.mipmapLevelCount ?? 0) > 1 { cargas.pide(i, color) }
+      return
+    }
+    for t in niveles { e.generateMipmaps(for: t) }
+    e.endEncoding()
+    b.commit()
+  }
+  private func preparaTextura(_ id: Int, srgb: Bool, niveles: inout [MTLTexture]) -> Bool {
     if let d = fotos[id] { tex[id] = pintor.ktx(d, srgb); return tex[id] != nil }
     guard let l = Lienzo.de(id), let d = l.g.data else { return false }
     let f: MTLPixelFormat = srgb ? .rgba8Unorm_srgb : .rgba8Unorm
@@ -362,19 +400,14 @@ final class Motor {
       t.replace(region: MTLRegionMake2D(0, y, l.w, alto), mipmapLevel: 0, withBytes: datos, bytesPerRow: fila)
     }
     if srgb { franjas.entrega(d, l.w, l.h, fila, sube) } else { sube(0, l.h, d) }
-    if t.mipmapLevelCount > 1 {
-      guard let b = cola.makeCommandBuffer(), let e = b.makeBlitCommandEncoder() else { return false }
-      e.generateMipmaps(for: t)
-      e.endEncoding()
-      b.commit()
-    }
+    if t.mipmapLevelCount > 1 { niveles.append(t) }
     if Lienzo.archivos[id] != nil { Lienzo.todos[id] = nil }
     return true
   }
   func puentes() {
     let di: @convention(block) (String) -> Void = { Bitacora.di("juego: \($0.prefix(1200))") }; pon("nDi", di); let ri: @convention(block) (Bool) -> String = { Ritmo.uno.linea($0) }; pon("nRitmo", ri); let rt: @convention(block) (Double) -> Void = { s in Ritmo.uno.tabla(s).forEach { Bitacora.di($0) } }; pon("nTabla", rt); puenteAbajo()
     let li: @convention(block) (Int, Int, Int) -> Void = { Lienzo.todos[$0] = Lienzo($1, $2) }; pon("nLienzo", li)
-    let su: @convention(block) ([Int]) -> Void = { [unowned self] L in for q in stride(from: 0, to: L.count - 1, by: 2) { let i = L[q + 1]; switch L[q] { case 0: mallas[i] = nil; for w in 0..<4 { turnos[-(i * 4 + w) - 1] = nil }; pieles[i] = nil; if let k = atrDe.removeValue(forKey: i) { for x in k { atr[x] = nil; series[x] = nil } }; case 1: copias[i] = nil; turnos[i] = nil; tintas[i] = nil; case 2: tex[i] = nil; case 4: inversas[i] = nil; default: tex[i] = nil; fotos[i] = nil; Lienzo.todos[i] = nil; Lienzo.archivos[i] = nil } } }; pon("nSuelta", su)
+    let su: @convention(block) ([Int]) -> Void = { [unowned self] L in for q in stride(from: 0, to: L.count - 1, by: 2) { let i = L[q + 1]; switch L[q] { case 0: mallas[i] = nil; for w in 0..<4 { turnos[-(i * 4 + w) - 1] = nil }; pieles[i] = nil; if let k = atrDe.removeValue(forKey: i) { for x in k { atr[x] = nil; series[x] = nil } }; case 1: copias[i] = nil; turnos[i] = nil; tintas[i] = nil; case 2: cargas.retira(i); tex[i] = nil; case 4: inversas[i] = nil; default: cargas.retira(i); tex[i] = nil; fotos[i] = nil; Lienzo.todos[i] = nil; Lienzo.archivos[i] = nil } } }; pon("nSuelta", su)
     let iv: @convention(block) (Int, JSValue) -> Void = { [unowned self] i, v in if let (q, n) = bytes(v) { let m = q.assumingMemoryBound(to: simd_float4x4.self); inversas[i] = Array(UnsafeBufferPointer(start: m, count: n / 64)) } }; pon("nInversas", iv)
     let pi: @convention(block) (Int, JSValue, Int, JSValue) -> Void = { i, o, n, x in guard let l = Lienzo.de(i), let (p, b) = Motor.dato(o.context.jsGlobalContextRef, o.jsValueRef), b >= n * 8 else { return }; l.pinta(p.assumingMemoryBound(to: Double.self), n, x.isUndefined ? [] : x.toArray() ?? []) }; pon("nPinta", pi); let tx: @convention(block) (Int, String) -> Void = { k, s in if k < 0 { Lienzo.textos = []; Lienzo.tintas = [:] } else { Lienzo.textos.append(s) } }; pon("nTexto", tx)
     let mi: @convention(block) (String, String) -> Double = { Lienzo.mide($0, $1) }; pon("nMide", mi)
@@ -444,6 +477,7 @@ final class Motor {
   private var ensayoMetal: MTLCommandBuffer?
   private func ensayaTablero(_ k: Int) -> Bool {
     guard k < 32 else { return false }
+    subeTexturas()
     let t = toma(k)
     guard t.n > 0, let b = cola.makeCommandBuffer() else { return false }
     hulHechos = 0
@@ -467,7 +501,7 @@ final class Motor {
     return true
   }
   /// Retrato fuera de pantalla: el juego lo copia enseguida a un lienzo 2D.
-  func foto(_ k: Int, _ id: Int, _ W: Int, _ H: Int) { huesos(); let w = min(1024, max(8, W)), h = min(1024, max(8, H)), t = toma(k); guard t.n > 0, let b = cola.makeCommandBuffer(), let ub = dev.makeBuffer(bytes: uni, length: 16 * min(65536, Int(t.z[63]) + 1)), let hb = dev.makeBuffer(bytes: hue, length: 64 * max(1, min(4096, Int(t.z[60])))) else { return }; if fotoAca == nil { fotoAca = Acabado(pintor.aca) }; let A = fotoAca!
+  func foto(_ k: Int, _ id: Int, _ W: Int, _ H: Int) { subeTexturas(); huesos(); let w = min(1024, max(8, W)), h = min(1024, max(8, H)), t = toma(k); guard t.n > 0, let b = cola.makeCommandBuffer(), let ub = dev.makeBuffer(bytes: uni, length: 16 * min(65536, Int(t.z[63]) + 1)), let hb = dev.makeBuffer(bytes: hue, length: 64 * max(1, min(4096, Int(t.z[60])))) else { return }; if fotoAca == nil { fotoAca = Acabado(pintor.aca) }; let A = fotoAca!
     if fotoTex == nil || fotoTex!.width != w || fotoTex!.height != h { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .shared; fotoTex = dev.makeTexture(descriptor: q) }; let x = fotoTex!; A.talla(w, h, pintor.muestras); dibuja(b, A, [t], x, ub, hb); b.commit(); b.waitUntilCompleted(); let l = Lienzo(w, h); var px = [UInt8](repeating: 0, count: w * h * 4); x.getBytes(&px, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
     px.withUnsafeMutableBytes { m in if let c = CGContext(data: m.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: Tinta.esp, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), let im = c.makeImage() { l.g.saveGState(); l.g.concatenate(l.g.ctm.inverted()); l.g.draw(im, in: CGRect(x: 0, y: 0, width: l.g.width, height: l.g.height)); l.g.restoreGState() } }; Lienzo.todos[id] = l }
   func dibuja(_ b: MTLCommandBuffer, _ A: Acabado, _ T: [Toma], _ destino: MTLTexture, _ ub: MTLBuffer, _ hb: MTLBuffer) { let mide = Ajustes.ya.medir == true && A !== fotoAca, bs = mide ? Medidor.uno.lote(cola, "sombras") : nil, be = mide ? Medidor.uno.lote(cola, "escena") : nil; let listas = T.enumerated().map { prepara(bs ?? b, $1, $0, A.luz, hb, T.count == 1) }; bs?.commit(); let r = A.escena(), z = T[0].z; r.depthAttachment.storeAction = .dontCare; A.noche = z[62]; var R: Aire?
