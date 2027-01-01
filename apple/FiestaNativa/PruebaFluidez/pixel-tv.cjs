@@ -7,6 +7,13 @@ const {FZ_PIXEL:F,FZ_ARCADE:R,FZ_CUENTOS:C}=K.games;
 let sem=8891;
 const azar=()=>((sem=Math.imul(1664525,sem)+1013904223>>>0)/4294967296);
 for(const n of [1,2,3]){
+  const dado=F.giroTV(n,azar);
+  for(let j=0;j<n;j++){
+    dado.turno(j);dado.paso(.1);
+    const cara=dado.caras[j]%6+1;
+    assert.equal(dado.parar(cara),cara);dado.impacto();dado.paso(.5);
+    assert.equal(dado.caras[j],cara);
+  }
   const hist=Array(6).fill(0);
   for(let k=0;k<10000;k++){
     const t=F.giroTV(n,azar);

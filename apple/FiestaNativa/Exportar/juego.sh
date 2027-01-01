@@ -94,6 +94,7 @@ v('voces.js','if (NAT() && eco && !o.toma && !o.eco) return;','if (NAT() && eco 
 v('fiesta-oido.js','    if(voz){\n','    if(voz){ src.playbackRate.value=tasa=1;\n')
 P
 python3 apple/FiestaNativa/Exportar/salon.py "$D" || exit 1
+python3 apple/FiestaNativa/Exportar/festival.py "$D" || exit 1
 mkdir -p "$D/modelos"; [ -f "$D/modelos/ciervo.glb" ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/modelos.js -- "$PWD" "$PWD/$D/modelos" "$PWD/$D/nav.js"
 # texturas de personajes en ASTC, que la gráfica lee sin descomprimir
 pasa() { f="$1"; t=$(mktemp -d); sips -s format png "$f" --out "$t/a.png" > /dev/null && xcrun TextureConverter --compression_format=ASTC5x5 --compressor=ARM --compression_quality=Normal --max_extent=2048 --wrap_mode=Repeat --output="${f%.webp}.ktx" "$t/a.png" > /dev/null 2>&1 && rm "$f"; rm -r "$t"; }; export -f pasa
