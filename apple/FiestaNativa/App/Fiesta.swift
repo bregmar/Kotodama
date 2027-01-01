@@ -134,15 +134,15 @@ final class Cadencia {
 final class TurnosMetal {
   static let superficies = 3
   private var pendientes = [() -> Bool]()
-  // No poner otra escena a pantalla completa detrás de una que aún
-  // ocupa la GPU. Las capas pequeñas pueden seguir usando dos envíos.
-  private var grande = false
+  // Permitir que CPU y GPU trabajen en paralelo a ritmo normal. Si el
+  // dibujo previo ya lleva dos pulsos de 60 Hz, no alargar la cola.
+  private var limite = Double.infinity
   private(set) var repetidas = 0
   private var inicio = 0.0
-  func haySitio() -> Bool {
+  func haySitio(_ ahora: Double = CACurrentMediaTime()) -> Bool {
     while let primero = pendientes.first, primero() { pendientes.removeFirst() }
-    if pendientes.isEmpty { grande = false }
-    return !grande && pendientes.count < Self.superficies - 1
+    if pendientes.isEmpty { limite = .infinity }
+    return ahora < limite && pendientes.count < Self.superficies - 1
   }
   func repite(_ ahora: Double) {
     if repetidas == 0 { inicio = ahora }
@@ -152,13 +152,13 @@ final class TurnosMetal {
     }
   }
   func pide(_ ahora: Double) -> Bool {
-    guard haySitio() else { repite(ahora); return false }
+    guard haySitio(ahora) else { repite(ahora); return false }
     return true
   }
   // Registrar sólo después de commit. Un fallo al crear el búfer no
   // consume plaza. Un envío con error tampoco bloquea los siguientes.
-  func enviado(pantalla: Bool = false, _ termino: @escaping () -> Bool) {
-    grande = grande || pantalla
+  func enviado(pantalla: Bool = false, ahora: Double = CACurrentMediaTime(), _ termino: @escaping () -> Bool) {
+    if pantalla { limite = ahora + 1.0 / 30 }
     pendientes.append(termino)
   }
   func corta(_ ahora: Double) -> Double {
@@ -188,7 +188,8 @@ final class Pintor: NSObject {
   var sacadas: [(CALayer, CALayer, Int, CGPoint)] = []
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
     if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
-  func pausa(_ si: Bool) { _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
+  private var generacion: UInt64 = 0
+  func pausa(_ si: Bool) { if si { generacion &+= 1 }; _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
   /// Hora fija a la que la tele enseña cada cuadro: el juego avanza con ella aunque el trabajo tarde unas veces más y otras menos.
   private var costoGPU = 0.0
   var meta = 0.0, metaAntes = 0.0, periodo = 1 / 60.0; let cadencia = Cadencia()
@@ -211,7 +212,7 @@ final class Pintor: NSObject {
     // avanza ya atendió los mandos, audio, reloj y controles 2D. Si la GPU
     // está llena, no tocar la terna de uniformes, huesos ni superficies.
     if omitido { turnos.repite(ya) }
-    guard !omitido && turnos.pide(ya) else {
+    guard !omitido && turnos.pide(CACurrentMediaTime()) else {
       m.med[4] = 1
       Ritmo.uno.repetida = true
       costoGPU = max(costoGPU, periodo * 2)
@@ -232,7 +233,7 @@ final class Pintor: NSObject {
     // No insertar la espera del compositor entre dos dibujos de la cola.
     // Conservar las superficies hasta completar la GPU. Las entregas vuelven
     // al hilo de la capa en orden, incluso si no hay otro pulso de juego.
-    let pantalla = salidas.contains { $0.texture.width > 640 }
+    let pantalla = salidas.contains { $0.texture.width > 640 }, ciclo = generacion
     m.envio &+= 1
     b.addCompletedHandler { [weak self] c in
       let bien = c.status == .completed
@@ -251,7 +252,7 @@ final class Pintor: NSObject {
     turnos.enviado(pantalla: pantalla) { [weak self, salidas] in
       let estado = b.status
       guard estado == .completed || estado == .error else { return false }
-      if estado == .completed, let p = self, p.reloj?.isPaused != true {
+      if estado == .completed, let p = self, ciclo == p.generacion, p.reloj?.isPaused != true {
         var escena = false
         for d in salidas {
           let capa = d.layer, tam = capa.drawableSize

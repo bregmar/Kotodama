@@ -4,7 +4,7 @@
 
 - El recorrido de Kasuga en 14.1 siguió contando pasos sin dibujos nuevos. Fiesta.swift, Motor.swift y motor/dibujo.js consultan el estado real de los envíos de Metal y preparan las matrices pequeñas durante la carga.
 - Exportar reparte el dragón entre pulsos, adelanta sus estilos y prepara el regreso de ambas ruletas. PruebaFluidez y PruebaGuardado cubren saturación, interrupción del montaje y cadencia con y sin imágenes nuevas.
-- Primer pase de simulador con 60 fases completas. Se retiró la solicitud en segundo plano tras un cierre de prueba en Sensō-ji. Tras detectar pausas prolongadas en tres recorridos se separan el dibujo de Metal y la entrega al televisor. Un lote grande en curso, dos pequeños como máximo, con comprobación de orden, pausa y tamaño.
+- Primer pase de simulador con 60 fases completas. Se retiró la solicitud en segundo plano tras un cierre de prueba en Sensō-ji. Tras detectar pausas prolongadas en tres recorridos se separan el dibujo de Metal y la entrega al televisor. Dos lotes como máximo, uno si ya está retrasado. Se comprueban el orden, la pausa y el tamaño de la capa.
 - Lienzo.swift, Motor.swift, motor/nav.js y Exportar/fluidez.py reutilizan fondos y retiran copias pendientes ya consumidas. Impulso, Pulso, Filo, Shuriken y Patio conservan el último dibujo completo de cada presentación.
 - Pendiente contrastar con el dispositivo físico, sobre todo la salida de las ruletas y los tres dados. Codex coordina TestFlight en codex/tele-continuidad15.
 

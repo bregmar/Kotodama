@@ -17,11 +17,12 @@ cat <<'SWIFT'
 let calidad = Calidad(), paso = Cadencia(), reloj = Ritmo()
 let turnos = TurnosMetal()
 var inicialListo = false
-turnos.enviado(pantalla: true) { inicialListo }
-for _ in 0..<60 { precondition(!turnos.haySitio()) }
+turnos.enviado(pantalla: true, ahora: 1) { inicialListo }
+precondition(turnos.haySitio(1.017))
+for _ in 0..<60 { precondition(!turnos.haySitio(1.035)) }
 inicialListo = true
 precondition(turnos.haySitio())
-print("Una imagen grande en curso aplaza la segunda solicitud de superficie.")
+print("Dos escenas en paralelo, sin acumular retraso si el primer envío se demora.")
 // Una superficie sigue visible al terminar una ruleta. La tercera
 // solicitud debe aplazarse antes de tocar nextDrawable.
 precondition(TurnosMetal.superficies == 3)
@@ -78,12 +79,12 @@ for _ in 0..<60 { precondition(turnos.haySitio()) }
 precondition(orden == [1,2])
 for i in 0..<12000 {
   var listo = false
-  turnos.enviado(pantalla: true) {
+  turnos.enviado(pantalla: true, ahora: 1) {
     if !listo { return false }
     orden.append(i+3)
     return true
   }
-  precondition(!turnos.haySitio())
+  precondition(turnos.haySitio(1.01) && !turnos.haySitio(1.04))
   listo = true
   precondition(turnos.haySitio() && turnos.haySitio())
   precondition(orden.count == i+3 && orden.last == i+3)
