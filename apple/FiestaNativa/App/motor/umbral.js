@@ -113,7 +113,7 @@ F.umbralTV=async(A,p,montar)=>{
     }
   },()=>{montar();G.FZ_FINAL?.snd?.chime?.();});
 };
-// El reloj posee la cara que se ve. Al pulsar, se congela hasta el impacto.
+// El dado lento fija la cara al pulsar. El normal recibe el resultado al impacto.
 // El orden y la cara inicial se eligen de nuevo para cada dado. No dependen del jugador.
 F.giroTV=(n,azar=Math.random)=>{
   const orden=Array.from({length:n},()=>{
@@ -131,7 +131,7 @@ F.giroTV=(n,azar=Math.random)=>{
       this.golpe=Math.max(0,this.golpe-dt);
     },
     turno(j,especial){this.d=j;this.fijo=false;if(especial)caras[j]=especial;},
-    parar(){this.fijo=true;return caras[this.d];},
+    parar(n=caras[this.d]){this.fijo=true;return caras[this.d]=n;},
     impacto(){this.golpe=.49;this.completos=this.d+1;}
   };
 };

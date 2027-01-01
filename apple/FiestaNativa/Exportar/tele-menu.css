@@ -517,3 +517,9 @@
 #kmdmap .kt-faro::after{bottom:0;left:-14px;width:28px;height:67px;background:linear-gradient(transparent,var(--luz));opacity:.53;border:0;border-radius:0;box-shadow:none}
 #kmdmap .kt-mira::before{border-color:white}
 #kmdmap .kt-faro b{position:absolute;z-index:2;transform:translateX(-50%);border-radius:19px;background:#211438;color:var(--luz);border:3px solid var(--luz);padding:4px 13px;font:900 19px/1.1 system-ui;white-space:nowrap;box-shadow:0 3px 0 #211438}
+
+/* El resumen de los compañeros admite cuatro jugadores sin saltos en el mando. */
+#fzov .fz-ban.fzb.nidoTV{width:83vw;max-width:83vw;gap:2vw;padding:2vh 2vw}
+#fzov .nidoTV .fzb-t{font-size:3.5vh;line-height:1.16}
+#fzov .nidoTV .fzb-t small{display:block;font-size:2.78vh!important;line-height:1.18!important;margin-top:.76vh}
+#fzov .nidoTV .fzb-t small b{color:#ffde75}

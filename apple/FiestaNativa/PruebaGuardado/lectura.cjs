@@ -9,13 +9,43 @@ assert.equal(G.FZ_RITMO.cpuK,.84);
 s.pl.pop();assert.equal(G.FZ_RITMO.autoMs(),3400);
 s.pl.push({kind:'human'});
 const gp=leer('gamepad');
-const boton=new Function('G','k','jefe','B','edge','c','pressed',gp.slice(gp.indexOf('    if (!G.FZ_CURM && !window.kPause?.paused && G.FZ_LECTURA'),gp.indexOf('    // Al volver de la práctica, la palanca')));
+const boton=new Function('G','k','n','B','edge','c','pressed',gp.slice(gp.indexOf('    if (!G.FZ_CURM && !window.kPause?.paused && G.FZ_LECTURA'),gp.indexOf('    // Al volver de la práctica, la palanca')));
 let n=0;
 G.FZ_LECTURA.activa={click(){n++}};
-for(const [k,j,ok] of [[0,1,1],[1,1,0],[1,1,1],[0,0,1]]){
- boton(G,k,()=>j,[],()=>ok,{});
-}
-assert.equal(n,2);
+let plazas=[1,0];
+G.GP={jefe:()=>plazas.indexOf(Math.min(...plazas)),playerOf:k=>plazas[k]};
+s.pl[0].kind='human';
+const probar=(turno,k,ok,acepta)=>{
+  s.who=turno;
+  const antes=n;
+  boton(G,k,plazas.length,[],()=>ok,{});
+  assert.equal(n-antes,acepta);
+};
+probar(1,1,1,0);
+probar(1,0,1,1);
+probar(1,0,0,0);
+probar(0,1,1,1);
+probar(null,0,1,0);
+probar(null,1,1,1);
+s.pl[1].kind='cpu';
+probar(1,1,1,1);
+s.pl[1].kind='human';
+plazas=[0];
+probar(1,0,1,1);
+plazas=[0,1];
+probar(1,0,1,0);
+probar(1,1,1,1);
+const dibujar=(en,turno)=>{
+  s.who=turno;global.KFJ={en};
+  const btn={classList:{add(){}},isConnected:true};
+  G.GP.famOf=m=>m.f;
+  G.FZ_GPSVG={pos:(pos,f)=>f+'-'+pos};
+  Object.defineProperty(global,'navigator',{value:{getGamepads:()=>[{f:'xb'},null,{f:'ns'}]},configurable:true});
+  G.FZ_LECTURA.mostrar(btn);G.FZ_LECTURA.soltar(btn);
+  return btn.innerHTML;
+};
+assert.match(dibujar(true,1),/ns-R.*P2 · Continue/);
+assert.match(dibujar(false,0),/xb-D.*J1 · Seguir/);
 const f=leer('fiesta');
 const reglas=new Function('G','S','feedB','sello',f.slice(f.indexOf('const rectaEN='),f.indexOf('await host(window.KFJ?.en?rectaEN:'))+'return rectaEN[1]');
 for(const lago of [true,false])for(const galletas of [true,false]){
@@ -24,4 +54,4 @@ for(const lago of [true,false])for(const galletas of [true,false]){
  assert(r.includes(galletas?'crackers':'15 coins'));
  assert.equal(r.includes('mirror'),lago);
 }
-console.log('Turnos TV · cuatro variantes de la recta final y confirmación del mando principal.');
+console.log('Turnos TV · cuatro variantes de la recta final y confirmación por turno, reconexión y avisos comunes.');

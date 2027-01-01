@@ -98,19 +98,26 @@ for nombre in ['fiesta-despertar.js','fiesta-feria.js','fiesta-leyendas.js']:
     assert "'gold nb'" in codigo, nombre
     with open(ruta,'w') as salida:
         salida.write(''.join(l.replace("'gold nb'","'gold'") if 'await A.banner(' in l else l for l in codigo.splitlines(True)))
-# Dar prioridad al primer mando asignado en vez de al dueño del turno.
+# La misma plaza decide el rótulo y la pulsación. Avisos comunes y CPU usan el primer mando.
 # Se toma un flanco nuevo tras soltar. Mapa, pausa y minijuegos siguen por
 # su camino normal y al desconectar se elige el primer mando disponible.
 v('gamepad.js', "    // Al volver de la práctica, la palanca", """    if (!G.FZ_CURM && !window.kPause?.paused && G.FZ_LECTURA?.activa) {
       const ok=edge(0)===1;
       for(let j=1;j<B.length;j++)c.held[j]=pressed(B[j]);
       c.nav=null;
-      if(ok&&k===jefe())G.FZ_LECTURA.activa.click();
+      if(ok&&k===G.FZ_LECTURA.mando(n))G.FZ_LECTURA.activa.click();
       return;
     }
     // Al volver de la práctica, la palanca""")
 v('fiesta-ritmo.js','const R = G.FZ_RITMO = {',"""const lectura=G.FZ_LECTURA={
   activa:null,
+  mando(n){
+    const s=curS(),gp=G.GP,i=s?.who;
+    if(i!=null&&s.pl[i]?.kind==='human'&&!s.pl[i].dev){
+      for(let k=0;k<n;k++)if(gp?.playerOf?.(k)===i)return k;
+    }
+    return gp?.jefe?.()??0;
+  },
   mostrar(btn){
     const s=curS();
     if(!s||G.FZ_CURM||s.test||!s.pl.some(p=>p.kind==='human'))return;
@@ -123,10 +130,11 @@ v('fiesta-ritmo.js','const R = G.FZ_RITMO = {',"""const lectura=G.FZ_LECTURA={
         return;
       }
       const gp=G.GP,mandos=[...(navigator.getGamepads?.()||[])].filter(Boolean);
-      const mando=mandos[gp?.jefe?.()||0],f=mando&&gp?.famOf?.(mando)||'gen';
-      if(familia!==f){
-        familia=f;
-        const rotulo=window.KFJ?.en?'P1 · Continue':'J1 · Seguir';
+      const k=lectura.mando(mandos.length),j=1+(gp?.playerOf?.(k)??0);
+      const mando=mandos[k],f=mando&&gp?.famOf?.(mando)||'gen';
+      if(familia!==f+j){
+        familia=f+j;
+        const rotulo=window.KFJ?.en?'P'+j+' · Continue':'J'+j+' · Seguir';
         const ico=G.FZ_GPSVG?.pos?.(f==='ns'?'R':f==='sr'?'*':'D',f,mando);
         btn.innerHTML=(ico?'<img alt="" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ico)+'">':'')+'<span>'+rotulo+'</span>';
       }

@@ -23,8 +23,22 @@ v('fiesta-equipos.js',
     const mode=equipo?(n===4?(Math.random()<.5?'2v2':'3v1'):'2v1'):null;"""))
 # Ajuste de reflejos de la CPU. Solo las partidas de tres contra uno.
 v('fiesta-eq-ninja.js',
+ # El fogonazo captura al pulsar y durante la parte brillante. El resplandor
+ # posterior no puede barrer el patio. Dos contra uno mantiene sus reglas.
+ ("const D = 15, R0 = 1.65, RFLASH = 2.48, META = 1.25, EXPOSICION = .24;", """function patioTV(trio){
+const D = 15, R0 = trio ? 1.58 : 1.65, RFLASH = trio ? 2.32 : 2.48, META = 1.25, EXPOSICION = trio ? .34 : .24;
+const residuo = trio ? .12 : 0;"""),
+ ("guard.flash > 0 && d <= RFLASH","guard.flash > residuo && d <= RFLASH"),
+ ("TEAM.ninja = {", """return {D,R0,RFLASH,META,EXPOSICION,RECARGA,HUMO,RECARGA_HUMO,distancia,correr,vigilar,avanzar,resolver,residuo};
+}
+const patiosTV=[patioTV(false),patioTV(true)];
+TEAM.ninja = {"""),
+ ("    const luzLista =", """    const {D,R0,RFLASH,META,EXPOSICION,RECARGA,HUMO,RECARGA_HUMO,distancia,correr,vigilar,avanzar,resolver,residuo}=patiosTV[+(S0.teams[0].length===3)];
+    const luzLista ="""),
+ ("const fuerte = guard.flash > 0,", "const fuerte = guard.flash > residuo,"),
+ ("Math.min(3.65, avance * ritmo * destreza) : 3.65;", "Math.min(3.65, avance * ritmo * destreza) : ajustado ? 3 : 3.65;"),
  ("const ajustado = tall && ninjas.length === 3;", "const ajustado = ninjas.length === 3;"),
- ("[0, .54, .44, .42][guard.cpu]", "[0, .665, .676, .632][guard.cpu]"),
+ ("[0, .54, .44, .42][guard.cpu]", "[0, .38, .58, .43][guard.cpu]"),
  ("[0, .91, 1, 1.01][guard.cpu]", "[0, 1, 1.025, 1.062][guard.cpu]"))
 v('fiesta-eq-kanabo.js',
  ("(run.length === 2 ? .65 : .57) + .05 * p.cpu", "run.length === 2 ? .65 + .05 * p.cpu : [0,.585,.62,.50][p.cpu]"))
