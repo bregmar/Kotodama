@@ -1,5 +1,11 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-01 · [PR #1122](https://github.com/bregmar/Kotodama/pull/1122) · Apple TV · Ninjas, compañeros y Sensō-ji
+
+Rama `codex/tele-rutas-y-festival`, juego 5c478f210 sobre b98140de0. Solo tvOS. Sin integrar ni enviar a TestFlight. En Exportar se ajustan el apoyo sobre escaleras, el viaje y salida de la carreta, el mando de los avisos, las seis caras del dado y la lectura del tiempo en Zen. El huevo anuncia nacimiento y talentos en español e inglés, con el +1 de Kohi y los importes de Sui y Mugi. Cuatro faroles y Las Traes se resuelven con dirección. Cambios de arte también en Carp in the Wind. En Ninjas 1 contra 3 se afinan la luz, el movimiento manual y las reacciones de la CPU. Se conserva 2 contra 1.
+
+Pasó Exportar/revisa.sh sobre 235 guiones, 60 000 tiradas, 1307 cuadros y pruebas de lectura. En Chromium se revisaron el segundo mando Nintendo simulado, el nacimiento, los 91 cuadros de subida y 549 muestras del carro. Capturas en docs/revision/festivalTV. En 2000 simulaciones de persecución por versión el guardia ganó un 80 % antes y un 54,75 % ahora. Repetir con `node apple/FiestaNativa/PruebaGuardado/ninjas.cjs "$DIRECTORIO_EXPORTADO" 2000`. Falta confirmar sensaciones con tres corredores humanos, mandos reales y tiempos de cuadro de Metal en Apple TV.
+
 ## 2027-01-01 · Envío de Apple TV desde el PR #1120
 
 Mario pidió a Codex integrar y enviar la versión de la familia. La referencia de juego es 6949cad76 en main. Se usará el flujo manual de TestFlight, sin tocar la rama de Claude, la web ni los contadores de envío. Comprobar Actions antes de repetir el envío. El simulador tenía un verificador antiguo de 92 pruebas. PruebaFluidez/validar.sh y fiesta-hermes.yml ahora exigen los lotes correctos de 48 y 47, además de las ruletas y 36 Arcade. Hermes/repaso-node.cjs prueba los registros y comprueba que rechace resultados incompletos o intercambiados. Esta corrección solo modifica pruebas y notas. Pendiente jugar en el Apple TV físico.
