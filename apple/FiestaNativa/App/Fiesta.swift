@@ -74,23 +74,35 @@ final class Bitacora { // se lee desde la Mac con devicectl
 /// 0 completa · 1 sombras cada dos cuadros · 2 además la escena al 85 % · 3 escena al 70 %, sombras cada tres y sin desenfoque de fondo.
 final class Calidad { var nivel = 0, fija = false, piso = 0; private var n = 0, tarde = 0, sg = 0.0, ng = 0, sj = 0.0, mal = 0, bien = 0, subio = -1e9; var extra = 0.0
   var escala: Double { Ajustes.ya.escala.map { min(1, max(0.3, $0)) } ?? [1, 1, 0.85, 0.7][nivel] }; var sombras: Int { [1, 2, 2, 3][nivel] }; var fondo: Bool { nivel < 3 && Ajustes.ya.efectos != false }
-  // Un cuadro repetido tampoco cuenta como margen para subir resolución.
-  func repetida() { bien = 0; tarde += 1 }
+  // El tiempo de GPU no incluye toda la espera del compositor. Contar
+  // pulsos sin entrega para detectar saturación aunque gpuEndTime sea bajo.
+  private var retenidos = 0
+  func repetida() { bien = 0; tarde += 1; retenidos += 1 }
   func grafica(_ s: Double) { sg += s + extra; ng += 1 }
   private var objetivoReducido = false
   /// Cambiar el objetivo invalida la ventana anterior. Una carga no es juego lento.
   func cuadro(_ dt: Double, _ js: Double, _ ya: Double, media: Bool, carga: Bool) {
     if dt > 0.25 || carga || objetivoReducido != media {
       objetivoReducido = media
-      n = 0; tarde = 0; sg = 0; ng = 0; sj = 0; mal = 0; bien = 0
+      n = 0; tarde = 0; retenidos = 0; sg = 0; ng = 0; sj = 0; mal = 0; bien = 0
       return
     }
     n += 1; sj += js
     if dt > (media ? 0.040 : 0.020) || extra > 0 { tarde += 1 }
     if n < 60 { return }
+    // Exigir varias ventanas, con entregas reales, antes de bajar el
+    // detalle. La carga inicial y la pausa no deben cambiar la resolución.
+    let presion = ng >= 12 && retenidos >= 6
+    retenidos = 0
     let g = ng > 0 ? sg / Double(ng) : 0, j = sj / 60, pierde = tarde > 6; n = 0; tarde = 0; sg = 0; ng = 0; sj = 0; if let k = Ajustes.ya.nivel { nivel = min(3, max(0, k)); return }; if fija { return }
-    let falta = pierde && g > 0.010 ? 3 : pierde && j > 0.012 ? 1 : 0; if nivel < falta { mal += 1; bien = 0 } else { mal = 0; bien = !pierde && g < 0.007 && j < 0.010 ? bien + 1 : 0 }
-    if mal >= 3 { nivel += 1; if ya - subio < 60 { piso = nivel }; mal = 0; bien = 0; di(g, j) } else if bien >= 30, nivel > piso { nivel -= 1; bien = 0; subio = ya; di(g, j) } }
+    let falta = pierde && g > 0.010 ? 3 : presion ? 2 : pierde && j > 0.012 ? 1 : 0
+    if nivel < falta {
+      mal += 1; bien = 0
+    } else {
+      mal = 0
+      bien = !presion && !pierde && g < 0.007 && j < 0.010 ? bien + 1 : 0
+    }
+    if mal >= (presion ? 2 : 3) { nivel += 1; if !presion && ya - subio < 60 { piso = nivel }; mal = 0; bien = 0; di(g, j) } else if bien >= 30, nivel > piso { nivel -= 1; bien = 0; subio = ya; di(g, j) } }
   private func di(_ g: Double, _ j: Double) { Bitacora.di(String(format: "calidad %d (gráfica %.1f ms, juego %.1f ms)", nivel, g * 1000, j * 1000)) } }
 
 /// Tres ventanas exigentes para pasar a 30. A 30 se prueba de nuevo a 60

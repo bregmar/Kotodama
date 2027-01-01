@@ -120,6 +120,25 @@ for _ in 0..<240 {
   calidad.cuadro(1.0 / 30, 0.015, t, media: false, carga: false)
 }
 precondition(calidad.nivel == 1)
+let retenida = Calidad()
+var tiempo = 0.0
+func ventana(_ perdidos: Int, carga: Bool = false) {
+  for i in 0..<60 {
+    tiempo += 1.0 / 60
+    if i < perdidos { retenida.repetida() } else { retenida.grafica(0.001) }
+    retenida.cuadro(1.0 / 60, 0.006, tiempo, media: false, carga: carga)
+  }
+}
+for _ in 0..<5 { ventana(20, carga: true) }
+ventana(15); ventana(0); ventana(0)
+precondition(retenida.nivel == 0)
+for _ in 0..<4 { ventana(12) }
+precondition(retenida.nivel == 2 && retenida.escala == 0.85)
+for _ in 0..<10 { ventana(12) }
+precondition(retenida.nivel == 2 && retenida.fondo)
+for _ in 0..<60 { ventana(0) }
+precondition(retenida.nivel == 0 && retenida.escala == 1)
+print("Saturación sostenida con GPU rápida, recuperación completa y sin rebajar por una sola pausa.")
 _ = paso.mira(0.012, 0.017, pantalla: 1)
 for esperado in [120,240,360,360,360] {
   for i in 0..<360 { _ = paso.mira(0.021, 0.033, pantalla: i%2+1) }
