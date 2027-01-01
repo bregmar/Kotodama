@@ -656,9 +656,12 @@ async function partido(S,M,mural){
     await G.FZM.runLoop(st,(_,dt)=>{
       const antes=j.fase,fin=j.tick(dt);
       if(antes!==j.fase){
+        if(j.fase==='carrera'&&(mural?j.tiro===4||j.fuera.size===2:j.goles===2||j.paradas===3))
+          st.toma?.preparar(1710);
         if(j.fase==='carrera')C.sfx.whoosh();
         if(j.fase==='vuelo')C.sfx.hit();
         if(j.fase==='parada'){
+          if(mural?j.fuera.size===3||j.tiro===4:j.goles===3||j.paradas===4)st.toma?.cerrar(290);
           if(j.tocados.length)C.sfx.bump();else C.sfx.land();
           if(mural||j.tocados.length)st.burst(new T.Vector3(objetivo(),.84,j.tocados.length?-2.27:-4.25),['#ffba41','#fffbd0','#ff6938'],15,{spd:2.6,size:.28});
           for(const i of j.orden)if(!j.fuera.has(i)||j.tocados.includes(i))

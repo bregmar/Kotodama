@@ -121,6 +121,16 @@ function montar(s){
     vincular(u.uHorizonte?.value,T[3],.75);vincular(u.uMedio?.value,T[4],.76);
     vincular(u.uShallow?.value,T[4],.43);
   }
+  // El paisaje acompaña también el resto de la partida. Se interpolan
+  // siempre los valores originales. El último atardecer arranca en el
+  // color ya alcanzado y no necesita otra luz, textura ni pasada.
+  let tiempo=0,proximo=0,matiz=0,inicio=null;
+  function luz(v){
+    for(let j=0;j<paleta.length;j++){
+      const p=paleta[j];
+      p[0].copy(p[1]).lerp(p[2],p[3]*v);
+    }
+  }
   let pintar,t=0,ultimo=-1,pulso=0,fase=0,telon=0;
   const presion=()=>!!(st.ahorro||st.rescate||st.lk?.bajoPresion?.());
   // Repartir la preparación durante la penúltima ronda. Nada se crea al tirar o saltar.
@@ -129,6 +139,19 @@ function montar(s){
     if(st.free||st.render2){pintar?.(t,0,true);return;}
     if(st.vivaTV)st.vivaTV.t+=dt;
     if(!st.temaTV){
+      tiempo+=dt;
+      if(!breve&&tiempo>=proximo&&!presion()&&!st.neo&&!st.scoreTV){
+        const carrera=s.mec?.carreraDaruma;
+        let avance=0;
+        if(carrera){for(const p of s.pl)avance=Math.max(avance,(p.lan||0)/6)}
+        else avance=Math.max(0,((s.round||1)-1)/Math.max(1,(s.rounds||1)-1));
+        const evento=st.vivaTV;
+        const ola=evento&&evento.t<2.36?Math.sin(PI*evento.t/2.36)**2:0;
+        const tarde=.29*Math.min(1,avance)+.04*(1-Math.cos(tiempo*.19));
+        const meta=tarde+ola*(evento?.sello?.27:.13);
+        matiz+=(meta-matiz)*.35;luz(matiz);
+        proximo=tiempo+(ola>.001?.067:.16);
+      }
       if(!pintar&&!breve&&s.round>0&&(s.round+1===s.rounds||s.mec?.carreraDaruma&&s.pl.some(p=>p.lan===4))&&!presion()){
         pintar=lote(s,H,T);
       }
@@ -140,7 +163,8 @@ function montar(s){
     if(t-ultimo<(bajo?1/10:1/24))return;
     ultimo=t;
     const k=breve?1:Math.min(1,t*.33),v=k*k*(3-2*k);
-    for(const [c,inicial,fin,f] of paleta)c.copy(inicial).lerp(fin,f*v);
+    if(inicio==null)inicio=matiz;
+    luz(inicio+(1-inicio)*v);
     pintar?.(t,v,bajo);
     const final=st.temaTV==='festival';
     if(T[6]==='teatro'&&s.tablas?.telones&&!breve&&telon<1&&

@@ -311,8 +311,24 @@ async function jugar(S,tipo){
     }
   }
   const hud=document.createElement('div');hud.className='kt-acto';
-  hud.innerHTML='<strong></strong><div>'+a.actores.map(p=>'<b style="border-color:'+C.COLS[p.i]+'"></b>').join('')+'</div>';
+  hud.innerHTML='<strong></strong><div>'+a.actores.map(p=>'<b style="border-color:'+C.COLS[p.i]+'"><img alt=""><span></span></b>').join('')+'</div>';
   const texto=hud.firstElementChild,puntos=hud.lastElementChild.children;
+  // Cada rótulo conserva el mismo retrato y la misma cifra toda la partida.
+  // Se responde al suceso ya resuelto, nunca a la decisión del rival.
+  for(const p of a.actores){
+    const j=S.pl[p.i],m=modelos[p.i],b=puntos[p.i],foto=b.firstElementChild;
+    foto.style.setProperty('--col',C.COLS[p.i]);
+    m.cara=G.FZ_MEDALLON?.(foto,j.c.pj,j);
+    if(!m.cara)foto.src=C.pjCut(j.c.pj);
+    m.valor=b.lastElementChild;m.resto=0;m.vio=0;
+  }
+  function reaccion(m,i,gesto){
+    m.cara?.(gesto);
+    if(gesto==='atento'||gesto==='reposo')return;
+    m.resto=gesto==='pena'?1.36:.97;
+    st.grada?.dar(i,gesto);
+    G.FZ_LATIDOS?.decir(m.g,gesto);
+  }
   const pon=(e,t)=>{if(e.textContent!==t)e.textContent=t};
   const ov=document.getElementById('fzov');
   function situar(dt){
@@ -355,13 +371,33 @@ async function jugar(S,tipo){
         o.position.x=p.x;o.position.z=p.z;o.visible=!p.fuera;
       }
       if(p.golpe){C.sfx.hit();p.golpe=false;g.userData.hitK=.42}
-      const estado=p.fuera?'fall':a.pausa?'cheer':tipo===2&&Math.hypot(p.dx,p.dz)>.17?'run':'idle';
+      const d=p.trazo[p.trazo.length-1],bien=tipo!==0||d!=null&&Math.abs(d)<.4;
+      const estado=p.fuera?'fall':a.pausa&&bien?'cheer':tipo===2&&Math.hypot(p.dx,p.dz)>.17?'run':'idle';
       if(m.estado!==estado){
         C.act(g,estado);m.estado=estado;
-        if(estado==='fall'){C.sfx.bump();st.grada?.dar(p.i,'pena')}
-        if(estado==='cheer')st.grada?.dar(p.i,'alegria');
+        if(estado==='fall'){C.sfx.bump();reaccion(m,p.i,'pena')}
+        if(estado==='cheer'&&tipo===1)reaccion(m,p.i,p.pts===8?'triunfo':'alegria');
       }
-      pon(puntos[p.i],(p.i+1)+'P   '+(tipo===2?(p.fuera?(p.pts/100).toFixed(1)+' s':L('En pie','In')):p.pts));
+      if(!p.fuera){
+        m.resto=Math.max(0,m.resto-dt);
+        if(tipo===0&&m.vio!==p.trazo.length){
+          m.vio=p.trazo.length;
+          reaccion(m,p.i,d==null?'pena':Math.abs(d)<.1?'triunfo':bien?'alegria':'susto');
+        }else if(tipo===2){
+          const golpe=Math.abs(p.vx)+Math.abs(p.vz)>4;
+          const borde=Math.hypot(p.x,p.z)>a.r-.6;
+          if(a.fin)reaccion(m,p.i,'triunfo');
+          else if((golpe&&!m.golpe)||(borde&&!m.borde))reaccion(m,p.i,'susto');
+          else if(p.impactos&&p.aire>0&&!m.impacto&&!golpe)reaccion(m,p.i,'alegria');
+          m.golpe=golpe;m.borde=borde;m.impacto=p.aire>0&&p.impactos;
+        }
+        if(!m.resto)m.cara?.(tipo===2&&p.recarga>.05?'reposo':'atento');
+      }
+      const valor=tipo===2?(p.fuera?p.pts:'enPie'):p.pts;
+      if(m.ultimo!==valor){
+        m.ultimo=valor;
+        pon(m.valor,(window.KFJ?.en?'P':'J')+(p.i+1)+'   '+(tipo===2?(p.fuera?(p.pts/100).toFixed(1)+' s':L('En pie','In')):p.pts));
+      }
     }
     const segundos=Math.ceil(a.plazo-a.t);
     const titulo=tipo===2?L('Empuja con el abanico','Push with your fan')+'   '+Math.max(0,Math.ceil(30-a.t))+' s':
@@ -375,8 +411,18 @@ async function jugar(S,tipo){
     if(tipo)quitar.push(C.pads(S.pl,'stick',a.mover));
     if(tipo!==1)quitar.push(C.pads(S.pl,'tap',a.pulsar));
     await G.FZM.runLoop(st,(_,dt)=>{
+      const pausaTV=a.pausa;
+      if(st.toma?.activa&&!pausaTV){
+        if(tipo===2){
+          if(a.t>=28.7||a.actores.some(p=>p.aire&&!p.fuera&&Math.hypot(p.x,p.z)>a.r-1.6))st.toma.preparar(860);
+        }else if(tipo===0?a.paso===3:a.paso===8||a.actores.filter(p=>!p.fuera).length<=2){
+          if(a.t<.15||a.plazo-a.t<1.25)st.toma.preparar(1340);
+        }
+      }
       // Integrar en pasos cortos también si se pierde un cuadro.
       for(let r=Math.min(.15,dt);r>0&&!a.fin;r-=1/60)a.tick(Math.min(r,1/60));
+      if(tipo===2?a.fin:!pausaTV&&a.pausa&&(a.paso===(tipo===0?3:8)||a.actores.filter(p=>!p.fuera).length<=1))
+        st.toma?.cerrar(tipo===2?0:310);
       situar(dt);return a.fin;
     });
     const fin=G.FZM.rankBy(n,i=>a.actores[i].pts);

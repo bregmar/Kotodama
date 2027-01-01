@@ -42,7 +42,6 @@ editar('fiesta',
     ("(human(i) ? G.FZ_CUENTOS?.pista?.(S,i)||'' : '');","(human(i) ? (G.FZ_CUENTOS?.pista?.(S,i)||'')+(G.FZ_CRONICA_TV?.pista(S,i)||'') : '');"),
     antes('  G.FZ_OIDO?.paisaje?.(S, music);','  G.FZ_VERBENA?.montar(S);\n'),
     antes('    if (this.s.userData.sun) sunFollow(this.s.userData.sun, this.camAt);','    this.verbenaTV?.(dt);\n'))
-editar('familia',despues('async function mostrar(...args){','\n  G.FZ_CRONICA_TV?.marca(...args);'))
 editar('fiesta-pixel',despues('  const {orden,rank,sc,ganancias,victorias,equipo}=resultado;', '\n  G.FZ_CRONICA_TV?.resultado(s,orden,victorias);'))
 editar('musica',
     despues('    templo: [-.8,.9,.28], podio: [1.2,.82,.16]',',\n    desafio:[-.8,.66,.1], recuerdo:[-.4,.8,.19], ocaso:[.6,.91,.5], festival:[1.7,1,.21]'),
@@ -242,41 +241,6 @@ editar('fiesta-previa',
      '        if(st._fzGo&&!final&&!guion.tv){arrancado=true;despues=t+310;}'),
     ('        if(!guion||fin||reproduciendo||final)return;\n        final=true;',
      '        if(!guion||fin||reproduciendo||final||guion.tv&&!n)return;\n        final=true;if(guion.tv)hasta=-Infinity;'))
-editar('cometa',
-    antes("        if(j.fase==='carrera')C.sfx.whoosh();","""        if(j.fase==='carrera'&&(mural?j.tiro===4||j.fuera.size===2:j.goles===2||j.paradas===3))
-          st.toma?.preparar(1710);
-"""),
-    despues("        if(j.fase==='parada'){","""
-          if(mural?j.fuera.size===3||j.tiro===4:j.goles===3||j.paradas===4)st.toma?.cerrar(290);"""))
-editar('diamante',
-    despues("        if(a.fase==='volar')C.sfx.hit();","""
-        if(a.fase==='volar'&&(a.atrapadas===3||a.carreras===3))st.toma?.preparar(2540);"""),
-    despues("        if(a.fase==='punto'){","""
-          if(a.atrapadas===4||a.carreras===4)st.toma?.cerrar(285);"""),
-    antes("      const antes=a.fase,fin=a.tick(dt);ubicar();","""      if(a.fase==='lanzar'&&(a.atrapadas===3||a.carreras===3)&&a.t<a.llega-.6&&a.t+dt>=a.llega-.6)
-        st.toma?.preparar(1300);
-"""))
-editar('farol',
-    antes("        if(j.fase==='revelar'){","""        if(j.fase==='votar'&&(j.trucos===2||j.aciertos===2))st.toma?.preparar(1550);
-"""),
-    despues("        if(j.fase==='revelar'){","""
-          if(j.trucos===3||j.aciertos===3)st.toma?.cerrar(540);"""),
-    antes("      const antes=j.fase,fin=j.tick(dt);","""      if(j.fase==='votar'&&(j.trucos===2||j.aciertos===2)&&j.t<j.limite-1.2&&j.t+dt>=j.limite-1.2)
-        st.toma?.preparar(1350);
-"""))
-editar('kabuki-juegos',
-    antes('      // Integrar en pasos cortos también si se pierde un cuadro.',"""      const pausaTV=a.pausa;
-      if(st.toma?.activa&&!pausaTV){
-        if(tipo===2){
-          if(a.t>=28.7||a.actores.some(p=>p.aire&&!p.fuera&&Math.hypot(p.x,p.z)>a.r-1.6))st.toma.preparar(860);
-        }else if(tipo===0?a.paso===3:a.paso===8||a.actores.filter(p=>!p.fuera).length<=2){
-          if(a.t<.15||a.plazo-a.t<1.25)st.toma.preparar(1340);
-        }
-      }
-"""),
-    antes('      situar(dt);return a.fin;',"""      if(tipo===2?a.fin:!pausaTV&&a.pausa&&(a.paso===(tipo===0?3:8)||a.actores.filter(p=>!p.fuera).length<=1))
-        st.toma?.cerrar(tipo===2?0:310);
-"""))
 editar('fiesta',
 
     antes('    await sleep(skip || quiet ? 300 : 380);','    G.FZ_CRONICA_TV?.festejo(game);\n'),
@@ -299,14 +263,6 @@ editar('fiesta-hakuryu',
         tgt.x+=h*((reaccionTV?.giro||0)*.43+(g.userData.dadoTV||0)*.58);
         tgt.y+=h*(reaccionTV?.alto||0)*.74;
       }"""))
-editar('kabukimaru',
-    despues("    fase+=dt*(7+vel*4);aplicar(tiempo,fase,vel,gana,pierde);","""
-    const eco=G.FZ_CRONICA_TV?.accion(g,dt,true);
-    cabeza.rotation.y+=(eco?.giro||0)+(d.dadoTV||0);
-    cabeza.rotation.x-=eco?.alto||0;
-    cabeza.rotation.z+=eco?.inclina||0;
-    mel.rotation.z+=(eco?.cola||0)*.28;
-    tronco.rotation.x+=eco?.pecho||0;"""))
 # Los rivales se miran antes del saludo. El punto de contacto pertenece a los
 # dos modelos, también en la fase de amortiguación. No escalar los dedos.
 editar('fiesta-resultados',

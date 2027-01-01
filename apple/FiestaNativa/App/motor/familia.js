@@ -99,6 +99,7 @@ function guardar(t,m,pl,r,equipos){
   return aviso;
 }
 async function mostrar(...args){
+  G.FZ_CRONICA_TV?.marca(...args);
   const a=guardar(...args);
   if(!a?.nuevo||!G.FZK?.banner)return;
   G.FZK.sfx.fan();

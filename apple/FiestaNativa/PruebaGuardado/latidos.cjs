@@ -1,0 +1,114 @@
+// Ejecutar con el directorio de juego de tvOS exportado. Se usan los mismos
+// elementos, temporizadores, eventos y objetos Image de la aplicación.
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const leer=f=>fs.readFileSync(path.join(process.argv[2],f+'.js'),'utf8');
+const h=vm.createContext({TextDecoder,TextEncoder,URL,URLSearchParams,nDi(){},nImg:()=>[1152,192]});
+const usa=s=>vm.runInContext(s,h);
+for(const f of ['libera','nav','dom'])usa(leer(f));
+usa(`var K={games:{GP:{playerOf:k=>k,famOf:g=>g.fam},FZK:{COLS:['red','blue']},FZ_GPSVG:{pos:()=>'<svg/>'}},
+  sfx:{tap(){},select(){}}}, kPause={paused:false};
+LIBERA.mira=()=>{};
+document.body.innerHTML='<div id="fzov"><div class="fz-top"><div id="fzround"></div></div></div>';
+`);
+usa(leer('latidos'));
+usa(leer('apuesta'));
+const G=h.K.games, vida=G.FZ_LATIDOS;
+function reloj(t){
+  const fin=h.AHORA+t;
+  while(h.TMO.length){
+    h.TMO.sort((a,b)=>a.t-b.t);
+    if(h.TMO[0].t>fin)break;
+    const a=h.TMO.shift();
+    h.AHORA=a.t;a.f(...a.a);
+  }
+  h.AHORA=fin;
+}
+let mandos;
+function abrir(fams=['ns','ps'],fichas=30){
+  mandos=fams.map((fam,index)=>({fam,id:fam,index,buttons:Array.from({length:18},()=>({pressed:false}))}));
+  h.navigator.getGamepads=()=>mandos;
+  return G.FZ_APUESTA({duo:[0,1],humano:()=>true,col:i=>['red','blue'][i],fichas:()=>fichas,nombre:i=>'H'+i,cara:()=>''});
+}
+function tocar(i,b,presion=true){
+  mandos[i].buttons[b].pressed=presion;
+  G.GP_SEL(mandos[i],i,h.AHORA);
+}
+async function duelos(){
+  const res=async(p,a,b)=>{assert.deepEqual(Array.from(await p),[a,b]);assert(!h.document.querySelector('.ap-ov'))};
+  let p=abrir();
+  assert.equal(h.document.querySelectorAll('.ap-opciones .ap-v').length,8);
+  reloj(12900);await res(p,0,0);
+  p=abrir();tocar(0,0);tocar(1,2,false);reloj(600);
+  tocar(0,0);tocar(1,2);reloj(12300);await res(p,0,5);
+  p=abrir();tocar(0,0,false);tocar(1,2,false);
+  h.kPause.paused=true;reloj(13000);tocar(0,0);h.kPause.paused=false;
+  reloj(600);tocar(0,0);tocar(1,0);reloj(12300);await res(p,0,20);
+  for(const [fam,valores] of [['ns',[15,20,10,5]],['xb',[20,15,5,10]],['ps',[20,15,5,10]],['sr',[10,20,5,15]]]){
+    for(let n=0;n<4;n++){
+      p=abrir([fam]);
+      const b=(fam==='sr'?12:0)+n;
+      tocar(0,b,false);reloj(505);tocar(0,b);reloj(600);tocar(0,b);
+      tocar(0,b,false);tocar(0,b);reloj(950);
+      await res(p,valores[n],valores[n]);
+    }
+  }
+  p=abrir(['ns']);tocar(0,3,false);reloj(700);tocar(0,3);reloj(18200);await res(p,5,0);
+  p=abrir(['ns','ps'],4);reloj(1600);await res(p,0,0);
+  p=abrir();tocar(0,0,false);reloj(11999);h.AHORA++;tocar(0,0);reloj(920);await res(p,0,0);
+  p=abrir();h.document.querySelector('.ap-ov').remove();reloj(200);
+  assert.equal(await p,null);assert.equal(h.TMO.length,0);
+  const fuente=leer('fiesta');
+  assert(fuente.includes('stake = Math.min(b1, b2, p.f, q.f)'));
+  assert(fuente.includes('if (stake) { await sleep(600); await flowF(l, w, stake); }'));
+  console.log('Duelos TV · omisión, pausa, botón anterior, límite, cierre y las 16 combinaciones de mando compartido.');
+}
+async function gestos(){
+  const actores=Object.keys(vida.reparto);
+  assert.equal(actores.length,19);
+  let cuadros=0;
+  for(const pj of actores)for(const hz of [15,30,60]){
+    const actor={userData:{pj}};
+    const tick=(paso=false,vy=0)=>vida.cuadro(actor,1/hz,!paso,paso,1,4,vy,false);
+    for(const gesto of ['pena','triunfo','susto','escucha','pierde']){
+      vida.decir(actor,gesto);
+      let cierre=0,brillo=0;
+      for(let i=0;i<3*hz;i++){
+        const a=tick();
+        assert(Math.abs(a.giro)<.5&&Math.abs(a.alto)<.4&&Math.abs(a.ladea)<.3);
+        assert([a.oreja,a.cola,a.codo,a.palma,a.ojos,a.pupila,a.pecho].every(Number.isFinite));
+        cierre=Math.max(cierre,a.cerrar);brillo=Math.max(brillo,a.brillo);cuadros++;
+      }
+      assert.equal(cierre,gesto==='pena'||gesto==='pierde'?1:0);
+      assert.equal(brillo,gesto==='triunfo'?1:0);
+    }
+    tick(true,-2.3);assert(tick().apoyo>0);
+    assert.equal(actor.userData.latidoTV.animo,0);
+  }
+  h.localStorage.kFzVida='0';assert.equal(vida.cuadro({userData:{pj:'neko'}},.01),null);h.localStorage.kFzVida='1';
+  // El navegador de la tele ofrece decode en cada imagen, no en el prototipo.
+  assert.equal(h.Image.prototype.decode,undefined);
+  const minis=leer('fiesta-minis');
+  usa(minis.slice(0,minis.indexOf('G.FZ_GRADERIA='))+'window.probarPlano=primerPlano;})();');
+  for(const pj of actores){
+    const st={upd:[],cierresMini:new Set()},pl=[{c:{pj},name:pj},{c:{pj:'neko'},name:'Neko'}];
+    const sala=h.probarPlano(st,pl);
+    await Promise.resolve();await Promise.resolve();
+    sala.acento(0,'pena');
+    for(let i=0;i<32;i++)st.upd[0](0,1/60);
+    const fotos=h.document.querySelectorAll('.fz-reaccion');
+    assert.equal(fotos[0].dataset.corte,'cierra',pj);
+    assert.equal(fotos[1].dataset.corte,'izquierda');
+    const rev=h.kCambio();
+    fotos[1].dataset.corte='izquierda';
+    assert.equal(h.kCambio(),rev);
+    delete fotos[1].dataset.corte;
+    assert(h.kCambio()>rev);
+    for(const f of st.cierresMini)f();
+    assert.equal(h.document.querySelectorAll('.fz-reaccion').length,0);
+  }
+  console.log('Actores TV · 19 perfiles, '+cuadros+' cuadros a 15, 30 y 60 Hz, cierre y miradas en los 19 retratos, sin restos al salir.');
+}
+let terminado=false;
+duelos().then(gestos).then(()=>terminado=true).catch(e=>{console.error(e);process.exitCode=1});
+process.on('beforeExit',()=>{if(!terminado&&!process.exitCode)throw Error('Una elección quedó pendiente')});

@@ -236,11 +236,15 @@ async function partido(S){
     ubicar();st.camP.copy(st.camT);st._la?.copy(st.camAt);await C.countdown();
     st._fzGo=true;ui=panel(S,a);
     await G.FZM.runLoop(st,(_,dt)=>{
+      if(a.fase==='lanzar'&&(a.atrapadas===3||a.carreras===3)&&a.t<a.llega-.6&&a.t+dt>=a.llega-.6)
+        st.toma?.preparar(1300);
       const antes=a.fase,fin=a.tick(dt);ubicar();
       ui.pintar();
       if(a.fase!==antes){
         if(a.fase==='volar')C.sfx.hit();
+        if(a.fase==='volar'&&(a.atrapadas===3||a.carreras===3))st.toma?.preparar(2540);
         if(a.fase==='punto'){
+          if(a.atrapadas===4||a.carreras===4)st.toma?.cerrar(285);
           if(a.captura)C.sfx.bump();else C.sfx.land();
           for(const i of a.orden)st.grada?.dar(i,(i===a.uno)===!a.captura?'alegria':'pena');
         }

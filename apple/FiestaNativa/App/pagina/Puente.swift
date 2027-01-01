@@ -14,9 +14,54 @@ enum Dibujos { // imágenes originales de la interfaz
   static func deja(_ u: String, _ i: CGImage) { cerrojo.lock(); defer { cerrojo.unlock() }; if guardadas[u] != nil { return }; reloj += 1; guardadas[u] = (i, reloj); peso += i.bytesPerRow * i.height; if peso > tope { for (k, v) in guardadas.sorted(by: { $0.value.1 < $1.value.1 }) { if peso <= tope * 3 / 4 || k == u { break }; guardadas[k] = nil; peso -= v.0.bytesPerRow * v.0.height } } }
   /// Lee por adelantado, en otro hilo, lo que la próxima pantalla va a enseñar.
   static let fila = DispatchQueue(label: "imagenes", qos: .utility)
-  static func adelanta(_ L: [String]) { for u in L where !u.hasPrefix("data:") && !u.hasPrefix("lienzo:") && vista(u) == nil { guard let f = ruta(u) else { continue }; fila.async { if vista(u) == nil, let i = abre(f) { deja(u, i) } } } }
+  // La vista del tablero y la de instrucciones pueden anticipar el mismo
+  // retrato en la misma pasada. Una sola lectura concurrente por recurso.
+  private static var pendientes = Set<String>()
+  static func adelanta(_ rutas: [String]) {
+    for u in rutas where !u.hasPrefix("data:") && !u.hasPrefix("lienzo:") {
+      guard let f = ruta(u) else { continue }
+      cerrojo.lock()
+      let nueva = guardadas[u] == nil && pendientes.insert(u).inserted
+      cerrojo.unlock()
+      if !nueva { continue }
+      fila.async {
+        if vista(u) == nil, let i = abre(f) { deja(u, i) }
+        cerrojo.lock()
+        pendientes.remove(u)
+        cerrojo.unlock()
+      }
+    }
+  }
+  // Los lienzos del minijuego y la interfaz parten de la misma imagen.
+  // Reutilizar sólo la fuente inmutable. Cada lienzo conserva sus cambios.
+  static func fuente(_ f: URL) -> CGImage? {
+    let prefijo = base.path + "/"
+    if f.path.hasPrefix(prefijo) {
+      let relativa = String(f.path.dropFirst(prefijo.count))
+      let clave = relativa.hasSuffix(".heic") ? String(relativa.dropLast(5)) + ".webp" : relativa
+      if let imagen = vista(clave) { return imagen }
+    }
+    return abre(f)
+  }
   static func ruta(_ u: String) -> URL? { var q = String(u.split(separator: "?").first ?? ""); while q.hasPrefix("./") || q.hasPrefix("/") { q.removeFirst(q.hasPrefix("./") ? 2 : 1) }; if q.isEmpty || q.hasPrefix("data:") || q.hasPrefix("blob:") { return nil }; if q.hasSuffix(".webp") { q = q.dropLast(5) + ".heic" }; if let r = hay[q] { return r }; let f = base.appendingPathComponent(q); let r: URL? = FileManager.default.fileExists(atPath: f.path) ? f : nil; hay[q] = r; return r }; static var hay: [String: URL?] = [:]
-  static func talla(_ f: URL) -> [Int] { guard let s = CGImageSourceCreateWithURL(f as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any], let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int else { return [] }; return [w, h] }
+  // Las imágenes del paquete no cambian durante una partida. Leer la
+  // cabecera una vez evita abrir el HEIC al volver a crear cada medallón.
+  private static var medidas: [URL: [Int]] = [:]
+  static func talla(_ f: URL) -> [Int] {
+    cerrojo.lock()
+    let conocida = medidas[f]
+    cerrojo.unlock()
+    if let conocida = conocida { return conocida }
+    guard let s = CGImageSourceCreateWithURL(f as CFURL, nil),
+          let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any],
+          let w = p[kCGImagePropertyPixelWidth] as? Int,
+          let h = p[kCGImagePropertyPixelHeight] as? Int else { return [] }
+    let nueva = [w, h]
+    cerrojo.lock()
+    if medidas.count < 4096 { medidas[f] = nueva }
+    cerrojo.unlock()
+    return nueva
+  }
   static func abre(_ f: URL) -> CGImage? { CGImageSourceCreateWithURL(f as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) } }
   /// Los SVG se guardan a 3 veces su tamaño.
   static func densidad(_ u: String) -> CGFloat { u.contains("data:image/svg") ? (densos[argumentos(u).trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))] ?? densos[u] ?? 1) : 1 }; static var densos: [String: CGFloat] = [:]

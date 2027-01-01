@@ -51,7 +51,7 @@ N.insert(N.index('fiesta-japon'),'festival')
 N.insert(N.index('fiesta-japon'),'cruces')
 N.insert(N.index('fiesta-japon'),'feria-tv')
 N.insert(N.index('fiesta-japon'),'umbral')
-for relato in ('relatos','biombos','verbena','pistas'): N.insert(N.index('fiesta-japon'),relato)
+for relato in ('latidos','relatos','biombos','verbena','pistas'): N.insert(N.index('fiesta-japon'),relato)
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
@@ -97,6 +97,7 @@ P
 python3 apple/FiestaNativa/Exportar/salon.py "$D" || exit 1
 python3 apple/FiestaNativa/Exportar/festival.py "$D" || exit 1
 python3 apple/FiestaNativa/Exportar/relatos.py "$D" || exit 1
+python3 apple/FiestaNativa/Exportar/latidos.py "$D" || exit 1
 mkdir -p "$D/modelos"; [ -f "$D/modelos/ciervo.glb" ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/modelos.js -- "$PWD" "$PWD/$D/modelos" "$PWD/$D/nav.js"
 # texturas de personajes en ASTC, que la gráfica lee sin descomprimir
 pasa() { f="$1"; t=$(mktemp -d); sips -s format png "$f" --out "$t/a.png" > /dev/null && xcrun TextureConverter --compression_format=ASTC5x5 --compressor=ARM --compression_quality=Normal --max_extent=2048 --wrap_mode=Repeat --output="${f%.webp}.ktx" "$t/a.png" > /dev/null 2>&1 && rm "$f"; rm -r "$t"; }; export -f pasa
@@ -119,6 +120,9 @@ mkdir -p "$D/ui/img/fiesta/coleccion-tv" && cp apple/FiestaNativa/Exportar/arte/
 cp "$D/ui/img/fiesta/pj-cut/kodama-luz.webp" "$D/ui/img/fiesta/pj-cut/kodama.webp" || exit 1
 actor=apple/FiestaNativa/Exportar/arte/kabuki
 arte="$D/ui/img/fiesta"
+mkdir -p "$arte/gestos458" "$arte/dialogo467" &&
+cp "$actor/gestos.webp" "$arte/gestos458/kabukimaru.webp" &&
+cp "$actor/dialogo.webp" "$arte/dialogo467/kabukimaru.webp" &&
 cp "$actor/luz.webp" "$arte/pj-cut/kabukimaru-luz.webp" &&
 cp "$actor/luz.webp" "$arte/pj-cut/kabukimaru.webp" &&
 cp "$actor/tinta.webp" "$arte/coleccion-tv/kabukimaru-tinta.webp" &&

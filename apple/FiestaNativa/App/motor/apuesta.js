@@ -22,6 +22,9 @@ function termina(p, confirmar=false) {
   p.o.remove();
   p.fin(valido ? p.duo.map(j=>p.val[j]) : null);
 }
+// Un mando compartido sólo puede confirmar una vez por pulsación. También
+// protege contra el botón de continuar del panel anterior y una reconexión.
+const bloqueado=()=>document.hidden||window.kPause?.paused||G.FZ_MANDO?.busy?.();
 const mandos = () => [...navigator.getGamepads()].filter(Boolean);
 // De quién es cada mando. Si alguien del duelo no tiene mando propio, sus pulsaciones llegan desde el del otro, por turnos.
 const dueno = k => {
@@ -40,15 +43,26 @@ const pone = (j, v) => { if (!P || P.val[j] != null) return; const p = P; p.val[
 };
 // Con x.signos (Rivalidad legendaria) no se apuesta: izquierda, arriba y derecha son los tres signos y el valor es 1, 2 o 3.
 const SIGNO = { L: 1, U: 2, R: 3 };
-const elige = (j, lado) => { const v = P.signos ? SIGNO[lado] : VALE[lado]; if (!v) return; if (!P.signos && P.fichas(j) < v) { try { G.FZK.tone(220, 0, .12, 'triangle', .05, 180); } catch (e) {} return; } pone(j, v); };
+const elige = (j, lado) => {
+  const p=P;
+  if(!p||bloqueado()||performance.now()-p.t0<450||p.val[j]!=null||!p.humano(j))return;
+  // Resolver el último décimo en el reloj de entrada, no en el siguiente
+  // refresco del rótulo. Nunca cobrar una pulsación al vencer el tiempo.
+  if(p.ms<=Math.min(250,performance.now()-p.ultima)){agotado(p);return}
+  const v = P.signos ? SIGNO[lado] : VALE[lado]; if (!v) return; if (!P.signos && P.fichas(j) < v) { try { G.FZK.tone(220, 0, .12, 'triangle', .05, 180); } catch (e) {} return; } pone(j, v); };
 
 // Si falta mando se comparte por turnos. Una apuesta omitida no gasta fichas.
+function agotado(p){
+  if(p!==P)return;
+  clearTimeout(p.timer);
+  for(const j of p.duo)if(p.val[j]==null)pone(j,p.signos?1+Math.floor(Math.random()*3):0);
+}
 function cuenta(p) {
   const ahora = performance.now(), dt = Math.min(250, ahora - p.ultima);
   p.ultima = ahora;
   if (P !== p || p.duo.every(j => p.val[j] != null)) return;
   if (!p.o.isConnected) return termina(p);
-  if (!document.hidden && !window.kPause?.paused && !G.FZ_MANDO?.busy?.()) p.ms -= dt;
+  if (!bloqueado()) p.ms -= dt;
   const seg = Math.max(0, Math.ceil(p.ms / 1000));
   if (seg !== p.seg) {
     p.seg = seg;
@@ -56,16 +70,28 @@ function cuenta(p) {
     p.reloj.classList.toggle('ap-prisa',seg <= 3);
   }
   if (seg) p.timer = setTimeout(() => cuenta(p),100);
-  else for (const j of p.duo) if (p.val[j] == null) pone(j,p.signos ? 1 + Math.floor(Math.random()*3) : 0);
+  else agotado(p);
 }
 const manda = (gp, k) => {
   if (!P.o.isConnected) { termina(P); return false; }
-  const f = G.GP.famOf(gp), B = gp.buttons, c = P.st[gp.index] || (P.st[gp.index] = Array.from(B, apretado)), nuevo = []; for (let b = 0; b < B.length; b++) { const p = apretado(B[b]); if (p && !c[b]) nuevo.push(b); c[b] = p; }
-  // Pausa y mapa siguen funcionando.
-  if ((G.FZ_MANDO && G.FZ_MANDO.busy()) || apretado(B[8]) || apretado(B[9])) return false;
-  if (P.nm !== mandos().length) { P.nm = mandos().length; pintaMandos(); estado(); }
-  if (performance.now() - P.t0 < 450) return true;
-  const T = f === 'sr' ? CRUZ : f === 'ns' ? LETRA : LUGAR, b = nuevo.find(n => T[n]); if (b == null) return true; const j = dueno(k); if (j != null) elige(j, T[b]); return true;
+  const f=G.GP.famOf(gp),B=gp.buttons,T=f==='sr'?CRUZ:f==='ns'?LETRA:LUGAR;
+  const pulsos=P.st[gp.index],nombre=gp.id||f;
+  let bits=0;
+  for(let i=0;i<4;i++){
+    const b=f==='sr'?i+12:i;
+    if(apretado(B[b]))bits|=1<<i;
+  }
+  // No generar un pulso al abrir, reconectar o volver de una interrupción.
+  const previo=pulsos?.nombre===nombre?pulsos.bits:bits;
+  if(!pulsos||pulsos.nombre!==nombre)P.st[gp.index]={nombre,bits};
+  else pulsos.bits=bits;
+  if(bloqueado()||apretado(B[8])||apretado(B[9]))return false;
+  const n=navigator.getGamepads().length;
+  if(P.nm!==n||!pulsos||pulsos.nombre!==nombre){P.nm=n;pintaMandos();estado();}
+  if(!bits||previo||bits&(bits-1)||performance.now()-P.t0<450)return true;
+  const j=dueno(k);
+  if(j!=null)elige(j,T[(f==='sr'?12:0)+(bits===1?0:bits===2?1:bits===4?2:3)]);
+  return true;
 };
 const antes = G.GP_SEL; G.GP_SEL = (gp, k, now) => P ? manda(gp, k) : antes ? antes(gp, k, now) : false;
 
@@ -73,10 +99,10 @@ G.FZ_APUESTA = x => new Promise(fin => {
   termina(P);
   const raiz = document.querySelector('#fzov');
   if (!raiz) { fin(null); return; }
-  const o = document.createElement('div'); o.className = 'ap-ov' + (x.signos ? ' ap-signos' : ''); o.setAttribute('role', 'dialog');
-  o.innerHTML = '<h2>' + (x.signos ? L('Rivalidad legendaria: elijan en secreto', 'Legendary rivalry: choose in secret') : L('¡Duelo! Apuesten en secreto', 'Duel! Place your secret bets')) + '</h2>' + x.duo.map((j, n) => '<section class="ap-c c' + n + '" style="--c:' + x.col(j) + '"><img class="ap-f" src="' + esc(x.cara(j)) + '" alt=""><strong>' + esc(x.nombre(j)) + '</strong><small>' + (x.signos ? L('Pulsa solo un botón de tu control', 'Press one button on your controller') : L('Tiene ', 'Has ') + x.fichas(j) + L(' fichas', ' coins')) + '</small><div class="ap-r">'
-    + LADOS.filter(p => !x.signos || SIGNO[p]).map(p => '<button tabindex="-1" class="ap-v ap-' + p + (!x.signos && x.fichas(j) < VALE[p] ? ' no' : '') + '" data-p="' + p + '"><img class="ap-b" alt="">' + (x.signos ? '<b class="ap-s' + SIGNO[p] + '">' + x.signos[SIGNO[p] - 1].svg + '</b><u>' + esc(x.signos[SIGNO[p] - 1].n) + '</u>' : '<b>' + VALE[p] + '</b>') + '</button>').join('') + '</div><div class="ap-ok">' + PALOMA + '</div><span class="ap-e"></span></section>').join('') + (x.signos ? '<p class="ap-reglas">' + [0, 1, 2].map(k => '<span><b class="ap-s' + (k + 1) + '">' + x.signos[k].svg + '</b>' + esc(x.signos[k].n) + L(' vence a ', ' beats ') + esc(x.signos[(k + 1) % 3].n) + '</span>').join('') + '</p>' : '<p>' + L('Se juega por la apuesta más pequeña de los dos', 'You play for the smaller of the two bets') + '</p>');
-  raiz.appendChild(o); const p = P = { ...x, o, fin, pendientes: [], st: {}, val: {}, caja: {}, t0: performance.now(), nm: mandos().length };
+  const o = document.createElement('div'); o.className = 'ap-ov' + (x.signos ? ' ap-signos' : ' ap-monedas'); o.setAttribute('role', 'dialog');
+  o.innerHTML = '<h2>' + (x.signos ? L('Rivalidad legendaria: elijan en secreto', 'Legendary rivalry: choose in secret') : L('¡Duelo! Apuesten en secreto', 'Duel! Place your secret bets')) + '</h2>' + x.duo.map((j, n) => '<section class="ap-c c' + n + '" style="--c:' + x.col(j) + '"><img class="ap-f" src="' + esc(x.cara(j)) + '" alt=""><strong>' + esc(x.nombre(j)) + '</strong><small>' + (x.signos ? L('Pulsa solo un botón de tu control', 'Press one button on your controller') : L('Tiene ', 'Has ') + x.fichas(j) + L(' fichas', ' coins')) + '</small><div class="ap-opciones">'
+    + LADOS.filter(p => !x.signos || SIGNO[p]).map(p => '<button tabindex="-1" class="ap-v ap-' + p + (!x.signos && x.fichas(j) < VALE[p] ? ' no' : '') + '" data-p="' + p + '"><img class="ap-b" alt="">' + (x.signos ? '<b class="ap-s' + SIGNO[p] + '">' + x.signos[SIGNO[p] - 1].svg + '</b><u>' + esc(x.signos[SIGNO[p] - 1].n) + '</u>' : '<b>' + VALE[p] + '</b>') + '</button>').join('') + '</div><div class="ap-ok">' + PALOMA + '</div><span class="ap-e"></span></section>').join('') + (x.signos ? '<p class="ap-reglas">' + [0, 1, 2].map(k => '<span><b class="ap-s' + (k + 1) + '">' + x.signos[k].svg + '</b>' + esc(x.signos[k].n) + L(' vence a ', ' beats ') + esc(x.signos[(k + 1) % 3].n) + '</span>').join('') + '</p>' : '<p>' + L('Se juega por la menor apuesta. Si no pulsas nada, apuestas 0.', 'The lower bet counts. No button pressed means a bet of 0.') + '</p>');
+  raiz.appendChild(o); const p = P = { ...x, o, fin, pendientes: [], st: {}, val: {}, caja: {}, t0: performance.now(), nm: navigator.getGamepads().length };
   x.duo.forEach((j, n) => { const c = P.caja[j] = o.querySelector('.c' + n); c.querySelectorAll('.ap-v').forEach(b => { b.onclick = () => { if (P === p && o.isConnected && P.humano(j) && P.val[j] == null) elige(j, b.dataset.p); }; }); });
   P.reloj = document.createElement('div');
   P.reloj.className = 'ap-tiempo'; P.reloj.setAttribute('role','timer'); o.appendChild(P.reloj);
@@ -99,5 +125,5 @@ G.FZ_APUESTA = x => new Promise(fin => {
   });
 });
 // Para las pruebas automáticas.
-G.FZ_APUESTA.prueba = () => { if (!P) return false; P.duo.forEach(j => P && P.val[j] == null && pone(j, P.signos ? 1 : P.fichas(j) < 5 ? 0 : 5)); return true; };
+G.FZ_APUESTA.prueba = () => { if (!P) return false; P.duo.forEach(j => P && P.val[j] == null && pone(j, P.signos ? 1 : 0)); return true; };
 })();
