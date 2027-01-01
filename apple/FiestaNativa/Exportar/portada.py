@@ -67,3 +67,4 @@ v('fiesta.js',
 # El álbum de minijuegos trabaja con las fichas ya preparadas para la tele.
 import subprocess
 subprocess.run([sys.executable,os.path.join(os.path.dirname(__file__),'sorteo.py'),D],check=True)
+subprocess.run([sys.executable,os.path.join(os.path.dirname(__file__),'independiente.py'),D],check=True)

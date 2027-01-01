@@ -236,6 +236,13 @@ En cien simulaciones por juego con tres rivales de nivel normal, quedarse quieto
 
 Exportar/revisa.sh terminó en BIEN con 228 guiones. En Chromium se jugaron las dos pruebas con entradas simuladas, cambiando solo un mando a fácil, pasando por práctica, vuelta a instrucciones, partida, pausa, resultado y salida. Pendiente confirmar en el dispositivo físico.
 
+### PR #1105 · Apple TV · Separar los premios de Fiesta del aprendizaje de idiomas
+
+- La copia de tvOS deja de exportar rewards.js y de sumar fichas externas, Esencia o logros de estudio. Se retira el canje en la selección y la pista del monje remite a terminar Katsuō-ji en español e inglés.
+- Se conservan las cuatro plazas locales de Fiesta, el guardado fj:, los saldos antiguos sin usarlos, las monedas del tablero, el taller, los trofeos y los desbloqueos. La app de idiomas no cambia.
+- Pruebas locales con 227 guiones, dos perfiles en el podio y uno antiguo, partida de prueba sin premios, estreno de Arcade y colección después de volver a cargar. Capturas del panel exportado con los mismos resultados en Chromium.
+- Pendiente validar el arranque en tvOS y comprobar una partida guardada en el aparato. Se integra en #1086 sin enviar una segunda copia.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

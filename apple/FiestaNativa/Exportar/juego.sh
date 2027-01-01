@@ -26,7 +26,7 @@ cp img/fiesta/pixel3d/s1-*.bin "$D/" || exit 1
 # la página completa: los mismos guiones y en el mismo orden que fiesta-japon.html
 python3 - "$D" <<'P'
 import re,sys,shutil
-D=sys.argv[1]; L=[f for f in re.findall(r'<script[^>]*src="([^"?]*)',open('fiesta-japon.html').read()) if f!='guard.js']; N=[]
+D=sys.argv[1]; L=[f for f in re.findall(r'<script[^>]*src="([^"?]*)',open('fiesta-japon.html').read()) if f not in ('guard.js','rewards.js')]; N=[]
 for f in L:
     n=f.split('/')[-1]; N.append(n[:-3])
     if n not in ('three.js','fiesta.js','fiesta-look.js'): shutil.copyfile(f,D+'/'+n)

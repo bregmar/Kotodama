@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2027-01-01 · [PR #1105](https://github.com/bregmar/Kotodama/pull/1105) · Apple TV · Separar los premios de Fiesta del aprendizaje de idiomas
+
+- La copia de tvOS deja de exportar rewards.js y de sumar fichas externas, Esencia o logros de estudio. Se retira el canje en la selección y la pista del monje remite a terminar Katsuō-ji en español e inglés.
+- Se conservan las cuatro plazas locales de Fiesta, el guardado fj:, los saldos antiguos sin usarlos, las monedas del tablero, el taller, los trofeos y los desbloqueos. La app de idiomas no cambia.
+- Pruebas locales con 227 guiones, dos perfiles en el podio y uno antiguo, partida de prueba sin premios, estreno de Arcade y colección después de volver a cargar. Capturas del panel exportado con los mismos resultados en Chromium.
+- Pendiente validar el arranque en tvOS y comprobar una partida guardada en el aparato. Se integra en #1086 sin enviar una segunda copia.
+
 ## 2026-12-31 · [PR #1104](https://github.com/bregmar/Kotodama/pull/1104) · Apple TV · Equilibrar la ayuda de puntería y el alcance en la cantera
 
 Prueba de equilibrio tras #1103. En fácil la palanca indica hacia dónde volar y da motor. Al soltarla, la nave conserva el último rumbo. Los dos modos giran a la misma velocidad y solo reciben ayuda frente a un objetivo cercano a la línea de tiro. En Cantera de estrellas los pulsos se disipan a los 0,62 segundos, también para la CPU.
