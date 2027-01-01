@@ -112,6 +112,26 @@ async function lote(parte,lista='',error=''){
   }finally{console.error=nativo;}
   return lotes.join('\n');
 }
+// El último paso del simulador debe reconocer los dos registros reales de
+// este arnés y rechazar lotes cambiados o resultados incompletos.
+function validarLote(r,i,n){
+  const d=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'repaso-tv-'));
+  const validar=(parte,texto)=>{
+    fs.writeFileSync(path.join(d,'repaso.txt'),texto+'\n');
+    const p=require('node:child_process').spawnSync('bash',
+      [path.join(__dirname,'../PruebaFluidez/validar.sh'),d,String(parte)],{encoding:'utf8'});
+    if(p.error)throw p.error;
+    return p.status;
+  };
+  try{
+    fs.writeFileSync(path.join(d,'ruletas.txt'),'RULETAS FIN\n');
+    assert.equal(validar(i,r),0);
+    assert.equal(validar(1-i,r),1);
+    assert.equal(validar(i,r.replace('REPASO FIN '+n,'REPASO FIN '+(n-1))),1);
+    assert.equal(validar(i,r.replace('36 de 36','35 de 36')),1);
+    assert.equal(validar(i,r+'\nREPASO ROTO'),1);
+  }finally{fs.rmSync(d,{recursive:true,force:true});}
+}
 (async()=>{
   for(let i=0;i<2;i++){
     pintados=0;
@@ -119,6 +139,7 @@ async function lote(parte,lista='',error=''){
     const n=i?47:48;
     assert.match(r,new RegExp('REPASO FIN '+n+' de '+n));
     assert.match(r,/REPASO ARCADE 36 de 36/);
+    validarLote(r,i,n);
     assert.equal(pintados,72);
     console.log('Lote',i,lotes.find(x=>x.includes('ARCADE')));
   }

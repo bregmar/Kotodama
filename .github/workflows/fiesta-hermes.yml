@@ -150,7 +150,7 @@ jobs:
           echo "===== repaso $M $PARTE"; grep KTV salida/repaso.txt | cut -d' ' -f4- | cut -c1-500 | grep -E 'REPASO|JS |error|recoge' | head -400; tail -3 salida/repaso.txt | cut -c1-300
       - name: Exigir el final de todas las pruebas
         if: ${{ !inputs.recorridos }}
-        run: bash apple/FiestaNativa/PruebaFluidez/validar.sh salida
+        run: bash apple/FiestaNativa/PruebaFluidez/validar.sh salida "${{ matrix.parte }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "salida-${{ matrix.motor }}${{ matrix.parte }}", path: salida, if-no-files-found: ignore }
