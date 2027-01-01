@@ -26,6 +26,7 @@ node apple/FiestaNativa/PruebaGuardado/lectura.cjs "$T/juego"
 node apple/FiestaNativa/PruebaGuardado/festival.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/festival.cjs "$T/juego"
 node apple/FiestaNativa/PruebaGuardado/ninjas.cjs "$T/juego"
+node apple/FiestaNativa/PruebaGuardado/relatos.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/metal-viajes.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/metal-escenas.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/filas.cjs

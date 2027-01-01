@@ -1,5 +1,11 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-01 · [PR #1123](https://github.com/bregmar/Kotodama/pull/1123) · Apple TV · Crónica de partida y finales
+
+Rama `codex/tele-noches-de-fiesta`, juego 05bbc49d8. Requiere #1122 (a0b668956). Revisar la base al integrar ese PR. Sin unir ni enviar a TestFlight. Solo tvOS. La crónica recompone hasta cinco momentos de la mesa antes de los premios. Las rivalidades afectan miradas, presentación y choque de manos. Las mascotas descansan, consuelan y ganan dos adornos sin multiplicar premios. Dos monedas de remontada por jugador como máximo en una azul normal. Los once finales cambian luz, ambiente y mezcla. La carrera de Daruma se transforma al quinto sello.
+
+Pasó Exportar/revisa.sh con 239 guiones. Perfiles ES/EN para 131 pruebas, siete repeticiones nuevas y últimas jugadas de Arcade ajustadas. Los 95 juegos ordinarios terminaron en el banco mixto de Chromium y los 36 de Arcade en Node. La prueba de crónica simula 25 rondas lógicas por tablero y 1 100 turnos con guardado. [Medidas, vídeo de muestra y capturas](https://github.com/bregmar/Kotodama/blob/05bbc49d88cfa019a8d7e4e18ee6a5e3921ca412/docs/revision/cronicaTV/README.md). Pendiente comprobar Metal en dispositivo, sonido ES/EN, legibilidad y ritmo en familia. Se pueden aislar las proyecciones con kFzRelato y los finales con kFzVerbena a '0'.
+
 ## 2027-01-01 · [PR #1122](https://github.com/bregmar/Kotodama/pull/1122) · Apple TV · Ninjas, compañeros y Sensō-ji
 
 Rama `codex/tele-rutas-y-festival`, juego 5c478f210 sobre b98140de0. Solo tvOS. Sin integrar ni enviar a TestFlight. En Exportar se ajustan el apoyo sobre escaleras, el viaje y salida de la carreta, el mando de los avisos, las seis caras del dado y la lectura del tiempo en Zen. El huevo anuncia nacimiento y talentos en español e inglés, con el +1 de Kohi y los importes de Sui y Mugi. Cuatro faroles y Las Traes se resuelven con dirección. Cambios de arte también en Carp in the Wind. En Ninjas 1 contra 3 se afinan la luz, el movimiento manual y las reacciones de la CPU. Se conserva 2 contra 1.
