@@ -26,7 +26,7 @@ cp img/fiesta/pixel3d/s1-*.bin "$D/" || exit 1
 # la página completa: los mismos guiones y en el mismo orden que fiesta-japon.html
 python3 - "$D" <<'P'
 import re,sys,shutil
-D=sys.argv[1]; L=[f for f in re.findall(r'<script[^>]*src="([^"?]*)',open('fiesta-japon.html').read()) if f!='guard.js']; N=[]
+D=sys.argv[1]; L=[f for f in re.findall(r'<script[^>]*src="([^"?]*)',open('fiesta-japon.html').read()) if f not in ('guard.js','rewards.js')]; N=[]
 for f in L:
     n=f.split('/')[-1]; N.append(n[:-3])
     if n not in ('three.js','fiesta.js','fiesta-look.js'): shutil.copyfile(f,D+'/'+n)
@@ -39,8 +39,18 @@ N.insert(N.index('fiesta-japon'),'cometa')
 N.insert(N.index('fiesta-japon'),'diamante')
 N.insert(N.index('fiesta-japon'),'farol')
 N.insert(N.index('fiesta-japon'),'postal')
+N.insert(N.index('fiesta-japon'),'retos')
+N.insert(N.index('fiesta-japon'),'balizas')
 N.insert(N.index('fiesta-japon'),'huellas')
 N.insert(N.index('fiesta-japon'),'practica')
+N.insert(N.index('fiesta-japon'),'kabukimaru')
+N.insert(N.index('fiesta-japon'),'kabuki')
+N.insert(N.index('fiesta-japon'),'kabuki-juegos')
+N.insert(N.index('fiesta-japon'),'familia')
+N.insert(N.index('fiesta-japon'),'festival')
+N.insert(N.index('fiesta-japon'),'cruces')
+N.insert(N.index('fiesta-japon'),'feria-tv')
+N.insert(N.index('fiesta-japon'),'umbral')
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
@@ -63,7 +73,17 @@ python3 apple/FiestaNativa/Exportar/fluidez.py "$D"
 python3 apple/FiestaNativa/Exportar/vestuario.py "$D"
 python3 apple/FiestaNativa/Exportar/esperas.py "$D"
 python3 apple/FiestaNativa/Exportar/huellas.py "$D"
+python3 apple/FiestaNativa/Exportar/carrera.py "$D"
+python3 apple/FiestaNativa/Exportar/retos.py "$D"
+python3 apple/FiestaNativa/Exportar/balizas.py "$D"
 python3 apple/FiestaNativa/Exportar/continuidad.py "$D"
+python3 apple/FiestaNativa/Exportar/pasos.py "$D"
+python3 apple/FiestaNativa/Exportar/naves.py "$D" || exit 1
+python3 apple/FiestaNativa/Exportar/arcade35.py "$D" || exit 1
+python3 apple/FiestaNativa/Exportar/eco-bronce.py "$D" || exit 1
+python3 apple/FiestaNativa/Exportar/actores-arcade.py "$D" || exit 1
+python3 apple/FiestaNativa/Exportar/dupla.py "$D" || exit 1
+python3 apple/FiestaNativa/Exportar/pilotaje.py "$D" || exit 1
 # voces: solo grabaciones y a su velocidad; sin sílabas ni murmullos fabricados
 python3 - "$D" <<'P'
 import sys
@@ -73,6 +93,7 @@ v('voces.js',"const NAT = () => { try { return localStorage.kVozNatural !== '0';
 v('voces.js','if (NAT() && eco && !o.toma && !o.eco) return;','if (NAT() && eco && !o.toma) return;')
 v('fiesta-oido.js','    if(voz){\n','    if(voz){ src.playbackRate.value=tasa=1;\n')
 P
+python3 apple/FiestaNativa/Exportar/salon.py "$D" || exit 1
 mkdir -p "$D/modelos"; [ -f "$D/modelos/ciervo.glb" ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/modelos.js -- "$PWD" "$PWD/$D/modelos" "$PWD/$D/nav.js"
 # texturas de personajes en ASTC, que la gráfica lee sin descomprimir
 pasa() { f="$1"; t=$(mktemp -d); sips -s format png "$f" --out "$t/a.png" > /dev/null && xcrun TextureConverter --compression_format=ASTC5x5 --compressor=ARM --compression_quality=Normal --max_extent=2048 --wrap_mode=Repeat --output="${f%.webp}.ktx" "$t/a.png" > /dev/null 2>&1 && rm "$f"; rm -r "$t"; }; export -f pasa
@@ -88,17 +109,29 @@ for m in re.finditer(r'<style>(.*?)</style>|<link rel="stylesheet" href="(?!http
 open(sys.argv[1]+'/pagina.css','w').write('\n'.join(r))
 P
 mkdir -p "$D/ui/img/tele" && cp apple/FiestaNativa/Exportar/arte/tren.png "$D/ui/img/tele/" && find "$D/ui" -name '*.heic' -delete; rsync -a --include='*/' --include='*.webp' --include='*.png' --include='*.svg' --include='*.jpg' --include='*.mp4' --exclude='*' --exclude='pj3d' img/fiesta img/inicio img/titulo img/lugares "$D/ui/img/" && rm -rf "$D/ui/img/fiesta/pj3d" && cp img/*.png img/*.webp "$D/ui/img/" 2>/dev/null; du -sh "$D/ui"
+# Animaciones propias de los tres logros de la edición de salón.
+mkdir -p "$D/ui/img/fiesta/coleccion-tv" && cp apple/FiestaNativa/Exportar/arte/coleccion/*.webp "$D/ui/img/fiesta/coleccion-tv/" || exit 1
 # El retrato antiguo de Kodama recorta la hoja y conserva un suelo blanco.
 # También los lectores antiguos de la silueta deben recibir el cuerpo completo.
 cp "$D/ui/img/fiesta/pj-cut/kodama-luz.webp" "$D/ui/img/fiesta/pj-cut/kodama.webp" || exit 1
+actor=apple/FiestaNativa/Exportar/arte/kabuki
+arte="$D/ui/img/fiesta"
+cp "$actor/luz.webp" "$arte/pj-cut/kabukimaru-luz.webp" &&
+cp "$actor/luz.webp" "$arte/pj-cut/kabukimaru.webp" &&
+cp "$actor/tinta.webp" "$arte/coleccion-tv/kabukimaru-tinta.webp" &&
+cp "$actor/busto.webp" "$arte/pj-busto/kabukimaru.webp" &&
+cp "$actor/viaje.webp" "$arte/viajes-tv/kabukimaru.webp" &&
+cp "$actor/mapa.webp" "$arte/maps/kabuki.webp" || exit 1
+cp apple/FiestaNativa/Exportar/arte/{telon,destello,sala}.webp "$D/ui/img/tele/" || exit 1
 # tvOS no siempre abre WebP: pasan a HEIC con transparencia
 heic() { sips -s format heic -s formatOptions 85 "$1" --out "${1%.webp}.heic" > /dev/null 2>&1 && rm "$1"; }; export -f heic
 swift apple/FiestaNativa/Exportar/fotos.swift img/fiesta/clips "$D/ui/img/fiesta/fotos" && cp apple/FiestaNativa/Exportar/fotos/*.jpg "$D/ui/img/fiesta/fotos/" # fotos de la lista: de los videos y, los juegos sin video, de la pantalla
 find "$D/ui" -name '*.webp' -print0 | xargs -0 -P 4 -I{} bash -c 'heic "$1"' _ {}; du -sh "$D/ui"; find "$D/ui" -name '*.webp' | wc -l
 mkdir -p "$D/fonts" && cp fonts/baloo2.woff2 fonts/potta-digits.woff2 "$D/fonts/"
 # voces, música y efectos originales, con su misma carpeta (sin la música de la aventura)
-rsync -a --delete --include='*/' --exclude='rpg-*' --exclude='j-rpg-*' --include='*.mp3' --exclude='*' --prune-empty-dirs snd/ "$D/snd/"; du -sh "$D/snd"
-cat apple/FiestaNativa/Exportar/tele.css apple/FiestaNativa/Exportar/tele-menu.css apple/FiestaNativa/Exportar/elige.css apple/FiestaNativa/Exportar/apuesta.css apple/FiestaNativa/Exportar/cometa.css >> "$D/pagina.css"
+rsync -a --delete --filter='H /termino.mp3' --include='*/' --exclude='rpg-*' --exclude='j-rpg-*' --include='*.mp3' --exclude='*' --prune-empty-dirs snd/ "$D/snd/"; du -sh "$D/snd"
+cp apple/FiestaNativa/Exportar/voz-tv/*.mp3 "$D/snd/" || exit 1
+cat apple/FiestaNativa/Exportar/tele.css apple/FiestaNativa/Exportar/tele-menu.css apple/FiestaNativa/Exportar/elige.css apple/FiestaNativa/Exportar/apuesta.css apple/FiestaNativa/Exportar/cometa.css apple/FiestaNativa/Exportar/sorteo.css >> "$D/pagina.css"
 # ícono por capas y franja superior de tvOS
 swift apple/FiestaNativa/Exportar/icono.swift . apple/FiestaNativa/Datos/Marca.xcassets
 # página inicial de la tele

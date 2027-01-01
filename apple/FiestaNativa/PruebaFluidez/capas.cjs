@@ -6,17 +6,18 @@ const leer = f => fs.readFileSync(path.resolve(__dirname, f==='fiesta'?'../../..
 const h = vm.createContext({ nDi(){}, TextDecoder,TextEncoder,URL,URLSearchParams,assert });
 const usa = t => vm.runInContext(t,h);
 for(const f of ['libera','nav','dom'])usa(leer(f));
-const juego=leer('fiesta'), dib=leer('dibujo');
+// Ejecutar el método ya transformado por la exportación de tvOS.
+const juego=process.argv[2]?fs.readFileSync(path.resolve(process.argv[2],'fiesta.js'),'utf8'):leer('fiesta'), dib=leer('dibujo');
 usa('var etapa={s:{},cam:{},r:{domElement:{width:1920,height:1080,isConnected:true}},'+
     juego.slice(juego.indexOf('  cubierto(now) {'),juego.indexOf('  loop(now) { if (this.dead)'))+'};');
-usa('var PANTALLA={vivas:[etapa.r]},MED=[],HUL=[],G={_fz:()=>({st:etapa})},MOV=[],nReloj=()=>0,aire=()=>{},vigila=()=>{},tomaDe=()=>pedidos++,LIBERA={cuadro(){}},ENTIBIA=0,CUA=0,TF=0,TU=0,MEDN=10000,pedidos=0,explicito=false; etapa.keep=new Set([etapa.s]); function pulso(dt){AHORA+=dt*1000;etapa.r._dio=explicito}');
+usa('var PANTALLA={vivas:[etapa.r]},MED=[],NT=0,HUL=[],G={_fz:()=>({st:etapa})},MOV=[],nReloj=()=>0,aire=()=>{},vigila=()=>{},tomaDe=()=>pedidos++,LIBERA={cuadro(){}},ENTIBIA=0,CUA=0,TF=0,TU=0,MEDN=10000,pedidos=0,explicito=false; etapa.keep=new Set([etapa.s]); function pulso(dt){AHORA+=dt*1000;etapa.r._dio=explicito}');
 // La prueba simula una capa sin posprocesado, pero usa el búfer del motor.
 usa(dib.slice(dib.indexOf('var AIRE='),dib.indexOf(';',dib.indexOf('var AIRE='))+1));
 assert.equal(h.AIRE.length,36);
 usa(dib.slice(dib.indexOf('function cuadro(dt)'),dib.indexOf('// Foto de un lienzo')));
 const S=h.etapa, frame=()=>h.cuadro(1/60);
 for(const cls of ['fz-mtov','fz-mpov','kc-vs','fq-ov','ru-ov']){
-  S.tapado=null; assert.equal(S.cubierto(h.AHORA),false);
+  S.tapado=null;S.r._tvFondo=false; assert.equal(S.cubierto(h.AHORA),false);
   const capa=h.document.createElement('div');
   capa.className=cls; h.document.body.appendChild(capa);
   if(cls==='ru-ov')S.tapado=capa;
@@ -33,6 +34,19 @@ for(const cls of ['fz-mtov','fz-mpov','kc-vs','fq-ov','ru-ov']){
   capa.remove(); frame();assert.equal(h.pedidos,a+6);
   console.log(cls,'0/60 solicitudes de fondo, entrada, tamaño, toma explícita, foto y regreso correctos');
 }
+// Un fondo omitido por Metal se vuelve a pedir aunque aparezca una ruleta.
+// Mientras tanto, los botones y las reglas siguen recibiendo pulsos.
+{
+  const o=h.document.createElement('div');
+  o.className='ru-ov';h.document.body.appendChild(o);
+  S.tapado=o; S.r._tvFondo=true;frame();h.AHORA+=450;frame();
+  const a=h.pedidos,inicio=h.AHORA;
+  for(let i=0;i<60;i++){h.MED[4]=1;frame();assert.equal(h.MED[4],0)}
+  assert.equal(h.pedidos,a+60);
+  assert(Math.abs(h.AHORA-inicio-1000)<1e-5);
+  frame();assert.equal(h.pedidos,a+60);
+  o.remove();frame();
+}
 S.tapado=null; // El dueño de la Ruleta del Destino libera su referencia al salir.
 for(let i=0;i<100;i++){
   const o=h.document.createElement('div');
@@ -46,6 +60,38 @@ for(let i=0;i<100;i++){
   assert.equal(S.tapa,null);
 }
 console.log('100 aperturas, ensayo y salida directa de la ruleta sin perder el primer cuadro.');
+// La Ruleta del Destino monta el panel 1.530 ms antes de asignar st.tapado.
+// Conservar la imagen desde la entrada. La rueda se anima en otra capa.
+{
+  const o=h.document.createElement('div');
+  o.className='ru-ov';h.document.body.appendChild(o);
+  const cuenta=()=>{const a=h.pedidos;for(let i=0;i<60;i++)frame();return h.pedidos-a};
+  S.r._tvFondo=true;
+  const entrada=cuenta();
+  S.tapado=o;
+  const giro=cuenta();
+  S.tapado=null;o.classList.add('out');
+  const regreso=cuenta();o.remove();
+  console.log('Destino · solicitudes de fondo en 60 cuadros por tramo', {entrada,giro,regreso});
+  if(process.argv[2])assert.equal(entrada,0);
+  else assert(entrada>=23&&entrada<=25);
+  assert.deepEqual([giro,regreso],[0,60]);
+  o.className='ru-ov ensayo';h.document.body.appendChild(o);
+  assert.equal(cuenta(),60);
+  o.classList.remove('ensayo');
+  S.free=true;assert.equal(cuenta(),60);S.free=false;
+  h.localStorage.kFzTapado='0';assert.equal(cuenta(),60);h.localStorage.removeItem('kFzTapado');
+  if(!process.argv[2]){frame();h.AHORA+=450}
+  assert.equal(cuenta(),0);
+  for (const modo of ['filmando','postal','render2','_upd0']) {
+    S[modo]=true;assert.equal(S.cubierto(h.AHORA),false);S[modo]=false;
+  }
+  h.explicito=true;assert.equal(cuenta(),60);h.explicito=false;
+  o.remove();assert.equal(cuenta(),60);
+  S.r._tvFondo=false;o.className='ru-ov';h.document.body.appendChild(o);
+  frame();assert.equal(S.cubierto(h.AHORA),false);
+  o.remove();frame();
+}
 const tele=leer('tele');
 usa('var cobros=[],suelta=()=>{},nBasura=n=>cobros.push(n);'+tele.slice(tele.indexOf('let habia=false'),tele.indexOf('\n};',tele.indexOf('let habia=false'))+3)+'; globalThis.rec=recoge');
 const tab=h.document.createElement('div');tab.id='fzov';h.document.body.appendChild(tab);
@@ -116,4 +162,75 @@ console.log('Reloj de TV. 90.000 cuadros simulados, 45.000 callbacks, sin tempor
   o.count=1;envia(o);assert.equal(envios.at(-1)[2],o.instanceMatrix.array);
   eventos.get('dispose')();assert.equal(eventos.size,0);assert.notEqual(envia(o),id);
   console.log('Mallas estables, solo color, solo movimiento, sustitución, tamaño y baja correctos.');
+}
+// En un atasco simulado de 60 pulsos, la CPU sigue recibiendo el reloj.
+// No preparar otra lista hasta que Metal vuelva a aceptar la imagen.
+h.G._fz=()=>({st:S,board:S.s});
+{
+  h.MED[6]=1;
+  S.r._tvFondo=true;
+  const antes=h.pedidos,inicio=h.AHORA;
+  for(let i=0;i<60;i++){
+    h.MED[4]=1;frame();
+    assert.equal(h.MED[5],1);
+  }
+  const extra=h.pedidos-antes;
+  assert(Math.abs(h.AHORA-inicio-1000)<1e-5);
+  console.log('Saturación · pulsos atendidos 60, preparaciones sin superficie',extra);
+  assert.equal(extra,0);
+  h.MED[6]=0;h.MED[4]=1;frame();assert.equal(h.pedidos,antes+extra+1);
+  h.MED[6]=1;h.MED[4]=1;S.filmando=true;frame();S.filmando=false;
+  assert.equal(h.pedidos,antes+extra+2);h.MED[6]=0;
+}
+if(dib.includes('retornoRuletaTV')){
+  h.NT=0;h.nEnsayoMetal=()=>false;
+  let envios=0;
+  h.ensayaVistaTV=(st,cam,dado)=>{assert.equal(cam,S.cam);assert(!dado);envios++};
+  usa(dib.slice(dib.indexOf('function retornoRuletaTV('),dib.indexOf('// Mientras se abre un tablero')));
+  for(const clase of ['ru-ov','fz-mtov kt-azar']){
+    const panel=h.document.createElement('div');
+    panel.className=clase;h.document.body.appendChild(panel);
+    S.tapado=panel;frame();h.AHORA+=430;
+    const agenda=()=>S.retornoTV={capa:panel,desde:h.AHORA+110};
+    const inicio=h.pedidos, directa=clase==='ru-ov';
+    envios=0;agenda();frame();assert.equal(envios,0);
+    for(let i=0;i<90;i++)frame();
+    assert.equal(envios,directa?0:1);
+    assert.equal(h.pedidos-inicio,directa?1:0);
+    agenda();panel.remove();h.AHORA+=150;frame();
+    assert.equal(envios,directa?0:1);S.tapado=null;
+  }
+  console.log('Retorno de ambas ruletas · una preparación por premio y ninguno tras salir');
+}
+
+// Tres pulsos en una presentación de la tele. La instalación del lienzo
+// sigue una sola vez y se conservan lecturas, copias y redimensionados.
+{
+  const recibidos=[];
+  h.LIBERA.mira=()=>{};h.nLienzo=()=>{};h.nTexto=()=>{};
+  h.nPinta=(id,m,n)=>recibidos.push([id,...m.slice(0,n)]);
+  const lienzo=()=>h.document.createElement('canvas').getContext('2d');
+  const c=lienzo(),estable=lienzo(),viejo=lienzo(),final=lienzo(),lector=lienzo();
+  const dibujar=(x,img)=>{
+    c.cuadroCompletoTV();
+    c.save();c.translate(x,1);c.drawImage(img.canvas,4,7);c.restore();
+  };
+  c.scale(2,2);c.drawImage(estable.canvas,0,0);
+  dibujar(41,viejo);dibujar(42,viejo);dibujar(43,final);
+  assert.equal(viejo.canvas._viejo._dep.size,0);
+  assert(estable.canvas._viejo._dep.has(c.canvas));
+  assert(final.canvas._viejo._dep.has(c.canvas));
+  c.canvas._pinta();
+  const ultimo=recibidos.at(-1);
+  assert.deepEqual(ultimo,[c.canvas._id,21,2,2,2,27,3,estable.canvas._id,0,0,17,0,19,2,43,1,27,3,final.canvas._id,4,7,18,0]);
+  assert.equal(final.canvas._viejo._dep.size,0);
+  dibujar(44,final);
+  lector.drawImage(c.canvas,0,0);
+  dibujar(45,final);
+  assert.deepEqual(recibidos.slice(-2).map(x=>x[0]),[c.canvas._id,lector.canvas._id]);
+  assert(recibidos.at(-2).includes(44));
+  c.canvas._pinta();assert(recibidos.at(-1).includes(45));
+  dibujar(51,estable);c.canvas.width+=1;dibujar(52,final);c.canvas._pinta();
+  assert(recibidos.at(-1).includes(51)&&recibidos.at(-1).includes(52));
+  console.log('Lienzo · 3 dibujos en 1 presentación, lecturas y tamaños conservados.');
 }

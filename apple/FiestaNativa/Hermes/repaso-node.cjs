@@ -16,7 +16,7 @@ function trazar(...v){
 global.document={hidden:false,getElementById(){return null;},querySelector(){return null;},
   head:{appendChild(){},append(){}},createElement(t){
     if(t!=='canvas')return {};
-    const c={fillRect:trazar,save(){},restore(){},beginPath(){},translate:trazar,rect:trazar,clip(){},
+    const c={fillRect:trazar,save(){},restore(){},beginPath(){},translate:trazar,scale:trazar,rotate:trazar,rect:trazar,clip(){},
       strokeText(){},fillText(){},drawImage(img,...v){trazar(...v);},clearRect(){},
       createLinearGradient(){return {addColorStop(){}};}};
     return {getContext:()=>c,_pinta(){assert(trazos>0);trazos=0;pintados++;}};
@@ -30,13 +30,18 @@ const orden=process.argv[2]?leer('guiones.txt').trim().split(/\s+/):
   Array.from(leer('index.html').matchAll(/<script src="(fiesta-[^"]+)\.js"/g),m=>m[1]);
 for(const f of orden){
   if(/^fiesta-(minis.*|eq-.*|equipos|solo-yabusame|patio|shuriken|filo|pulso|impulso|arcade(?:-(?:juegos|mina|pista|paisajes|sala))?)$/.test(f))
-    require(path.join(raiz,f+'.js'));
+    if(!process.argv[2]&&f==='fiesta-arcade-juegos')
+      new Function(leer(f+'.js').replace(/^juego\('futbol',.*$/m,''))();
+    else require(path.join(raiz,f+'.js'));
 }
+if(!process.argv[2])require(path.join(__dirname,'../Exportar/dupla.js'));
 // El juego exclusivo de tvOS no figura en el índice de la web.
 if(process.argv[2])assert(orden.includes('cometa'));
 require(path.join(raiz,process.argv[2]?'cometa.js':'apple/FiestaNativa/App/motor/cometa.js'));
 require(path.join(raiz,process.argv[2]?'diamante.js':'apple/FiestaNativa/App/motor/diamante.js'));
 require(path.join(raiz,process.argv[2]?'farol.js':'apple/FiestaNativa/App/motor/farol.js'));
+require(path.join(raiz,process.argv[2]?'kabuki-juegos.js':'apple/FiestaNativa/App/motor/kabuki-juegos.js'));
+if(process.argv[2])require('../PruebaFluidez/album-completo.cjs')(G,texto);
 const fuente=fs.readFileSync(path.join(__dirname,'repaso.js'),'utf8');
 let S,falla,activos=0,probados=new Set(),lotes=[],modos={};
 G._fzOpen=async pl=>{
@@ -111,13 +116,13 @@ async function lote(parte,lista='',error=''){
   for(let i=0;i<2;i++){
     pintados=0;
     const r=await lote(i);
-    const n=46;
+    const n=i?47:48;
     assert.match(r,new RegExp('REPASO FIN '+n+' de '+n));
-    assert.match(r,/REPASO ARCADE 35 de 35/);
-    assert.equal(pintados,70);
+    assert.match(r,/REPASO ARCADE 36 de 36/);
+    assert.equal(pintados,72);
     console.log('Lote',i,lotes.find(x=>x.includes('ARCADE')));
   }
-  assert.equal(probados.size,92);
+  assert.equal(probados.size,95);
   assert.deepEqual(modos,{'2v2':5,'3v1':11,'2v1':7});
   for(const fallo of ['vacío','duplicado','consola','reloj','premio','equipo','salida','desconocido']){
     const lista={equipo:'equipo ninja',premio:'premio filo',desconocido:'grupo inexistente'}[fallo]||'grupo carritos';
@@ -125,5 +130,5 @@ async function lote(parte,lista='',error=''){
     assert.match(r,/REPASO ROTO/);
     assert.doesNotMatch(r,/REPASO FIN/);
   }
-  console.log('BIEN: 92 fichas, 23 configuraciones de equipo y 8 fallos detectados. Partidas 3D pendientes del simulador.');
+  console.log('BIEN: 95 fichas, 23 configuraciones de equipo y 8 fallos detectados. Partidas 3D pendientes del simulador.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

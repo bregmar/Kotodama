@@ -187,19 +187,37 @@ V.soporte=function(id,h,quieto){
         arco.scale.y=.92+.08*pulso;eco.scale.y=1.08-.16*pulso;
       };
     }else if(lluvia){
-      const agua=lote(red=>{for(let i=0;i<15;i++){
-        const a=i*2.4;gota(red,.55*Math.cos(a),-.56-.062*(i%3),.433*Math.sin(a),.031,.192,.052,0,2.19);
-      }});
-      const ondas=lote(red=>{
-        for(let i=0;i<5;i++)red(20,1,(u,v)=>{
-          const r=.136+.026*v;
-          return [.52*Math.cos(i*2.4)+Math.cos(tau*u)*r,-.75,.41*Math.sin(i*2.4)+Math.sin(tau*u)*r,2];
+      // Chorros desfasados. Cada grupo toca el suelo cuando nace su onda.
+      const grupos=[];
+      for(let j=0;j<3;j++){
+        const fase=j*.322;
+        const agua=lote(red=>{for(let i=0;i<6;i++){
+          const a=i*1.047+fase,r=.42+.15*Math.sin(i*2.4+j*2);
+          gota(red,r*Math.cos(a),-.44,.84*r*Math.sin(a),.018+.005*(i%3),.115+.034*(i%3),.021,.003,2.13);
+        }});
+        const ondas=lote(red=>{
+          for(let i=0;i<6;i++){
+            const a=i*1.047+fase,r=.42+.15*Math.sin(i*2.4+j*2);
+            red(19,1,(u,v)=>{
+              const d=.111+.023*v;
+              return [r*Math.cos(a)+Math.cos(tau*u)*d,-.007,.84*r*Math.sin(a)+Math.sin(tau*u)*d,2.48+.32*v];
+            });
+          }
         });
-      });
+        grupos.push({agua,ondas,fase});
+      }
       anima=a=>{
-        const t=(a*2.31)%1;
-        agua.position.y=(.136-.238*t)*h;agua.material.opacity=.96*Math.sin(Math.PI*t)**.22;
-        ondas.scale.setScalar(1);ondas.scale.x=ondas.scale.z=.84+.22*t;ondas.material.opacity=.75*(1-t);
+        for(const z of grupos){
+          const u=(a*1.76+z.fase)%1,v=Math.min(1,u/.63);
+          z.agua.visible=u<.65;
+          z.agua.position.y=h*.034-(1.15-.382*h)*v*v;
+          z.agua.material.opacity=.98*Math.min(1,v*6,(1-v)*8);
+          const t=(u+.4)%1;
+          z.ondas.visible=t<.49;
+          z.ondas.position.y=-1.15-.0244*h;
+          z.ondas.scale.set(.95+.32*t,1,.95+.32*t);
+          z.ondas.material.opacity=.91*Math.max(0,1-t*2.06);
+        }
       };
     }else{
       const hilo=lote(red=>{

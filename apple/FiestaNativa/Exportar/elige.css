@@ -41,3 +41,25 @@
 .el-pl u.el-don{font-size:18px;line-height:22px}
 .fz-cs.el-on.con-viaje .el-t{top:21px;left:55px;right:auto;width:480px;text-align:left;font-size:39px;line-height:50px;white-space:nowrap}
 .fz-cs.el-on .el-regla{position:absolute;top:21px;right:54px;width:681px;height:50px;display:flex;align-items:center;justify-content:center;border-radius:25px;background:#fffbec;color:#263653;font-size:21px;line-height:1.1;font-weight:750;text-align:center}
+.el-pl.beneficio strong{top:151px;font-size:26px;line-height:30px}
+.el-pl.beneficio .el-foto{transform:scale(.83);transform-origin:50% 0}
+.el-pl.beneficio>span{top:10px;left:auto;right:8px;width:96px;height:32px;border-radius:16px;font-size:16px;background:#28324d;color:#fff}
+.el-pl.beneficio>span i{width:22px;height:22px;padding:0}
+.el-num.alias{font-size:15px;line-height:32px;height:32px;max-width:144px;overflow:hidden;white-space:nowrap}
+.el-tipo,.el-premio{position:absolute;left:5px;right:5px;font-weight:800}
+.el-tipo{top:183px;font-size:17px;line-height:23px}
+.el-premio{bottom:6px;height:56px;border-radius:19px;background:#25183f;color:#ffe49b;font-size:19px;line-height:22px;padding:2px 8px;display:flex;align-items:center;justify-content:center}
+
+.el-noche{position:absolute;top:0;left:0;width:1280px;height:720px}
+.fz-cs.el-on .el-t{color:#fff4cd}
+.el-f{background:linear-gradient(#fffbeb,#ffd2a5);border:3px solid #ffedb5;box-shadow:0 6px 0 #181633}
+.el-f img{left:1px;top:1px}
+.el-f svg{left:15px;top:15px}
+.el-pl{background:radial-gradient(circle at 50% 28%,#fffdf2,#ffe1a9);box-shadow:0 7px 0 #120e34}
+.el-pl.cpu{background:#e6ebff;border-color:#8d9dc5}
+.el-pl.casi{background:#fff3c3;box-shadow:0 0 0 4px #fff8ce}
+.el-pl.ya{background:linear-gradient(#fff7bd,#ffbd63);box-shadow:0 0 0 4px #fff0bf}
+.el-pl.ya.beneficio>span{color:#fff;background:#17533d}
+.el-pl .el-chispa{position:absolute;width:210px;height:210px;left:28px;top:-12px;opacity:0;pointer-events:none}
+.el-pl .el-num.alias{left:6px;max-width:139px;padding:0 6px}
+.fz-cs.pocos.el-on .el-rej{top:151px;transform:scale(1.28);transform-origin:50% 52px}

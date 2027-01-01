@@ -2,6 +2,12 @@
 
 Actualizado el 2026-12-31 (integración web v491, último envío confirmado 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
 
+## Entrega de Apple TV · PR #1086
+
+Mario pidió a Codex el envío a TestFlight. No duplicar el envío. Comprobar en Actions el último estado del grupo y la compilación asociada a la entrega. Probar una partida guardada, una carrera nueva, la entrada en Kasuga y el primer recorrido de Raijin y Ryū.
+
+Integra #1078 a #1085. En las partidas nuevas de Katsuō-ji gana la primera postal completa. Las partidas antiguas conservan sus reglas. Los diez planos muestran puestos y jugadores. La preparación de dados, tarjetas y dos efectos se adelanta o se comparte, y se conserva la imagen anterior si Metal se satura. Pasaron 228 guiones, horno 64cfaa9e50, guardado local, mallas, 81 torneos, 84 rutas y dos lotes de lógica de 46 minijuegos y 35 arcade. Pendientes el ensayo en simulador de tvOS y la comprobación en el aparato. La web conserva su versión.
+
 ## Entrega #1075
 
 Mario pidió a Codex integrar y enviar la versión de la tele. No lanzar otro envío en paralelo. Comprobar Hermes, TestFlight y Grupo en Actions para conocer el resultado. Esta tanda amplía #1060 con #1061 a #1074. El catálogo suma 92 pruebas, 11 opciones de tres contra uno, 5 de dos contra dos y 7 de dos contra uno, además de las 35 arcade. El reparto de las rondas prioriza todos contra todos.
@@ -79,6 +85,255 @@ El motor de televisión conserva el tablero durante la tira de minijuegos, actua
 ### PR #1077 · Apple TV · Devolver el control si se interrumpe una apuesta
 
 La apuesta y los signos terminan si desaparece el panel o se sustituye. Se cancelan los temporizadores y la CPU pendiente. Se descartan las pulsaciones de una ventana anterior y no se decide una apuesta cancelada. El ensayo fallaba antes con la respuesta pendiente. Pasaron 75 interrupciones, una salida antes de que elija la CPU, la pausa, la votación y el mando compartido. Exportación BIEN, 226 guiones. Las capturas muestran el resultado de la prueba. Se integra en la misma entrega que #1076 y queda pendiente la prueba con mandos físicos.
+
+### PR #1078 · Apple TV · Aligerar la entrada de la Ruleta del Destino y medir la espera de Metal
+
+El simulador atribuyó a la espera por un turno de Metal 539 y 577 ms de los peores cuadros de la Ruleta del Destino. Con tres envíos pendientes se conserva la última imagen sin bloquear la lectura del mando. Las ranuras de mallas sólo avanzan si se envía el cuadro, el motor reintenta el fondo y los intervalos repetidos descuentan de la fluidez. Pasó la exportación de 226 guiones y el ensayo local de reintentos. Se agregan comprobaciones Swift de saturación, protección de las tres imágenes anteriores y recuperación. Pendientes las mediciones posteriores y la prueba en el dispositivo.
+
+Después del envío 11.1, el simulador midió una espera gráfica máxima de 293 y 534 ms. La ruleta ya puede usar la imagen existente del tablero mientras entra. Se conserva el primer dibujo, la salida, las fotos y el redimensionado. El registro distingue una espera por el turno de GPU de una espera por la superficie de pantalla. En el ensayo a 60 Hz, las solicitudes de fondo en tres tramos de 60 cuadros pasaron de 60/24/60 a 0/0/60. Pasaron la exportación de 226 guiones y 39 bloques de 23 personajes. Las capturas corresponden a los contadores del motor. Pendientes la comparación en simulador y el aparato físico. Esta revisión es posterior a TestFlight 11.1.
+
+### PR #1079 · Apple TV · Evitar escrituras repetidas en la ruleta de minijuegos
+
+La tira mantiene el ganador, la selección de hasta once alternativas, todas las tarjetas y el tiempo original. Se omiten las escrituras de escala y opacidad cuando el valor ya coincide. En 80 ensayos de 24 a 120 Hz con 1, 4, 16 y 43 juegos, los 3.432 cuadros tuvieron los mismos estilos y bajaron de 121.792 a 27.848 escrituras. Se comprobaron sonidos del giro, pausas, movimiento reducido y cambio de tamaño. Exportación BIEN con 226 guiones. Las capturas son de los contadores. Pendiente medir FPS. Rama separada de la 11.1.
+
+### PR #1080 · Apple TV · Preparar el dado y compartir aros y flechas de cada recorrido
+
+Durante la carga se preparan el molde y las seis texturas en tandas de dos. El brillo y la orientación siguen siendo independientes. En diez tableros simulados con 1.000 tiradas y 6.000 pasos, los aros bajaron de 6.000 a 10 y los dibujos de flecha de 1.000 a 10. Las 60 caras se crean antes del turno. Comprobé su orden, el cierre a mitad de preparación, el respaldo y las liberaciones. Exportación BIEN con 226 guiones. Las capturas muestran contadores, queda medir el coste de carga y los cuadros en tvOS. Separado de la 11.1.
+
+### PR #1081 · Apple TV · Carrera por las seis estampas de Katsuō-ji
+
+En las partidas nuevas, las seis paradas físicas 2, 7, 11, 16, 21 y 25 aceptan cualquier orden y no cuestan fichas. Se retiran el goshuin, su portal y el tope de rondas. La tinta aparece al contacto con el sello. El sexto guarda el podio y gana de inmediato, sin premios capaces de cambiar al ganador. Las partidas anteriores conservan las reglas anteriores. Probados 84 recorridos dirigidos sin saldo, guardado de tinta, duplicados, ronda 101 y 226 guiones. Capturas de la postal con el código exportado en Chromium. Faltan una carrera física y la prueba de mandos.
+
+### PR #1082 · Apple TV · Torneos de precisión en los mundos secretos
+
+Sobre #1081. Nara, Yasaka, Katsuō-ji, Kasuga y Zōjō-ji puntúan cada etapa. En la aldea, acertar despierta ojos del paisaje y el séptimo ya no cancela los intentos de los demás. El espejo del lago tiene una manga al entrar. Miyajima, Sora y el taller de la estrella ofrecen un reto opcional de marca personal por dos fichas. Siguen los torneos arcade de Shibuya y el jardín de color. Ensayados 81 torneos simulados, empates, reanudación, salida y pausa. Pasaron 227 guiones. La captura anterior muestra la vista de la aldea compacta y las nuevas muestran las capas de puntería y puntuación aisladas en Chromium. Falta probar el mando y el ritmo en la tele.
+
+### PR #1083 · Apple TV · Retratos, señales 3D y paradas en los diez planos
+
+Comparé en WebGL las seis balizas con idéntico encuadre. El color y la máscara de metal comparten una laca de 1024 × 512 y 512 × 256. Suman 75 % menos píxeles que antes de ajustar la señal. Se mantienen la escala y las pupilas de 320 px. La prueba comprueba dimensiones, material compartido y 240 posiciones de la cámara. Esta diferencia no mide los FPS ni la memoria total.
+
+Sobre #1082. El plano marca puestos, tiendas, estrellas, regalos, peajes y jugadores con punteros. Distingue las estaciones que faltan de las ya pintadas. Sobre el recorrido aparecen darumas o un emblema giratorio del templo, apartados de las casillas. Desde la bolsa sigue funcionando Ver mapa. Veinte pruebas de plano en Chromium con mando simulado, repartidos o juntos, y verificación local de 228 guiones. Las capturas son del plano aislado y de los modelos en dos paisajes WebGL con casillas de prueba. Falta comprobar las vistas de cámara en Metal con los personajes en movimiento.
+
+### PR #1084 · Apple TV · Medir dados y pasos por separado en los diez tableros
+
+Primera medición en simulador a velocidad normal sobre la base de 11.1. Completados los 12 recorridos de Sensō-ji, Katsuō-ji, Ginkaku-ji y Nara. Dos pausas de más de 250 ms en Sensō-ji coinciden con sombreadores ausentes, tratados en #1085. En Kasuga terminó el proceso sin dar el primer resultado. Se guarda el estado de salida, la traza del fallo si la hay y las traducciones de Metal para repetirlo. Autoprueba con diez arranques simulados y una interrupción inducida.
+
+Añadí una prueba opcional en dos grupos de cinco mapas, sin cambios en la aplicación. Cada recorrido usa uno, dos y tres dados a velocidad normal y exige que los pasos coincidan con el resultado. Se registran mediana, percentil 95, peor cuadro y pausas por fase. La autoprueba local de 60 fases detectó 10 pausas inducidas, pasos incompletos y reloj detenido. Pasaron 226 guiones de exportación. Pendientes el simulador completo y la prueba física.
+
+### PR #1085 · Apple TV · Precompilar los rayos y la ola antes del primer paso
+
+En la primera visita a Sensō-ji, el simulador registró cuadros de 433 y 299 ms al salir de los dados con Raijin y Ryū. Coincidieron con dos programas ausentes que ocupaban 382 y 251 ms en la lista de dibujo. Regeneré la biblioteca con Exportar/sombras.sh, conservando los 115 programas y 157 combinaciones originales. Ahora se incluyen 117 y 159. Una prueba comprueba código y mezcla de los seis personajes que comparten esos efectos. Pasaron los 226 guiones de la exportación. Capturas de la comprobación local. Falta comparar en frío con el simulador y el aparato. Otro programa común de arranque y la interrupción de Kasuga se investigan por separado.
+
+### PR #1087 · Apple TV · Reutilizar las copias de dibujo del tablero y los minijuegos
+
+Para la misma entrega que #1086. El motor de tvOS reaprovecha las copias de posición, luces y texturas de cada objeto. Conserva la comparación de materiales, los datos móviles y el reemplazo al cambiar de tamaño. Prueba con 64 objetos durante 480 cuadros en las listas fija y temporal. Después de la primera reserva, los bloques de datos de las copias pasaron de 11 375 000 a 42 336 bytes acumulados. Coincidió la huella de todos los datos comparados antes y después. Las capturas muestran los contadores locales. Falta medir en el aparato. Exportación BIEN con 228 guiones, horno 64cfaa9e50.
+
+### PR #1088 · Apple TV · Evitar reservas de color repetidas al mover la escena
+
+Sobre #1087, para el mismo envío de Apple TV. Se escriben los colores RGB directamente en el búfer de la malla, con cuatro ranuras para colores que cambian. Los objetos sin un atributo comparten el relleno inmutable correspondiente. Se evita crear primero un búfer blanco para después descartarlo. El test de Swift comprueba el color, la separación entre cuadros y los tamaños. Exportación BIEN con 228 guiones y horno 64cfaa9e50. Capturas de las rutas de código. Pendientes el test en macOS, la simulación y la comprobación física.
+
+### PR #1089 · Apple TV · Limitar las copias de texturas y transparencias
+
+Pintor envía los niveles comprimidos directamente desde el archivo y descarta niveles incompletos. Lienzo y Motor comparten una franja de hasta 256 KiB al pasar transparencias a Metal. Se conserva el original y se renueva la textura si cambia su formato. Las capturas comparan el espacio temporal calculado para dos tamaños.
+
+Exportación correcta de 228 guiones, horno 64cfaa9e50 y pruebas locales de guardado. Prueba de Swift en ritmo.sh con 15 lienzos, tres formatos ASTC, niveles impares y truncados. Pendiente validar en el Mac de integración y comparar en la tele física. Para Claude, va con #1086 a #1088 en el mismo envío. La versión web se conserva.
+
+### PR #1090 · Apple TV · Continuar los avisos de CPU al medir los tableros
+
+Corregí el recorrido inyectado del simulador. Al desactivar la aceleración de CPU también se desactivaba el plazo de Seguir, que puede dejar el ensayo a la espera de mando. Se mantiene la lectura de 1,9 s para avisos de CPU durante la medición, sin contestar compras ni elegir rutas. El juego instalado permanece intacto.
+
+El ensayo de 60 fases usa la placa de fiesta-cuadros.js y comprueba el aviso del gorrito, el turno humano, el minijuego y la restauración al finalizar o fallar. Pasaron las 60 fases y el diagnóstico de cierre inducido. Repetir los recorridos del simulador tras #1089. Mantener un solo envío a TestFlight.
+
+### PR #1091 · Apple TV · Escribir solo la nueva línea de diagnóstico
+
+Fiesta.swift escribe solo la nueva línea de medidas.txt en la cola de diagnóstico. Conserva el límite de 200 kB, reconstruye el registro si se borra o se corta y respeta los caracteres japoneses al rotar. Es independiente del guardado.
+
+Al reproducir las 5434 líneas capturadas en los dos lotes de Hermes 53025403297, el volumen de datos solicitado al archivo pasa de 415,12 MB a 0,54 MB. Es un cálculo sobre el registro del simulador. No mide FPS ni escrituras físicas. Prueba en ritmo.sh para 4000 líneas, rotación y archivo truncado. Pendientes Xcode y comprobación en tele. Integrar después de #1090, un único envío para Mario.
+
+### PR #1092 · Apple TV · Preparar los primeros planos, el acantilado y el sushi
+
+Preparé otros diez programas en la biblioteca de Metal. Ocho cubren el cuerpo y los ojos de Raijin, Kodama, Fénix, Grulla, Buda, Abuelo, Shafu, Mono y Yukata. Los otros dos son el acantilado y el arroz translúcido de Kaiten Sushi. Al entrar en ese duelo, el registro 53025403297 había señalado una pausa de 2050 ms junto a la compilación. En cada tablero de la muestra aparecía la firma del material de Raijin.
+
+Exportar/revisa.sh pasó con 228 guiones. La prueba de sushi usa el modelo del pedido y su traductor. La prueba de reparto carga los GLB en seis grupos y simula el puente nativo, sin medir FPS. Se conservan los 117 programas y las 159 combinaciones anteriores. Ahora hay 127 y 169. Capturas del recuento de la biblioteca. Pendientes Xcode, el repaso completo y la tele física. Para Claude, va con #1086 a #1091 en un único envío interno.
+
+### PR #1093 · Apple TV · Reservar una superficie para la imagen visible
+
+En la salida de la Ruleta del Destino, el simulador 53032730124 registró una espera de 596 ms al pedir una superficie de pantalla. Cuando Core Animation retiene una imagen, Metal tiene otras dos disponibles. Limitamos a dos los envíos pendientes antes de pedir otra imagen. Los mandos, la interfaz y el audio siguen avanzando. Las reservas de datos del motor no cambian.
+
+El lote de juegos 0 se interrumpió en Memoria sin traza. La prueba compartida de diagnóstico ahora da el estado de salida y los símbolos del fallo si existen, sin volcar informes privados. La validación sigue exigiendo ambos lotes completos. Pasaron la exportación de 228 guiones, el reloj de 60 fases, las pruebas de rutas y la lectura de dos diagnósticos sintéticos. Las capturas ilustran la cola con una imagen visible. Faltan la nueva medición del simulador y la comprobación en la tele. Integrar en el envío único de #1086.
+
+### PR #1094 · Apple TV · Copiar las listas de dibujo sin vistas temporales
+
+Los lotes 0 de 53032730124 y 53037191097 se interrumpieron durante Farolitos Gemelos. El segundo terminó el proceso de simulación con estado 0 y sin informe de cierre. Mantengo el juego en el mismo puesto y las condiciones de aprobación completas. El ensayo indica cada diez segundos dónde sigue, y si el proceso se detiene intenta identificar la señal de tvOS sin publicar el registro del sistema.
+
+En el motor de Apple TV evité crear una vista temporal de la lista global para cada copia de material, textura y objeto. La prueba en 480 cuadros de 64 objetos pasó de 105 191 vistas a cero. Las listas de dibujo coincidieron byte a byte. La exportación pasó con 228 guiones y la comprobación local de las 92 fichas pasó. No atribuyo el cierre a estas vistas sin una traza. Pendientes el repaso del simulador y la prueba física. Para el mismo envío de #1086.
+
+### PR #1095 · Apple TV · Identificar interrupciones del simulador sin informe
+
+En el repaso 53041001511 ambos procesos terminaron sin informe al jugar, en Farolitos y en Shinkansen. El estado 0 de simctl no acredita el final. En el simulador de Hermes guardo la señal y dos posiciones de código para buscar sus símbolos en el mismo Mac. El ensayo de tableros también consulta los códigos de tvOS. El ejecutable de TestFlight queda fuera de esta instrumentación.
+
+Comprobé el diagnóstico con un registro sintético y la sintaxis de recorrido.sh. Las capturas son del ensayo, sin atribuir esa señal al incidente. Se mantienen los requisitos de finalización del catálogo completo y de los 10 recorridos. Pendiente completar los dos lotes antes del envío de #1086.
+
+### PR #1096 · Apple TV · Resolver los estilos de cada marcador en una pasada
+
+El simulador del lote 53040121420 terminó los diez recorridos tras repetir la mitad de Kasuga. En Sensō-ji mostró una pausa de 3057 ms, de los que 3020 se midieron al actualizar estilos. La cifra es tiempo de reloj, sin aislar el coste de la máquina. En las interfaces de tablero, ruletas y minijuegos agrupo las tres consultas de reglas por nodo visible, sustituyo búsquedas lineales de zonas por conjuntos de identidad y separo las clases del formato del mensaje de diagnóstico. No se cambia el arte ni el orden de las capas.
+
+Incluí una comparación Swift de los estilos en 2400 tarjetas con cambios de foco, posición y turno. Las capturas muestran el recuento de consultas, no FPS. Pendientes repetir los recorridos, los minijuegos y la medición en el Apple TV real. Forma parte de #1086.
+
+### PR #1097 · Apple TV · Dar identidad a las dos pruebas de naves de Shibuya
+
+- Escuadrón luciérnaga estrena cazas sobre la bahía y Cantera de estrellas estrena mineras de doble motor, cristales y un planeta anillado. Las miras, los escudos, la recarga y los premios siguen la simulación original.
+- Cada casco se reutiliza en todas sus orientaciones. El decorado se dibuja una vez. Los cambios solo se aplican al exportar para Apple TV.
+- Pasaron 228 guiones y el repaso local de los dos lotes. En 12 partidas con dos a cuatro jugadores y ambos modos de movimiento se verificaron 17 640 cuadros y 12 dibujos reutilizados. Las capturas son del campo de juego exportado renderizado en Chromium, con la misma semilla y el mismo cuadro antes y después.
+- Falta la comprobación con el resto de la entrega #1086 y en Apple TV físico. No duplicar el envío.
+
+### PR #1098 · Apple TV · Distinguir los escenarios y objetivos de los 33 arcade restantes
+
+- Arte de los 33 arcade restantes de Shibuya. Los diez juegos de patio y palas tienen señales y decorados propios. Las tres minas reciben vetas, paredes y vigas diferentes. Las ocho carreras tienen elementos específicos y límites para que las cabezas se vean dentro del carril. Los doce puestos y pruebas de ritmo tienen nuevos objetivos, luces, instrumentos y señales.
+- Los fondos se dibujan una vez y se reutilizan las gemas, notas y cintas. La prueba local abarca las 87 configuraciones de los 35 juegos. Se compararon posiciones y puntuaciones con y sin pintura, 10 768 cuadros muestreados, 85 lienzos y ningún desajuste.
+- Las doce láminas se tomaron en Chromium con los mismos cuadros del lienzo exportado. Pendientes la valoración familiar, dos rediseños jugables en una revisión siguiente y la prueba de tele física de #1086. La web queda intacta.
+
+### PR #1099 · Apple TV · Dar ritmo a Dos ecos y una segunda oportunidad a Fuerza de bronce
+
+- Dos ecos anuncia uno o dos conejos y cambia la separación de las llamadas. Hay que soltar entre toques. Una pareja completa concede un punto extra. Fuerza de bronce permite guardar el golpe o buscar una segunda señal para sumar dos. Fallar el extra solo descuenta uno de la reserva de esa tanda.
+- Los dos conservan los mandos, la duración y el número de jugadores. El ensayo, las instrucciones y las reacciones comparten las reglas del juego en español e inglés.
+- Pasaron 228 guiones, las 87 configuraciones del salón y los casos de pulsación mantenida, señal temprana, doble toque, guardar, arriesgar y empate por entradas idénticas. Se ejecutaron 480 partidas de CPU en tres dificultades para calibrar la respuesta. Mismo cuadro y semilla en las dos capturas de Chromium con el código exportado. Falta comprobar el ritmo en tele física y completar el envío #1086.
+
+### PR #1100 · Apple TV · Extender la técnica de luz y darle un paisaje propio a cada juego
+
+- Amplié el método de docs/tecnica-pixel-3d.md. El salón solicita solo los atlas de quienes juegan y comparte su uso con el tablero. Veintiún personajes tienen luz de sol, agua, fuego o noche y ocho orientaciones al desplazarse libremente. Tanuki y Hakuryū, sin atlas s1, conservan sus dibujos. El vestuario dibujado a mano sigue en las fichas de respaldo. Las naves y vehículos mantienen su silueta propia.
+- Cada escenario tiene una composición distinta. Hay un santuario de nieve para el arco, puestos sobre pilotes para las cestas, un escenario de glicinas para los espejos, una bahía con barcos para las parejas y una mina de cobre oxidado para el cooperativo.
+- Probados los 23 personajes y 1029 dibujos iluminados, liberación al salir, límite de 120 fotogramas y capturas locales en Chromium con cuatro atlas cargados. Falta comprobarlo en el aparato y completar la integración #1086.
+
+### PR #1101 · Apple TV · Unificar el fútbol arcade y estrenar el dos contra dos
+
+- Balón de bambú (duelo) y Copa de faroles (parejas) comparten campo, cuerpos sólidos, saques y un minuto de juego. El marcador indica la dirección de ataque. Un gol siempre vale uno. Al empujar la pelota sale despedida, las bandas la devuelven y un grupo en un rincón la suelta hacia el hueco libre.
+- Con la pelota se toca para adelantar o pasar y se mantiene para tirar. Sin ella el botón intenta el robo. No hay que elegir altura ni cambiar de mando. Los dos equipos comparten tiempos y alcance. El marcador de la pareja se actualiza con un solo sonido y una sola repetición por gol.
+- En 360 duelos simulados hubo 156 y 159 victorias y 45 empates. En 360 partidos por parejas hubo 152 victorias por lado y 56 empates. Máximo de 25 cuadros consecutivos en las esquinas a 60 Hz. Pasaron 228 guiones y las 88 configuraciones de los 36 juegos. Las capturas son del terreno exportado en Chromium.
+- Incluye la guía de las 36 pruebas ilustrada en PDF y la versión de lectura desde el móvil. Pendiente verificar en Apple TV con mandos físicos. Va con #1086, sin hacer envíos paralelos.
+
+### PR #1102 · Apple TV · Reunir los minijuegos y descubrir el ganador de la ruleta
+
+Entrada única a Minijuegos para 92 pruebas y 36 de Arcade. La colección empieza vacía y se comparte en el Apple TV, sin reconstruir partidas antiguas ni borrar las estampas de la familia. Al completar Shibuya se puede incluir Arcade en otros tableros desde la selección de rondas.
+
+Se eligen hasta cinco tarjetas distintas entre las compatibles. Si hay suficientes conocidas se reservan una o dos incógnitas. Solo se descubre la que gana, todas las tarjetas tienen la misma probabilidad y los formatos con pocas pruebas disponibles pueden mostrar menos. Se conserva la práctica y se prepara solo el reverso de las cinco tarjetas durante la carga.
+
+Exportar/revisa.sh terminó en BIEN con 228 guiones. En 50 000 giros las cinco posiciones ganaron entre 9843 y 10 102 veces. Probados apertura del álbum, interruptor, mezcla de equipos y cobro único. Capturas en Chromium de las pantallas exportadas con datos de prueba. Pendiente verificar en el aparato que la familia encuentra los juegos tras reiniciar.
+
+### PR #1103 · Apple TV · Girar, acelerar y disparar con las naves de Shibuya
+
+Escuadrón luciérnaga y Cantera de estrellas comparten el pilotaje clásico. La palanca o la cruceta giran a izquierda y derecha. Mantener Motor da empuje con inercia y Tiro permite disparar incluso sin blanco. Se pueden mantener ambos. La puntería solo ayuda en un ángulo frontal menor a ocho grados. La CPU pilota con las mismas condiciones de movimiento.
+
+Cada marcador muestra los botones según el mando. Antes de empezar, el botón superior derecho permite a ese jugador alternar entre clásico y fácil, también antes de practicar. El mando Siri conserva el pilotaje sencillo. La guía ilustrada de los 36 juegos está actualizada.
+
+Exportar/revisa.sh terminó en BIEN con 228 guiones, 17 640 cuadros de prueba de naves y 72 partidas de pilotaje. Otras 320 simulaciones de CPU con dos y cuatro jugadores terminaron con puntuación positiva para al menos una nave. Capturas del salón exportado en Chromium con mandos simulados. Falta comprobar la sensación del giro, las etiquetas remapeadas y la respuesta en el Apple TV físico.
+
+### PR #1104 · Apple TV · Equilibrar la ayuda de puntería y el alcance en la cantera
+
+Prueba de equilibrio tras #1103. En fácil la palanca indica hacia dónde volar y da motor. Al soltarla, la nave conserva el último rumbo. Los dos modos giran a la misma velocidad y solo reciben ayuda frente a un objetivo cercano a la línea de tiro. En Cantera de estrellas los pulsos se disipan a los 0,62 segundos, también para la CPU.
+
+En cien simulaciones por juego con tres rivales de nivel normal, quedarse quieto y mantener el tiro pasó de ganar o empatar 96 a 1 veces en Escuadrón luciérnaga y de 100 a 18 en Cantera. Son pruebas contra la CPU, no una medición de la diversión en familia. La guía y sus capturas reflejan la corrección.
+
+Exportar/revisa.sh terminó en BIEN con 228 guiones. En Chromium se jugaron las dos pruebas con entradas simuladas, cambiando solo un mando a fácil, pasando por práctica, vuelta a instrucciones, partida, pausa, resultado y salida. Pendiente confirmar en el dispositivo físico.
+
+### PR #1105 · Apple TV · Separar los premios de Fiesta del aprendizaje de idiomas
+
+- La copia de tvOS deja de exportar rewards.js y de sumar fichas externas, Esencia o logros de estudio. Se retira el canje en la selección y la pista del monje remite a terminar Katsuō-ji en español e inglés.
+- Se conservan las cuatro plazas locales de Fiesta, el guardado fj:, los saldos antiguos sin usarlos, las monedas del tablero, el taller, los trofeos y los desbloqueos. La app de idiomas no cambia.
+- Pruebas locales con 227 guiones, dos perfiles en el podio y uno antiguo, partida de prueba sin premios, estreno de Arcade y colección después de volver a cargar. Capturas del panel exportado con los mismos resultados en Chromium.
+- Pendiente validar el arranque en tvOS y comprobar una partida guardada en el aparato. Se integra en #1086 sin enviar una segunda copia.
+
+### PR #1106 · Apple TV · Preparar el primer dibujo y a Tanuki antes de abrir el tablero
+
+- Los dos tirones de 1,6 a 3,5 segundos de los registros de referencia se sitúan tras retirar el tren, al estrenar el escenario y presentar al anfitrión, antes de la primera ruleta. Preparar las mallas, materiales y texturas bajo el tren en porciones, sin presentar a Tanuki antes de tiempo.
+- Se mantienen ocultos los resultados parciales, no se adelantan las animaciones y se comprueba la sesión en cada reanudación. Sin cambios de arte. Registro comparativo en docs/revision/entradaTV.
+- Pasaron los 227 guiones y las pruebas de exportación. El ensayo con reloj simulado reutiliza 41 geometrías, detiene la tarea al salir y comprueba el esqueleto del anfitrión.
+- Pendiente comparar los dos lotes con Metal y los tiempos en el Apple TV físico antes de considerar cerrado el diagnóstico.
+
+### PR #1107 · Apple TV · Cuatro personajes iniciales y catorce por descubrir
+
+- Una familia nueva puede elegir Samurái, Inoshishi, Zumian o Kitsune. Cada uno de los diez tableros tiene una recompensa distinta. Sensō-ji, donde aparece el viaje a Hiroshima, da la grulla de origami. Kinkaku-ji da al Fénix.
+- Kappa requiere cinco azules y Tengu tres victorias de minijuego por persona en una partida. Ryūjin requiere tres mapas distintos y Hakuryū mantiene el secreto de las joyas. No se suman los contadores de la CPU ni los de dos personas. Los premios simultáneos aparecen en orden al terminar.
+- El álbum, el selector y el sorteo comparten los dieciocho personajes. Se respetan los registros anteriores. Nuevas tiras de celebración a partir de los modelos propios de Kappa, Tengu y Ryūjin. Las tarjetas usan nombres breves y la ficha muestra el completo.
+- Pasaron la exportación de 227 guiones y las pruebas de guardado, incluida la de los 18 personajes. Capturas de la sala exportada en Chromium. Falta comprobar en el Apple TV el foco con cuatro mandos y la aparición de varios premios tras el podio.
+
+### PR #1108 · Apple TV · Explicar las ventajas de viaje en el álbum y al elegir
+
+- Cada ficha de personaje incluye el nombre de su desplazamiento, la acción que adelanta una ficha y la frecuencia. La selección muestra la condición por jugador y cuándo llega la reserva. Ambas pantallas leen la misma regla que el tablero. No cambian las cantidades ni se crean nuevos premios.
+- El álbum permite consultar la ventaja al buscar cómo conseguir a cada personaje. Hakuryū conserva su secreto hasta obtenerlo. Se oculta el recuadro si las ventajas están desactivadas.
+- Comprobados los 18 personajes en español e inglés antes y después del desbloqueo y las cuatro placas simultáneas con mandos simulados. Las capturas corresponden a Chromium a 1280 por 720. La prueba de viaje abarca 1800 partidas simuladas en diez tableros, guardado, pago único y 2500 pasos adicionales. Queda examinar la lectura a distancia en la tele física.
+
+### PR #1109 · Apple TV · Preparar las expresiones antes del primer saludo
+
+- En dibujo.js el tren prepara las mejillas que aparecerán durante la bienvenida y el volumen de recorte de las mallas con actualización previa al dibujo. Se conserva la visibilidad de cada expresión.
+- PruebaFluidez/entrada.cjs verifica la caché y que las mejillas sigan ocultas. Hermes/ruletas.js separa las operaciones largas durante la bienvenida solo en el simulador y restaura las funciones antes de las ruletas.
+- En la traza local de cuatro jugadores aparecen las mismas 16 piezas. Durante el saludo pasaron de 8 a 0 las altas de geometría y de 1 a 0 la pintura y la subida de textura. Las capturas muestran esos recuentos. Falta contrastar en tvOS el segundo pico de 2,9 s y comprobar el rendimiento en el aparato.
+- Pasó la exportación local con los 227 guiones, incluidas las pruebas de 18 ventajas y de conservación de la colección.
+
+### PR #1110 · Apple TV · Compartir reservas de Metal entre mallas y matrices
+
+- Motor.swift agrupa las mallas pequeñas en páginas de 256 KiB con inicio alineado y longitud individual. Los índices, sombras, materiales, colores y matrices respetan el desplazamiento de cada región. Las actualizaciones tienen páginas propias y mantienen los cuatro turnos de escritura. Un fallo de reserva en estos caminos ya no se fuerza con una exclamación.
+- El simulador 53071545773 se interrumpió con SIGABRT en la llamada nGeo al jugar Farolitos Gemelos. También midió 983 y 1943 ms en nIns y 216 y 147 ms en nTrozo durante el saludo. La traza identifica la operación, sin precisar la causa interna de Metal. nGeo ahora usa el puente directo, sin intermediarios de Objective-C.
+- En la secuencia local de 617 mallas de Sensō-ji, el recuento estimado de reservas de atributos e índices pasa de 2329 a 151. Las imágenes son gráficas de diagnóstico. Falta verificar el tiempo en el simulador y en el televisor.
+- PruebaFluidez/ritmo.sh mantiene las pruebas de rotación de búferes y añade 1024 porciones con lectura byte a byte, índices de 12 bytes y fallos de reserva. Repetir ambos lotes de minijuegos antes de enviar.
+
+### PR #1111 · Apple TV · Dibujar el primer cuadro mientras viaja el tren
+
+- En la revisión 4677f422 ya terminaron los 128 juegos, incluido Farolitos Gemelos. No obstante el primer trabajo de la GPU seguía reteniendo la imagen, con pausas visibles de 1846 y 2941 ms en las pruebas de ruletas. La espera aparecía en operaciones distintas de Metal.
+- Motor.swift y dibujo.js ensayan el primer dibujo a 320 × 180 fuera de pantalla con una cámara independiente y sin ejecutar gestos. El tren sigue activo hasta que Metal termina, con límite de espera y salida si cambia la partida. La imagen jugable mantiene su resolución. El ensayo puede prolongar la carga.
+- Exportar/carga.py instala el paso al abrir un tablero. PruebaFluidez/entrada.cjs revisa final, fallo, salida y límite. En la traza local de Sensō-ji el ensayo preparó 562 filas bajo el tren, con otras dos al empezar. Las gráficas comparan ese reparto de trabajo con el primer cuadro previo. Falta medirlo en tvOS y comprobarlo en el televisor.
+
+### PR #1112 · Apple TV · Renovar los atributos del movimiento al cruzar Kasuga
+
+- La 12.1 ya estaba disponible en el grupo interno. En la comprobación posterior 53081104742 terminaron nueve tableros. En el avance de Raijin con dos dados en Kasuga hubo un SIGABRT en la función de tres enteros y un HJSValue de Motor.puentes, correspondiente a nAtr. La traza no permite atribuirlo al modelo ni al usuario.
+- Motor.swift sustituye esa llamada por el puente directo, usa las páginas de Metal y aísla las revisiones del atributo. Al liberar la malla retira también sus cuatro reservas de actualización. Si no hay datos válidos usa el relleno negro compartido.
+- dibujo.js valida la longitud y distingue cambios de versión, identidad, tamaño y retirada. entrada.cjs cubre esas transiciones, incluidas 12 000 consultas estables y el reintento tras un rechazo. Las gráficas muestran la prueba aislada con el pintor anterior y el corregido. Repetir ambos lotes de minijuegos y los diez trayectos del simulador antes de la próxima entrega.
+
+### PR #1113 · 2027-01-01 · Primer dado y retorno de las ruletas
+
+La 13.1 quedó en el grupo interno. Mario pidió enviar la corrección de tvOS a TestFlight. Codex gestiona ese envío desde codex/tele-ritmo14. Consultar el PR y las acciones de TestFlight y Grupo antes de volver a enviarla. La web no cambia.
+
+PruebaFluidez/recorrido.js ya no pasa por el modo foto. Medir con el tren completo y diferenciar el tiempo de carga, el primer dado y los siguientes. Se monta el marcador durante el ensayo del tablero con el dado. Al mostrar un premio se prepara una vista pequeña del fondo si la ruleta lo cubre. Tras un rechazo de Metal se omite el dibujo repetido si aún no hay sitio. Comprobar en el aparato el primer turno en Kinkaku-ji, Kasuga, salir enseguida de un premio y volver al tablero tras varias ruletas.
+
+### PR #1114 · 2027-01-01 · Continuidad de la imagen
+
+La 14.1 ya está en el grupo interno. En Kasuga el reloj seguía avanzando sin dibujos durante la prueba. Ahora las seis fases de cada tablero exigen también envíos de pantalla completados por Metal. El contador del simulador no mide la presentación del televisor. Para comparar, comprobar RUTA VIDEO y RUTA FASE en los mismos recorridos y revisar las dos ruletas. La carga prepara las matrices pequeñas y los estilos del dragón. El modelo se monta por tramos antes de añadirlo a la escena.
+
+El primer pase completó las 60 fases. Se descartó el ensayo de nextDrawable en otra cola tras un SIGABRT en Sensō-ji (53102281753). Se conserva la petición en el hilo de dibujo. El ensayo 53104358271 aún detectó imágenes congeladas en Chūreitō, Kasuga y Yasaka. La revisión posterior separa dibujo y entrega. Se conserva un solo envío grande (60 fases, 53108306426). Se descartó permitir un segundo envío con menos de 33 ms de diferencia por una espera de 851 ms en Shibuya (53110378340). Los lienzos pequeños conservan dos envíos. Revisar la cadencia y el intervalo máximo en el aparato. El hilo de la capa presenta en orden una vez terminada cada imagen y descarta las que ya no corresponden por tamaño, salida o pausa. El mando, el sonido y el reloj siguen activos. Una pausa invalida incluso una imagen que termina tras reanudar.
+
+Yasaka llegó a 1062 ms sin imagen en 53112634429. La calidad automática ya cuenta los pulsos que la GPU no alcanza a servir aunque marque un tiempo interno bajo. Exige entregas reales y varias ventanas antes de espaciar sombras y, si persiste, aplicar la escala 85 % ya disponible al 3D. No se cambia el tamaño de la interfaz. Comprobar el tiempo entre imágenes de RUTA VIDEO y los cambios de nivel con el mismo umbral de prueba. Comparar las esperas de pantalla al entrar y RUTA VIDEO en los dados.
+
+Los lienzos 2D de Impulso, Shuriken, Pulso, Filo y Patio pueden sustituir el dibujo anterior si aún no se ha consumido. Se conserva la escala y la preparación inicial. Las lecturas y dependencias fuerzan la copia. Comparar el tiempo de página de los mismos juegos en repaso.txt. Esa prueba adelanta tres pulsos por presentación, así que no interpretar el ahorro como FPS reales.
+
+La prueba 53113191014 se interrumpió en nTex al reservar una textura durante Shinkansen. No se confirmó la causa interna de Metal. Se usa un puente directo que confirma la carga, con reintento si se rechaza. Se preparan también los carteles fuera de cámara antes de la cuenta atrás, con un máximo de cuatro mapas por tanda. Las vías comparten flechas y cuadros.
+
+Kasuga se atascó en 53115953608 en los dados y en el segundo intento al andar. Se descartó la sonda de cola tras la prueba 53120741209. Se retiró también la señal compartida después del cierre al presentar en 53123902382. Se exige estado completado antes de presentar. El Mac de pruebas se mantiene despierto durante los cinco mapas sin teclado, en el mismo orden y con los mismos umbrales. Suavizado 2× donde esté disponible, 4× en su defecto. Con pérdidas persistentes ya a 30 Hz, la calidad puede entrar en el nivel 3 hasta recuperarse. En 53117930406 el Shinkansen terminó, pero al entrar en Cometa se interrumpió la creación de una textura. Se agrupan las revisiones del mismo pulso fuera de la llamada de Hermes, con un solo envío de los niveles por tanda. Se cancelan las bajas de imágenes reutilizadas y se sueltan las instantáneas de los lienzos bajo presión. Comprobar Kasuga y el paso Shinkansen a Cometa.
+
+Codex gestiona el envío de esta rama de tvOS. Consultar Actions y el grupo antes de enviar otra compilación. Queda la validación de la partida larga en el Apple TV físico.
+
+### PR #1115 · 2027-01-01 · Selector y controles de rondas
+
+Sobre #1114. En elige.js el personaje confirmado sigue en marcha. Separé las ayudas de Arcade en sorteo.js y sorteo.css, y quité los premios antiguos por duración en independiente.py. Revisé los dos idiomas y la salida en Chromium. Exportación BIEN con 227 guiones. Queda verificar el ciclo y los mandos en el aparato.
+
+### PR #1116 · 2027-01-01 · Teatro y actor del telón
+
+Sobre #1115. El escenario enlaza dos salidas alternativas cada tres rondas. Tres maquillajes abren la obra competitiva de tinta. Terminar la partida añade a Kabukimaru. Pasaron doce simulaciones de reglas y las pruebas de exportación. Faltan validar la presentación, el terreno y el rendimiento en tvOS físico.
+
+### PR #1117 · 2027-01-01 · Leer los sucesos y seguir el carrito
+
+Sobre #1116. El mando principal confirma los sucesos de tablero y se sigue mejor a la CPU. Recta final bilingüe, boca de la bienvenida ligada a los dos audios y recorrido del jinrikisha sobre el suelo real. Verificados el texto, la señal de voz y la posición con el visor. Falta probar latencia de audio, reconexión y mando físico en tvOS.
+
+### PR #1118 · 2027-01-01 · Un mundo a la vez
+
+Sobre #1117. Solo Sensō-ji al inicio y se abre un tablero al completar el anterior sin exigir victoria. Se respetan los tableros completados y las partidas previas. Prueba de colección y selector exportado en Chromium con 10 y 9 candados. Falta probar en el Apple TV.
+
+### PR #1119 · 2027-01-01 · Tres pruebas de teatro
+
+Sobre #1118. Tres pruebas de grupo de dos a cuatro jugadores. PruebaGuardado/kabuki-juegos.cjs simula 405 partidas. Repaso de 95 fichas más Arcade y tres escenas ejecutadas en Chromium. Faltan mandos y Metal físicos.
+
+### PR #1120 · 2027-01-01 · Cámara de los cruces, voces y partida familiar
+
+Sobre #1119, cadena #1115 a #1120. Solo tvOS. Exportar/salon.py y camara-tv.js eliminan un bucle por redondeo al apilar nombres con el zoom. Apertura y dibujo con recuperación. En un cruce, Ver mapa > Cámara centra origen y destinos, confirmar recorre las luces. Se probaron cuatro fichas juntas y fallos inyectados en entrada y giro. Nueva elección y explicación del puente del Fuji, salto de Tanuki, huellas, turnos de Shibuya, dados, premios, perfiles, fichas, Hōju, mirador, Arcade, minas, fútbol y sorteo. Exportar/articulacion.py generó diccion.json con 1.116 tomas ES/EN. Kabukimaru comparte voz de Samurái. Nueva salida en Audio.swift y acabado de Shibuya en Escena.metal. Ver Exportar/voz-tv/LEEME.md. Exportar/revisa.sh correcto con 235 guiones, 160.000 colocaciones de etiquetas, 60.000 dados, 17.160 rutas y todas las voces a dos latencias. Hermes/repaso-node.cjs y PruebaFluidez/recorrido-node.cjs correctos. Capturas locales en docs/revision/familiaTV. Pendientes de Xcode, Apple TV físico, navegación tras dado en Arakurayama con varios mandos, HDMI, sincronización perceptiva, rendimiento de Metal y 25 rondas. Sin subir a TestFlight.
 
 ## Lo que hay que saber primero
 

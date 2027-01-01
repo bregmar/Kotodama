@@ -103,5 +103,9 @@ document.addEventListener('kfj-menu',ponPie); ponPie();
 })();
 // Ensayo detrás del tren: las dos ruletas se dibujan una vez, casi transparentes, y sus imágenes quedan guardadas. Al abrirlas en la partida ya no hay nada que pintar. Avanza con pasoCarga: durante la carga los requestAnimationFrame quedan retenidos y cada uno costaba además un cuadro 3D completo.
 window.ensaya=async(MINI,esc)=>{ const G=K.games, q=async n=>{while(n-->0)await pasoCarga(.545)}, pon=async(c,h,n)=>{ const o=document.createElement('div'); o.className=c; o.style.cssText='opacity:.004;z-index:0;pointer-events:none'; o.setAttribute('aria-hidden','true'); o.innerHTML=h; (document.getElementById('fzov')||document.body).appendChild(o); await q(n); o.remove() };
-  try{ const cols=['#ff6b8a','#ffd45a','#5ed3ff','#7ee08a','#c39bff','#ffa45a','#ff8ad8','#8ab4ff'], T=[...Object.entries(MINI),...Object.entries(G.FZ_TEAM||{})]; for(let i=0;i<T.length;i+=12)await pon('ar-ov fz-mtov ensayo','<div class="fz-mtime"><div class="fz-mt1">¡HORA DEL<br>MINIJUEGO!</div><div class="fz-reel"><div class="fz-strip">'+T.slice(i,i+12).map(([k,M],j)=>'<div class="fz-rcd" style="--c:'+cols[j%8]+'"><b>'+(G.FZ_ICONH?G.FZ_ICONH(k,M):M.e)+'</b><i>'+esc(M.n)+'</i></div>').join('')+'</div><div class="fz-rwin"></div></div></div>',3);
+  try{
+    // Solo entran cinco reversos. Cargar todo el catálogo aquí revelaría
+    // arte que tal vez ni se vaya a mostrar en esta partida.
+    const ficha='<div class="kt-naf"><b class="kt-duda">?</b><strong>???</strong></div>';
+    await pon('ar-ov fz-mtov kt-azar ensayo','<div class="kt-caja"><div class="kt-fila">'+ficha.repeat(5)+'</div></div>',3);
     if(G.FZ_RULETA&&G.FZ_RULETA.piezas)await pon('ru-ov in ensayo',G.FZ_RULETA.piezas(),4) }catch(e){console.warn('ensayo',e)} };

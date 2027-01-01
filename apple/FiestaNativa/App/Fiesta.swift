@@ -18,34 +18,94 @@ func memoriaMB() -> Double { var i = task_vm_info_data_t(), c = mach_msg_type_nu
 
 func mirar(_ o: SIMD3<Float>, _ a: SIMD3<Float>) -> simd_float4x4 { let z = normalize(o - a), x = normalize(cross(SIMD3(0, 1, 0), z)), y = cross(z, x); return simd_float4x4(SIMD4(x.x, y.x, z.x, 0), SIMD4(x.y, y.y, z.y, 0), SIMD4(x.z, y.z, z.z, 0), SIMD4(-dot(x, o), -dot(y, o), -dot(z, o), 1)) }
 
+/// Solo para medidas.txt. La partida usa su propia cola y persistencia.
+final class RegistroTV {
+  private let destino: URL
+  private var historial = Data()
+  private var persistidos = 0
+  init(_ url: URL) { destino = url }
+
+  /// En la cola de diagnóstico. Un cambio de sesión o una rotación sustituye
+  /// el fichero. En el resto de líneas solo se escriben los bytes nuevos.
+  func agrega(_ linea: String) {
+    var entrada = Data(linea.utf8)
+    entrada.append(10)
+    historial.append(entrada)
+    if historial.count > 200_000 {
+      let fin = historial.suffix(100_000)
+      // Empezar en el límite de una línea para conservar UTF-8 y los contadores.
+      if let corte = fin.dropLast().firstIndex(of: 10) {
+        historial = Data(fin[fin.index(after: corte)...])
+      } else {
+        historial = Data(fin.drop(while: { ($0 & 0xc0) == 0x80 }))
+      }
+      persistidos = 0
+    }
+    if persistidos > 0, let archivo = try? FileHandle(forWritingTo: destino) {
+      defer { try? archivo.close() }
+      do {
+        if try archivo.seekToEnd() == UInt64(persistidos) {
+          try archivo.write(contentsOf: entrada)
+          persistidos = historial.count
+          return
+        }
+      } catch {} // Si faltó parte del registro, reconstruirlo abajo.
+    }
+    do {
+      try historial.write(to: destino, options: .atomic)
+      persistidos = historial.count
+    } catch { persistidos = 0 }
+  }
+}
+
 final class Bitacora { // se lee desde la Mac con devicectl
-  static let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("medidas.txt"); static var t = ""; static let q = DispatchQueue(label: "bitacora")
+  static let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("medidas.txt")
+  static let q = DispatchQueue(label: "bitacora", qos: .utility)
+  private static let registro = RegistroTV(url)
   static func di(_ s: String) {
     #if !TIENDA
     NSLog("KTV %@", s)
     #endif
-    q.async { t += s + "\n"; if t.utf8.count > 200_000 { t = String(t.suffix(100_000)) }; try? t.write(to: url, atomically: true, encoding: .utf8) } }
+    q.async { registro.agrega(s) }
+  }
 }
 
 /// Calidad automática. Solo baja si de verdad se pierden cuadros y la gráfica (o el juego) es la causa; los menús no cambian.
 /// 0 completa · 1 sombras cada dos cuadros · 2 además la escena al 85 % · 3 escena al 70 %, sombras cada tres y sin desenfoque de fondo.
 final class Calidad { var nivel = 0, fija = false, piso = 0; private var n = 0, tarde = 0, sg = 0.0, ng = 0, sj = 0.0, mal = 0, bien = 0, subio = -1e9; var extra = 0.0
   var escala: Double { Ajustes.ya.escala.map { min(1, max(0.3, $0)) } ?? [1, 1, 0.85, 0.7][nivel] }; var sombras: Int { [1, 2, 2, 3][nivel] }; var fondo: Bool { nivel < 3 && Ajustes.ya.efectos != false }
+  // El tiempo de GPU no incluye toda la espera del compositor. Contar
+  // pulsos sin entrega para detectar saturación aunque gpuEndTime sea bajo.
+  private var retenidos = 0
+  func repetida() { bien = 0; tarde += 1; retenidos += 1 }
   func grafica(_ s: Double) { sg += s + extra; ng += 1 }
   private var objetivoReducido = false
   /// Cambiar el objetivo invalida la ventana anterior. Una carga no es juego lento.
   func cuadro(_ dt: Double, _ js: Double, _ ya: Double, media: Bool, carga: Bool) {
     if dt > 0.25 || carga || objetivoReducido != media {
       objetivoReducido = media
-      n = 0; tarde = 0; sg = 0; ng = 0; sj = 0; mal = 0; bien = 0
+      n = 0; tarde = 0; retenidos = 0; sg = 0; ng = 0; sj = 0; mal = 0; bien = 0
       return
     }
     n += 1; sj += js
     if dt > (media ? 0.040 : 0.020) || extra > 0 { tarde += 1 }
     if n < 60 { return }
+    // Exigir varias ventanas, con entregas reales, antes de bajar el
+    // detalle. La carga inicial y la pausa no deben cambiar la resolución.
+    let presion = ng >= 12 && retenidos >= 6
+    // Si ni a 30 se llega a presentar el 90 % de la escena, espaciar
+    // más las sombras y omitir la profundidad de campo hasta recuperarse.
+    let saturada = media && presion && retenidos > 6
+    retenidos = 0
     let g = ng > 0 ? sg / Double(ng) : 0, j = sj / 60, pierde = tarde > 6; n = 0; tarde = 0; sg = 0; ng = 0; sj = 0; if let k = Ajustes.ya.nivel { nivel = min(3, max(0, k)); return }; if fija { return }
-    let falta = pierde && g > 0.010 ? 3 : pierde && j > 0.012 ? 1 : 0; if nivel < falta { mal += 1; bien = 0 } else { mal = 0; bien = !pierde && g < 0.007 && j < 0.010 ? bien + 1 : 0 }
-    if mal >= 3 { nivel += 1; if ya - subio < 60 { piso = nivel }; mal = 0; bien = 0; di(g, j) } else if bien >= 30, nivel > piso { nivel -= 1; bien = 0; subio = ya; di(g, j) } }
+    let falta = (pierde && g > 0.010) || saturada ? 3 : presion ? 2 : pierde && j > 0.012 ? 1 : 0
+    if nivel < falta {
+      mal += 1; bien = 0
+    } else {
+      mal = 0
+      bien = !presion && !pierde && g < 0.007 && j < 0.010 ? bien + 1 : 0
+    }
+    if mal >= (presion ? 2 : 3) { nivel += 1; if !presion && ya - subio < 60 { piso = nivel }; mal = 0; bien = 0; di(g, j) } else if bien >= 30, nivel > piso { nivel -= 1; bien = 0; subio = ya; di(g, j) } }
   private func di(_ g: Double, _ j: Double) { Bitacora.di(String(format: "calidad %d (gráfica %.1f ms, juego %.1f ms)", nivel, g * 1000, j * 1000)) } }
 
 /// Tres ventanas exigentes para pasar a 30. A 30 se prueba de nuevo a 60
@@ -81,14 +141,67 @@ final class Cadencia {
   }
 }
 
+/// Core Animation puede seguir mostrando la imagen anterior. Pedir las
+/// tres superficies en ese momento bloquea nextDrawable en el hilo del mando.
+/// Conservar la tercera para el compositor y reintentar en el siguiente pulso.
+/// Sólo el hilo de dibujo modifica esta lista. El estado del envío es la
+/// fuente de verdad incluso si la notificación de Metal llega tarde.
+final class TurnosMetal {
+  static let superficies = 3
+  private var pendientes = [() -> Bool]()
+  // No poner otra escena a pantalla completa detrás de una que aún
+  // ocupa la GPU. Las capas pequeñas pueden seguir usando dos envíos.
+  private var grande = false
+  private(set) var repetidas = 0
+  private var inicio = 0.0
+  func haySitio() -> Bool {
+    while let primero = pendientes.first, primero() { pendientes.removeFirst() }
+    if pendientes.isEmpty { grande = false }
+    return !grande && pendientes.count < Self.superficies - 1
+  }
+  func repite(_ ahora: Double) {
+    if repetidas == 0 { inicio = ahora }
+    repetidas += 1
+    if repetidas == 30 {
+      Bitacora.di("Metal sin terminar durante 30 pulsos, envíos=\(pendientes.count)")
+    }
+  }
+  func pide(_ ahora: Double) -> Bool {
+    guard haySitio() else { repite(ahora); return false }
+    return true
+  }
+  // Registrar sólo después de commit. Un fallo al crear el búfer no
+  // consume plaza. Un envío con error tampoco bloquea los siguientes.
+  func enviado(pantalla: Bool = false, _ termino: @escaping () -> Bool) {
+    grande = grande || pantalla
+    pendientes.append(termino)
+  }
+  func corta(_ ahora: Double) -> Double {
+    guard repetidas > 0 else { return 0 }
+    repetidas = 0
+    return max(0, ahora - inicio)
+  }
+}
+
 /// El dibujante: una capa Metal que la página coloca donde va su lienzo 3D.
 final class Pintor: NSObject {
-  let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras: Int = { _ = Ajustes.lee(); let k = Ajustes.ya.muestras ?? 4; return [1, 2, 4].contains(k) ? k : 4 }(), aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, sem = DispatchSemaphore(value: 3)
+  let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras: Int, aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, turnos = TurnosMetal()
   let calidad = Calidad(); var motor: Motor?, reloj: CADisplayLink?, antes = 0.0, n = 0, peor = 0.0, desde = 0.0, gpu = 0.0, primero = true, rapido = 1
-  override init() { cola = dev.makeCommandQueue()!; lib = dev.makeDefaultLibrary()!; aca = try! Acabado(dev, lib); let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 2048, height: 2048, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sViva = dev.makeTexture(descriptor: q)!
+  override init() {
+    _ = Ajustes.lee()
+    // El pase de profundidad y el de color se resuelven juntos. A 1080p
+    // conservar el suavizado sin cuadruplicar el coste de ambos destinos.
+    let n = Ajustes.ya.muestras ?? 2
+    let admiteDos = dev.supportsTextureSampleCount(2)
+    muestras = n == 2 && admiteDos ? 2 : 4
+    cola = dev.makeCommandQueue()!; lib = dev.makeDefaultLibrary()!; aca = try! Acabado(dev, lib); let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 2048, height: 2048, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sViva = dev.makeTexture(descriptor: q)!
     let z = MTLDepthStencilDescriptor(); z.depthCompareFunction = .lessEqual; z.isDepthWriteEnabled = true; prof = dev.makeDepthStencilState(descriptor: z)!; z.isDepthWriteEnabled = false; profNo = dev.makeDepthStencilState(descriptor: z)!; z.depthCompareFunction = .always; profNada = dev.makeDepthStencilState(descriptor: z)!; super.init() }
   /// Una superficie por lienzo 3D: su capa y su imagen en alta gama.
-  final class Sup { let capa = CAMetalLayer(), aca: Acabado; init(_ p: Pintor) { aca = Acabado(p.aca); capa.device = p.dev; capa.pixelFormat = .bgra8Unorm; capa.colorspace = Tinta.esp; capa.maximumDrawableCount = 3; capa.actions = Capa.quieto; capa.anchorPoint = .zero } }
+  #if targetEnvironment(simulator)
+  // Lotes terminados por la GPU y entregados al compositor del simulador.
+  private(set) var presentadas = 0
+  #endif
+  final class Sup { let capa = CAMetalLayer(), aca: Acabado; init(_ p: Pintor) { aca = Acabado(p.aca); capa.device = p.dev; capa.pixelFormat = .bgra8Unorm; capa.colorspace = Tinta.esp; capa.maximumDrawableCount = TurnosMetal.superficies; capa.actions = Capa.quieto; capa.anchorPoint = .zero } }
   var sups: [Int: Sup] = [:], sombras: [MTLTexture] = []
   func capa(_ i: Int) -> CAMetalLayer { let s = Sup(self); sups[i] = s; return s.capa }
   func sombra(_ k: Int) -> MTLTexture { if k == 0 { return sViva }; while sombras.count < k { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 1024, height: 1024, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sombras.append(dev.makeTexture(descriptor: q)!) }; return sombras[k - 1] }
@@ -97,11 +210,12 @@ final class Pintor: NSObject {
   var sacadas: [(CALayer, CALayer, Int, CGPoint)] = []
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
     if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
-  func pausa(_ si: Bool) { Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
+  private var generacion: UInt64 = 0
+  func pausa(_ si: Bool) { if si { generacion &+= 1 }; _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
   /// Hora fija a la que la tele enseña cada cuadro: el juego avanza con ella aunque el trabajo tarde unas veces más y otras menos.
   private var costoGPU = 0.0
   var meta = 0.0, metaAntes = 0.0, periodo = 1 / 60.0; let cadencia = Cadencia()
-  @objc func cuadro() { if let l = reloj { periodo = max(1 / 120, l.targetTimestamp - l.timestamp); meta = l.targetTimestamp }; guard motor != nil else { return }; let ini = CACurrentMediaTime(), previo = antes, media = cadencia.media; pasoDe(); let R = Ritmo.uno, fin = CACurrentMediaTime(); if rapido <= 1, cadencia.mira(max(fin - ini, costoGPU), ini - previo, pantalla: R.pant) { reloj?.preferredFrameRateRange = cadencia.media ? CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30) : CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60) }; if previo > 0 { R.ya[11] = max(0, fin - ini - R.ya[1] - R.ya[12]); R.cierra(fin, ini - previo, media: media) } }
+  @objc func cuadro() { if let l = reloj { periodo = max(1 / 120, l.targetTimestamp - l.timestamp); meta = l.targetTimestamp }; guard motor != nil else { return }; let ini = CACurrentMediaTime(), previo = antes, media = cadencia.media; pasoDe(); let R = Ritmo.uno, fin = CACurrentMediaTime(); defer { R.repetida = false }; if rapido <= 1, cadencia.mira(max(fin - ini, costoGPU), ini - previo, pantalla: R.pant) { reloj?.preferredFrameRateRange = cadencia.media ? CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30) : CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60) }; if previo > 0 { R.ya[11] = max(0, fin - ini - R.ya[1] - R.ya[12]); R.cierra(fin, ini - previo, media: media) } }
   func pasoDe() { autoreleasepool { guard let m = motor else { return }; let ya = CACurrentMediaTime(), dt = antes > 0 && meta > metaAntes ? min(meta - metaAntes, 3) : 1 / 60.0; metaAntes = meta; if antes > 0 { peor = max(peor, ya - antes) } else { desde = ya }; antes = ya; n += 1
     if ya - desde > 5 {
       if rapido <= 1 { Bitacora.di("intervalos " + Ritmo.uno.cortes()) }
@@ -111,13 +225,126 @@ final class Pintor: NSObject {
     if rapido > 1 { for _ in 1..<rapido { m.adelanta(1 / 30.0) } }
     #endif
     if Ajustes.lee() { interfaz(m) }
-    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }; if P.isEmpty { costoGPU = 0; return }; let e0 = CACurrentMediaTime(); sem.wait(); Ritmo.uno.ya[12] += CACurrentMediaTime() - e0; if Ajustes.ya.medir == true { Medidor.uno.suma("espera turno", CACurrentMediaTime() - e0) }; guard let b = cola.makeCommandBuffer() else { sem.signal(); return }; let (ub, hb) = m.memoria(T)
-    for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0; let e1 = CACurrentMediaTime(); guard let d = s.capa.nextDrawable() else { continue }; Ritmo.uno.ya[12] += CACurrentMediaTime() - e1; if Ajustes.ya.medir == true { Medidor.uno.suma("espera pantalla", CACurrentMediaTime() - e1) }; let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); b.present(d) }
-    b.addCompletedHandler { [weak self] c in self?.sem.signal(); let g = c.gpuEndTime - c.gpuStartTime; if Ajustes.ya.medir == true { Medidor.uno.suma("efectos", g) }; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g); self?.costoGPU = g; self?.calidad.grafica(g) } }; b.commit(); if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
-  /// Texturas ASTC en archivos KTX.
-  func ktx(_ d: Data, _ srgb: Bool) -> MTLTexture? { d.withUnsafeBytes { p in func u(_ o: Int) -> Int { Int(p.loadUnaligned(fromByteOffset: o, as: UInt32.self)) }; let w = u(36), h = u(40), n = max(1, u(56)), g = u(28), k = g == 0x93B4 || g == 0x93D4 ? 6 : g == 0x93B2 || g == 0x93D2 ? 5 : 4
-    let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: k == 6 ? (srgb ? .astc_6x6_srgb : .astc_6x6_ldr) : k == 5 ? (srgb ? .astc_5x5_srgb : .astc_5x5_ldr) : (srgb ? .astc_4x4_srgb : .astc_4x4_ldr), width: w, height: h, mipmapped: n > 1); q.mipmapLevelCount = n; guard let t = dev.makeTexture(descriptor: q) else { return nil }; var o = 64 + u(60)
-    for m in 0..<n { let l = u(o), a = max(1, w >> m), b = max(1, h >> m), fila = (a + k - 1) / k * 16, tot = fila * ((b + k - 1) / k); o += 4; guard o + min(l, tot) <= p.count else { break }; var z = [UInt8](repeating: 0, count: tot); z.withUnsafeMutableBytes { $0.baseAddress!.copyMemory(from: p.baseAddress! + o, byteCount: min(l, tot)) }; t.replace(region: MTLRegionMake2D(0, 0, a, b), mipmapLevel: m, withBytes: z, bytesPerRow: fila); o += (l + 3) & ~3 }; return t } }
+    // Actualizar la señal cada pulso. Nunca depender de un resultado
+    // anterior de JavaScript para volver a intentar el dibujo.
+    m.med[6] = turnos.repetidas > 0 && !turnos.haySitio() ? 1 : 0
+    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); m.subeTexturas(); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
+    let omitido = m.med[5] == 1
+    if P.isEmpty && !omitido { costoGPU = 0; finRepeticion(ya); return }
+    // avanza ya atendió los mandos, audio, reloj y controles 2D. Si la GPU
+    // está llena, no tocar la terna de uniformes, huesos ni superficies.
+    if omitido { turnos.repite(ya) }
+    guard !omitido && turnos.pide(ya) else {
+      m.med[4] = 1
+      Ritmo.uno.repetida = true
+      costoGPU = max(costoGPU, periodo * 2)
+      calidad.repetida()
+      return
+    }
+    finRepeticion(ya)
+    guard let b = cola.makeCommandBuffer() else { m.med[4] = 1; Ritmo.uno.repetida = true; return }
+    let (ub, hb) = m.memoria(T)
+    var salidas = [CAMetalDrawable]()
+    salidas.reserveCapacity(P.count)
+    for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0
+      let e1 = CACurrentMediaTime()
+      let drawable = s.capa.nextDrawable()
+      registraEspera("pantalla", desde: e1)
+      guard let d = drawable else { m.med[4] = 1; Ritmo.uno.repetida = true; continue }
+      let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); salidas.append(d) }
+    // No insertar la espera del compositor entre dos dibujos de la cola.
+    // Conservar las superficies hasta completar la GPU. Las entregas vuelven
+    // al hilo de la capa en orden, incluso si no hay otro pulso de juego.
+    let pantalla = salidas.contains { $0.texture.width > 640 }, ciclo = generacion
+    m.envio &+= 1
+    b.addCompletedHandler { [weak self] c in
+      let bien = c.status == .completed
+      if !bien { Bitacora.di("Error de Metal al terminar el cuadro") }
+      let g = c.gpuEndTime - c.gpuStartTime
+      if Ajustes.ya.medir == true { Medidor.uno.suma("efectos", g) }
+      DispatchQueue.main.async { [weak self] in
+        guard let p = self else { return }
+        p.entrega()
+        p.gpu = max(p.gpu, g)
+        p.costoGPU = g
+        p.calidad.grafica(g)
+      }
+    }
+    b.commit()
+    turnos.enviado(pantalla: pantalla) { [weak self, salidas] in
+      let estado = b.status
+      guard estado == .completed || estado == .error else { return false }
+      if estado == .error { return true }
+      if let p = self, ciclo == p.generacion, p.reloj?.isPaused != true {
+        var escena = false
+        for d in salidas {
+          let capa = d.layer, tam = capa.drawableSize
+          guard capa.superlayer != nil, d.texture.width == Int(tam.width),
+                d.texture.height == Int(tam.height) else { continue }
+          if d.texture.width > 640 { escena = true }
+          d.present()
+        }
+        #if targetEnvironment(simulator)
+        if escena { p.presentadas += 1 }
+        #endif
+      }
+      return true
+    }
+    if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
+  private func entrega() { _ = turnos.haySitio() }
+  private func finRepeticion(_ ahora: Double) {
+    let n = turnos.repetidas
+    guard n > 0 else { return }
+    let dt = turnos.corta(ahora)
+    if dt >= 0.050 {
+      Bitacora.di("tirón imagen conservada ms=\(Int(dt * 1000)) repetidas=\(n) pantalla=\(Ritmo.uno.pant)")
+    }
+  }
+  /// Medir por separado la espera del compositor de tvOS, incluso
+  /// cuando no llega una superficie. Evitar un mensaje por cuadro normal.
+  private func registraEspera(_ motivo: String, desde inicio: Double) {
+    let dt = CACurrentMediaTime() - inicio
+    Ritmo.uno.ya[12] += dt
+    if Ajustes.ya.medir == true { Medidor.uno.suma("espera " + motivo, dt) }
+    if dt > 0.050 {
+      Bitacora.di("tirón espera " + motivo + " ms=" + String(Int(dt * 1000)) + " pantalla=" + String(Ritmo.uno.pant))
+    }
+  }
+  /// Texturas ASTC. Metal copia durante replace, dentro de withUnsafeBytes.
+  /// No hace falta otra copia de cada nivel comprimido en la CPU.
+  func ktx(_ d: Data, _ srgb: Bool) -> MTLTexture? {
+    d.withUnsafeBytes { (p: UnsafeRawBufferPointer) -> MTLTexture? in
+      guard p.count >= 64 else { return nil }
+      func u(_ o: Int) -> Int { Int(p.loadUnaligned(fromByteOffset: o, as: UInt32.self)) }
+      let w = u(36), h = u(40), n = max(1, u(56)), g = u(28)
+      guard w > 0, h > 0, w <= 16384, h <= 16384, n <= Int.bitWidth - max(w, h).leadingZeroBitCount else { return nil }
+      let k = g == 0x93B4 || g == 0x93D4 ? 6 : g == 0x93B2 || g == 0x93D2 ? 5 : 4
+      let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: k == 6 ? (srgb ? .astc_6x6_srgb : .astc_6x6_ldr) : k == 5 ? (srgb ? .astc_5x5_srgb : .astc_5x5_ldr) : (srgb ? .astc_4x4_srgb : .astc_4x4_ldr), width: w, height: h, mipmapped: n > 1)
+      q.mipmapLevelCount = n
+      guard let t = dev.makeTexture(descriptor: q) else { return nil }
+      let ok = Self.nivelesASTC(p, w, h, n, k, 64 + u(60)) { m, a, b, fila, src in
+        t.replace(region: MTLRegionMake2D(0, 0, a, b), mipmapLevel: m, withBytes: src, bytesPerRow: fila)
+      }
+      return ok ? t : nil
+    }
+  }
+  static func nivelesASTC(_ p: UnsafeRawBufferPointer, _ w: Int, _ h: Int, _ niveles: Int, _ lado: Int, _ inicio: Int,
+                          _ usa: (Int, Int, Int, Int, UnsafeRawPointer) -> Void) -> Bool {
+    guard let base = p.baseAddress, inicio >= 64 else { return false }
+    var o = inicio
+    for m in 0..<niveles {
+      guard o <= p.count - 4 else { return false }
+      let l = Int(p.loadUnaligned(fromByteOffset: o, as: UInt32.self))
+      let a = max(1, w >> m), b = max(1, h >> m)
+      let fila = (a + lado - 1) / lado * 16, total = fila * ((b + lado - 1) / lado)
+      o += 4
+      guard l >= total, l <= p.count - o else { return false }
+      usa(m, a, b, fila, base.advanced(by: o))
+      o += (l + 3) & ~3
+    }
+    return true
+  }
+  // Fin de los niveles ASTC.
 }
 
 let arranque = CACurrentMediaTime()

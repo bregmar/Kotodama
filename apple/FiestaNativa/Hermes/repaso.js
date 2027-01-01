@@ -16,7 +16,7 @@
   // Se prueban la entrada del mando, la simulación y el dibujo, sin abrir el menú del salón.
   async function arcade() {
     const R=G.FZ_ARCADE;
-    exigir(R.lista.length===35&&new Set(R.lista.map(f=>f.id)).size===35,'catálogo arcade incompleto');
+    exigir(R.lista.length===36&&new Set(R.lista.map(f=>f.id)).size===36,'catálogo arcade incompleto');
     const cv=document.createElement('canvas');
     cv.width=R.W;cv.height=R.H;
     const g=R.pincel(cv.getContext('2d'));
@@ -71,8 +71,8 @@
         await esperar(1);
       }
     }
-    exigir(total===87,'tamaños de arcade: '+total);
-    nDi('REPASO ARCADE '+R.lista.length+' de 35, '+total+' simulaciones');
+    exigir(total===88,'tamaños de arcade: '+total);
+    nDi('REPASO ARCADE '+R.lista.length+' de 36, '+total+' simulaciones');
   }
 
   function resultado(tipo,k,r,n){
@@ -104,7 +104,13 @@
     }
     nDi('REPASO empieza '+actual);
     const inicio=performance.now();
-    let timer,res;
+    let timer,res,latido;
+    // Si el proceso termina entre dos títulos, conservar el punto alcanzado
+    // sin depender del informe .ips ni hacer una recogida extraordinaria.
+    function estado(){
+      nDi('REPASO reloj '+actual+' '+Math.round((performance.now()-inicio)/1000)+' s');
+      latido=setTimeout(estado,10000);
+    }
     try{
       G.FZ_CURPL=P.pl;
       G._fzMinOn(1,M);
@@ -112,9 +118,11 @@
       const limite=new Promise((_,fallo)=>{
         timer=setTimeout(()=>fallo(Error('TIEMPO 150 s')),150000);
       });
+      if(typeof window.nMonton==='function')latido=setTimeout(estado,10000);
       const r=await Promise.race([M.run(P),limite]);
       res=resultado(t,k,r,n);
     } finally {
+      if(latido!==undefined)clearTimeout(latido);
       clearTimeout(timer);
       G._fzMinOn(0);
       // Mismo regreso que en la práctica. De lo contrario, al montar el
@@ -132,7 +140,7 @@
   try{
     const L=[];
     for(const [tipo,registro,n,cantidad] of [
-      ['grupo',G._fzMini,4,43],['duelo',G.FZ_DUEL,2,18],['premio',G.FZ_SOLO,1,15],['equipo',G.FZ_TEAM,4,16]
+      ['grupo',G._fzMini,4,46],['duelo',G.FZ_DUEL,2,18],['premio',G.FZ_SOLO,1,15],['equipo',G.FZ_TEAM,4,16]
     ]){
       const juegos=Object.keys(registro).filter(k=>typeof registro[k]?.run==='function');
       exigir(juegos.length===cantidad,tipo+' '+juegos.length+' de '+cantidad);

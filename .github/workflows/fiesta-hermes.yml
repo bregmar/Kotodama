@@ -2,11 +2,23 @@
 name: Fiesta nativa con Hermes (prueba)
 on:
   workflow_dispatch:
+    inputs:
+      recorridos:
+        description: Medir dados y desplazamiento en los diez tableros en lugar de minijuegos
+        type: boolean
+        default: false
+      lote:
+        description: Tableros a medir si se activan los recorridos
+        type: choice
+        options: [todos, pares, impares]
+        default: todos
   push:
     branches: ['claude/project-thread-gmsuw6']
     paths: ['apple/FiestaNativa/Hermes/**', 'apple/FiestaNativa/App/Motor.swift', 'apple/FiestaNativa/Exportar/une.py', 'apple/FiestaNativa/Exportar/hornea.sh', '.github/workflows/fiesta-hermes.yml']
 permissions: { contents: read }
-concurrency: { group: fiesta-hermes, cancel-in-progress: true }
+concurrency:
+  group: fiesta-hermes${{ inputs.recorridos && format('-recorridos-{0}', inputs.lote) || '' }}
+  cancel-in-progress: ${{ !inputs.recorridos }}
 jobs:
   # Terrenos, pasto y posturas ya calculados: se graban en el simulador y quedan guardados con la versión de los guiones para la entrega a TestFlight.
   hornear:
@@ -43,7 +55,11 @@ jobs:
   comparar:
     needs: hornear
     runs-on: macos-26
-    strategy: { fail-fast: false, matrix: { motor: [h], parte: [0, 1] } }
+    strategy:
+      fail-fast: false
+      matrix:
+        motor: [h]
+        parte: ${{ fromJSON(inputs.recorridos && inputs.lote == 'impares' && '[1]' || inputs.recorridos && inputs.lote == 'pares' && '[0]' || '[0,1]') }}
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app
@@ -81,12 +97,23 @@ jobs:
       - name: Compilar las dos
         run: |
           set -o pipefail; H="$PWD/hermes-listo"; cd apple/FiestaNativa
+          cat PruebaFluidez/traza.inc >> Hermes/HJS.mm
           compila() { xcodebuild -project FiestaNativa.xcodeproj -scheme FiestaNativa -configuration Release CODE_SIGNING_ALLOWED=NO "$@" build 2>&1 | tee "$RUNNER_TEMP/x.txt" | grep -E 'error:|undefined|Undefined|"_|BUILD' | sort -u | tail -60; }
           C=(SWIFT_ACTIVE_COMPILATION_CONDITIONS=HERMES 'OTHER_SWIFT_FLAGS=-Xcc -DKTV_HERMES=1' 'GCC_PREPROCESSOR_DEFINITIONS=KTV_HERMES=1' "HEADER_SEARCH_PATHS=$H/include" CLANG_CXX_LANGUAGE_STANDARD=gnu++20)
-          if [ ${{ matrix.motor }} = h ]; then compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/h" ARCHS=arm64 "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvsimulator/libhjs.a"
+          if [ ${{ matrix.motor }} = h ]; then compila -sdk appletvsimulator DEBUG_INFORMATION_FORMAT=dwarf-with-dsym STRIP_INSTALLED_PRODUCT=NO COPY_PHASE_STRIP=NO STRIP_STYLE=debugging -derivedDataPath "$RUNNER_TEMP/h" ARCHS=arm64 "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvsimulator/libhjs.a"
           else compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/j" ARCHS=arm64; fi
           if [ ${{ matrix.motor }}${{ matrix.parte }} = h0 ]; then compila -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath "$RUNNER_TEMP/a" "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvos/libhjs.a"; fi
+      - name: Recorrer cinco tableros a velocidad normal
+        if: inputs.recorridos
+        env: { M: "${{ matrix.motor }}", PARTE: "${{ matrix.parte }}" }
+        run: |
+          K=$(xcrun simctl list devices available | grep 'Apple TV 4K' | grep -v 1080p | grep -oE '[0-9A-F-]{36}' | head -1)
+          xcrun simctl boot "$K"
+          xcrun simctl bootstatus "$K" -b > /dev/null
+          xcrun simctl install "$K" "$RUNNER_TEMP/$M/Build/Products/Release-appletvsimulator/FiestaNativa.app"
+          bash apple/FiestaNativa/PruebaFluidez/recorrido.sh "$K" "$PARTE" salida
       - name: Jugar
+        if: ${{ !inputs.recorridos }}
         env: { M: "${{ matrix.motor }}", PARTE: "${{ matrix.parte }}", LISTA: "" }
         run: |
           K=$(xcrun simctl list devices available | grep 'Apple TV 4K' | grep -v 1080p | grep -oE '[0-9A-F-]{36}' | head -1); echo "$K"; xcrun simctl boot "$K"; xcrun simctl bootstatus "$K" -b > /dev/null; mkdir -p salida
@@ -101,11 +128,28 @@ jobs:
           # Todos los minijuegos seguidos.
           J=$(sed "s/DONDE/0/; s/PARTES/2/; s/LISTA/$LISTA/; s/=PARTE )/=$PARTE)/; s/^\/\/.*//" apple/FiestaNativa/Hermes/repaso.js)
           # Al cerrar una partida el simulador puede dejar la siguiente en segundo plano: se vuelve a abrir si no arranca.
-          for v in 1 2 3; do abre --rapido 3 --js 2 "$J" > salida/repaso.txt & P=$!; sleep 75; grep -q 'REPASO' salida/repaso.txt && break; kill $P || true; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true; sleep 15; done
-          for i in $(seq 1 130); do sleep 20; [ $((i % 6)) = 0 ] && foto "repaso-$i"; grep -qE 'REPASO (FIN|ROTO)' salida/repaso.txt && break; kill -0 $P 2>/dev/null || break; done; kill $P 2>/dev/null || true
+          for v in 1 2 3; do inicio=$(date +%s); abre --rapido 3 --js 2 "$J" > salida/repaso.txt & P=$!; sleep 75; grep -q 'REPASO' salida/repaso.txt && break; kill $P || true; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true; sleep 15; done
+          for i in $(seq 1 130); do
+            sleep 20
+            grep -qE 'REPASO (FIN|ROTO)' salida/repaso.txt && break
+            kill -0 "$P" 2>/dev/null || break
+            [ $((i % 6)) != 0 ] || foto "repaso-$i"
+          done
+          if ! grep -q 'REPASO FIN' salida/repaso.txt; then
+            if kill -0 "$P" 2>/dev/null; then
+              echo "REPASO sin final al agotar el tiempo o con error de juego"
+            else
+              codigo=0
+              wait "$P" || codigo=$?
+              echo "REPASO terminó el simulador, estado=$codigo"
+            fi
+            sleep 5
+            python3 apple/FiestaNativa/PruebaFluidez/diagnostico.py "$inicio" REPASO "$K" salida/repaso.txt
+          fi
+          kill "$P" 2>/dev/null || true
           echo "===== repaso $M $PARTE"; grep KTV salida/repaso.txt | cut -d' ' -f4- | cut -c1-500 | grep -E 'REPASO|JS |error|recoge' | head -400; tail -3 salida/repaso.txt | cut -c1-300
-          find ~/Library/Logs/DiagnosticReports -name 'FiestaNativa*' -exec sh -c 'echo "===== cierre $1"; head -c 6000 "$1"' _ {} \; 2>/dev/null || true
       - name: Exigir el final de todas las pruebas
+        if: ${{ !inputs.recorridos }}
         run: bash apple/FiestaNativa/PruebaFluidez/validar.sh salida
       - uses: actions/upload-artifact@v4
         if: always()

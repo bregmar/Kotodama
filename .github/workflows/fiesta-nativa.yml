@@ -20,6 +20,7 @@ jobs:
           python3 PruebaGuardado/revisa.py
           bash PruebaFluidez/ritmo.sh
           node PruebaFluidez/capas.cjs
+          node PruebaFluidez/recorrido-node.cjs
           node Hermes/repaso-node.cjs
       - name: Herramientas
         run: |

@@ -6,17 +6,76 @@ final class Lienzo {
   static var archivos: [Int: URL] = [:]; static func de(_ i: Int) -> Lienzo? { if let l = todos[i] { return l }; guard let f = archivos[i], let q = Dibujos.abre(f) else { return nil }; let l = Lienzo(q.width, q.height); l.g.saveGState(); l.g.scaleBy(x: 1, y: -1); l.g.draw(q, in: CGRect(x: 0, y: -l.h, width: l.w, height: l.h)); l.g.restoreGState(); todos[i] = l; return l }
   static var todos: [Int: Lienzo] = [:]; let w: Int, h: Int, g: CGContext; var e = Estado(), pila: [Estado] = [], camino = CGMutablePath()
   init(_ w: Int, _ h: Int) { self.w = max(1, min(4096, w)); self.h = max(1, min(4096, h)); g = CGContext(data: nil, width: self.w, height: self.h, bitsPerComponent: 8, bytesPerRow: self.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!; g.translateBy(x: 0, y: CGFloat(self.h)); g.scaleBy(x: 1, y: -1); base0 = g.ctm }
+  // Reutilizar la instantánea cuando varios jugadores dibujan el mismo
+  // fondo. La copia nunca sobrevive a una modificación del origen.
+  private var original: CGImage?
+  func modificando() { original = nil }
+  private func fuentePara(_ destino: Lienzo) -> CGImage? {
+    if self === destino { return g.makeImage() }
+    if original == nil { original = g.makeImage() }
+    return original
+  }
   let base0: CGAffineTransform
   /// Las fotos grandes ya están en la gráfica: suelta su copia descomprimida. Si hacen falta otra vez, `de` las lee del archivo.
-  static func aligera() { for i in archivos.keys { if let l = todos[i], l.w * l.h > 250_000 { todos[i] = nil } } }
-  func imagen(_ i: CGImage) { g.saveGState(); g.concatenate(g.ctm.inverted()); g.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h)); g.restoreGState() }
+  static func aligera() {
+    // Entre escenas se pueden reconstruir las instantáneas desde el
+    // contexto. Las fotos con archivo también tienen su propio respaldo.
+    for l in todos.values { l.original = nil }
+    for i in archivos.keys { if let l = todos[i], l.w * l.h > 250_000 { todos[i] = nil } }
+  }
+  func imagen(_ i: CGImage) { modificando(); g.saveGState(); g.concatenate(g.ctm.inverted()); g.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h)); g.restoreGState() }
   /// Para la tarjeta gráfica el color va multiplicado por su transparencia en luz lineal; CoreGraphics lo multiplica en sRGB y los tonos translúcidos salían oscuros.
   static let aLineal: [UInt8] = { var t = [UInt8](repeating: 0, count: 65536)
     func abre(_ s: Double) -> Double { if s <= 0.04045 { return s / 12.92 }; return pow((s + 0.055) / 1.055, 2.4) }
     func cierra(_ l: Double) -> Double { if l <= 0.0031308 { return l * 12.92 }; return 1.055 * pow(l, 1 / 2.4) - 0.055 }
     for a in 1..<256 { let k = Double(a) / 255; for c in 0..<256 { let s: Double = min(1, Double(c) / Double(a)); let v: Double = cierra(abre(s) * k) * 255 + 0.5; t[a * 256 + c] = UInt8(min(255, v)) } }; return t }()
-  static func enLineal(_ d: UnsafeMutableRawPointer, _ w: Int, _ h: Int, _ fila: Int) -> [UInt8]? { let p = d.assumingMemoryBound(to: UInt8.self); var hay = false; busca: for y in 0..<h { let r = p + y * fila; for x in 0..<w { let a = r[x * 4 + 3]; if a != 255 && a != 0 { hay = true; break busca } } }; if !hay { return nil }
-    var o = [UInt8](UnsafeBufferPointer(start: p, count: fila * h)); aLineal.withUnsafeBufferPointer { L in o.withUnsafeMutableBufferPointer { q in for y in 0..<h { let b = y * fila; for x in 0..<w { let i = b + x * 4, a = Int(q[i + 3]); if a != 255 && a != 0 { q[i] = L[a * 256 + Int(q[i])]; q[i + 1] = L[a * 256 + Int(q[i + 1])]; q[i + 2] = L[a * 256 + Int(q[i + 2])] } } } } }; return o }
+  /// La conversión sólo modifica la franja temporal, nunca el lienzo original.
+  /// Dejar las texturas totalmente opacas o recortadas en el camino directo.
+  final class Franjas {
+    private var copia = [UInt8]()
+    func entrega(_ d: UnsafeRawPointer, _ w: Int, _ h: Int, _ fila: Int,
+                 _ usa: (Int, Int, UnsafeRawPointer) -> Void) {
+      let p = d.assumingMemoryBound(to: UInt8.self)
+      var primera = 0
+      busca: while primera < h {
+        let r = p + primera * fila
+        for x in 0..<w {
+          let a = r[x * 4 + 3]
+          if a != 255 && a != 0 { break busca }
+        }
+        primera += 1
+      }
+      if primera == h { usa(0, h, d); return }
+      // Como máximo 256 KiB por motor, incluso con un lienzo de 4096 × 4096.
+      let alto = min(h, max(1, 262144 / fila))
+      if copia.count < alto * fila { copia = [UInt8](repeating: 0, count: alto * fila) }
+      Lienzo.aLineal.withUnsafeBufferPointer { tabla in
+        copia.withUnsafeMutableBufferPointer { q in
+          guard let dest = q.baseAddress else { return }
+          var y = 0
+          while y < h {
+            let n = min(alto, h - y), inicio = y * fila
+            if y + n <= primera {
+              usa(y, n, d.advanced(by: inicio))
+            } else {
+              memcpy(dest, p + inicio, n * fila)
+              for j in max(0, primera - y)..<n {
+                for x in 0..<w {
+                  let i = j * fila + x * 4, a = Int(q[i + 3])
+                  if a == 255 || a == 0 { continue }
+                  q[i] = tabla[a * 256 + Int(q[i])]
+                  q[i + 1] = tabla[a * 256 + Int(q[i + 1])]
+                  q[i + 2] = tabla[a * 256 + Int(q[i + 2])]
+                }
+              }
+              usa(y, n, UnsafeRawPointer(dest))
+            }
+            y += n
+          }
+        }
+      }
+    }
+  }
   static var colores: [String: CGColor] = [:]; static let nombres: [String: String] = ["white": "#fff", "black": "#000", "red": "#f00", "gold": "#ffd700", "transparent": "#0000", "none": "#0000", "orange": "#ffa500", "yellow": "#ff0", "green": "#008000", "blue": "#00f", "gray": "#808080", "pink": "#ffc0cb"]
   static func color(_ s: String) -> CGColor { if let c = colores[s] { return c }; var t = s.trimmingCharacters(in: .whitespaces).lowercased(); t = nombres[t] ?? t; var r: CGFloat = 0, v: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 1
     if t.hasPrefix("#") { var x = String(t.dropFirst()); if x.count < 6 { x = x.map { "\($0)\($0)" }.joined() }; if x.count == 6 { x += "ff" }; let n = UInt64(x, radix: 16) ?? 255; r = CGFloat(n >> 24 & 255) / 255; v = CGFloat(n >> 16 & 255) / 255; b = CGFloat(n >> 8 & 255) / 255; a = CGFloat(n & 255) / 255 }
@@ -34,7 +93,7 @@ final class Lienzo {
     if CFGetTypeID(q as CFTypeRef) == CGColor.typeID { let c = q as! CGColor; g.addPath(camino); if trazo { g.setStrokeColor(c); g.strokePath() } else { g.setFillColor(c); g.fillPath(using: par ? .evenOdd : .winding) }; return }
     g.saveGState(); g.addPath(camino); if trazo { g.replacePathWithStrokedPath() }; g.clip(using: par ? .evenOdd : .winding); let o: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
     if let d = q as? Deg { let p = d.g; if p[0] == 0 { g.drawLinearGradient(d.c, start: CGPoint(x: p[1], y: p[2]), end: CGPoint(x: p[3], y: p[4]), options: o) } else if p[0] == 1 { g.drawRadialGradient(d.c, startCenter: CGPoint(x: p[1], y: p[2]), startRadius: p[3], endCenter: CGPoint(x: p[4], y: p[5]), endRadius: p[6], options: o) } }
-    else if let l = q as? Lienzo, let im = l.g.makeImage() { g.translateBy(x: 0, y: CGFloat(l.h)); g.scaleBy(x: 1, y: -1); g.draw(im, in: CGRect(x: 0, y: 0, width: l.w, height: l.h), byTiling: true) }; g.restoreGState() }
+    else if let l = q as? Lienzo, let im = l.fuentePara(self) { g.translateBy(x: 0, y: CGFloat(l.h)); g.scaleBy(x: 1, y: -1); g.draw(im, in: CGRect(x: 0, y: 0, width: l.w, height: l.h), byTiling: true) }; g.restoreGState() }
   private func estilo(_ a: ArraySlice<Any>) -> Any { let f = a.first!; if let s = f as? String, s != "g" && s != "p" { return Self.color(s) }
     if (f as? String) == "g" { let v = (a[a.startIndex + 1] as? [Any] ?? []).map { CGFloat(($0 as? NSNumber)?.doubleValue ?? 0) } + [CGFloat](repeating: 0, count: 7), s = (a[a.startIndex + 2] as? [Any] ?? []).compactMap { $0 as? [Any] }.filter { $0.count > 1 }; let c = s.map { Self.color($0[1] as? String ?? "#000") } as CFArray, l = s.map { CGFloat(($0[0] as? NSNumber)?.doubleValue ?? 0) }; if let d = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: c, locations: l) { return Deg(v, d) } }
     if (f as? String) == "p", let l = Self.de((a[a.startIndex + 1] as? NSNumber)?.intValue ?? 0) { return l }; return UIColor.black.cgColor }
@@ -45,7 +104,7 @@ final class Lienzo {
     var k: CGFloat = 1; if let m = tope, z.width > m { k = m / z.width }; let dx = e.alinea == "center" ? z.width * k / 2 : e.alinea == "right" || e.alinea == "end" ? z.width * k : 0; let dy = e.base == "middle" ? z.height / 2 : e.base == "top" || e.base == "hanging" ? 0 : e.base == "bottom" ? z.height : e.fuente.ascender
     sombra(true); UIGraphicsPushContext(g); g.saveGState(); g.translateBy(x: x - dx, y: y - dy); g.scaleBy(x: k, y: 1); s.draw(at: .zero); g.restoreGState(); UIGraphicsPopContext(); sombra(false) }
   static var textos: [String] = [], tintas: [Int: CGColor] = [:]
-  func pinta(_ P: UnsafePointer<Double>, _ total: Int, _ X: [Any]) { var i = 0
+  func pinta(_ P: UnsafePointer<Double>, _ total: Int, _ X: [Any]) { modificando(); var i = 0
     while i + 1 < total { let k = Int(P[i]), n = Int(P[i + 1]), b = i + 2, m = max(0, min(n, total - b)); i += 2 + n
       func f(_ j: Int) -> CGFloat { j < m && P[b + j] < 1e14 ? CGFloat(P[b + j]) : 0 }
       func cosa(_ j: Int) -> Any { let v = P[b + j]; if v >= 2e15 { let q = Int(v - 2e15); return q < X.count ? X[q] : 0 }; if v >= 1e15 { let q = Int(v - 1e15); return q < Self.textos.count ? Self.textos[q] : "" }; return NSNumber(value: v) }
@@ -81,7 +140,7 @@ final class Lienzo {
       case 23, 29: g.concatenate(T().inverted()); if k == 23 && n >= 6 { g.concatenate(CGAffineTransform(a: f(0), b: f(1), c: f(2), d: f(3), tx: f(4), ty: f(5))) }
       case 24, 25: texto(s(0), f(1), f(2), k == 25, m > 3 ? f(3) : nil)
       case 26: g.setLineDash(phase: 0, lengths: m == 0 ? [] : (0..<m).map { f($0) })
-      case 27: if let l = Self.de(Int(f(0))), var im = l.g.makeImage() { var d = CGRect(x: f(1), y: f(2), width: m >= 5 ? f(3) : CGFloat(l.w), height: m >= 5 ? f(4) : CGFloat(l.h)); if m >= 9 { if let c = im.cropping(to: CGRect(x: f(1), y: f(2), width: f(3), height: f(4))) { im = c }; d = CGRect(x: f(5), y: f(6), width: f(7), height: f(8)) }; usa { g.translateBy(x: d.minX, y: d.maxY); g.scaleBy(x: 1, y: -1); g.draw(im, in: CGRect(origin: .zero, size: d.size)) } }
+      case 27: if let l = Self.de(Int(f(0))), var im = l.fuentePara(self) { var d = CGRect(x: f(1), y: f(2), width: m >= 5 ? f(3) : CGFloat(l.w), height: m >= 5 ? f(4) : CGFloat(l.h)); if m >= 9 { if let c = im.cropping(to: CGRect(x: f(1), y: f(2), width: f(3), height: f(4))) { im = c }; d = CGRect(x: f(5), y: f(6), width: f(7), height: f(8)) }; usa { g.translateBy(x: d.minX, y: d.maxY); g.scaleBy(x: 1, y: -1); g.draw(im, in: CGRect(origin: .zero, size: d.size)) } }
       case 28: camino.addArc(tangent1End: p(0), tangent2End: p(2), radius: f(4), transform: T())
       case 40: e.relleno = tinta()
       case 41: e.trazo = tinta()

@@ -7,7 +7,26 @@
 const G = K.games = K.games || {}, L = (a, b) => window.KFJ && KFJ.en ? b : a;
 const apretado = b => !!b && (b.pressed || b.value > .5), COLUMNAS = 10, PASO = 117;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const suena = k => { try { K.sfx && K.sfx[k] && K.sfx[k](); } catch (e) {} };
+const suena = k => {
+  if(K.sfx?.on===false)return;
+  const evento={tap:'elegir',select:'empezar',move:'mover',back:'volver',start:'empezar'}[k];
+  if(evento&&window.sonInicio)window.sonInicio(evento,k==='move'?.28:k==='select'?.60:.79);
+  else K.sfx?.[k]?.();
+};
+function acento(i,confirmado){
+  const el=P.placas[i],z=el._p;
+  if(P.calma)return;
+  const luz=z.luz,ahora=performance.now(),selector=P;
+  clearTimeout(z.duracion);
+  const paso=()=>{
+    if(P!==selector||!el.isConnected)return;
+    const u=Math.min(1,(performance.now()-ahora)/(confirmado?620:420));
+    luz.style.opacity=String(Math.sin(Math.PI*u));
+    luz.style.transform='scale('+(.55+.67*u).toFixed(3)+')';
+    if(u<1)z.duracion=setTimeout(paso,34);
+  };
+  paso();
+}
 const NIVEL = () => [L('Fácil', 'Easy'), 'Normal', L('Difícil', 'Hard')];
 const TITULO = n => n > 1 ? L('Elijan su personaje', 'Choose your characters') : L('Elige tu personaje', 'Choose your character');
 const DADO = '<svg viewBox="0 0 60 60"><rect x="8" y="8" width="44" height="44" rx="11" fill="#27304a"/><g fill="#fff"><circle cx="20" cy="20" r="4.5"/><circle cx="40" cy="20" r="4.5"/><circle cx="30" cy="30" r="4.5"/><circle cx="20" cy="40" r="4.5"/><circle cx="40" cy="40" r="4.5"/></g></svg>';
@@ -36,28 +55,42 @@ const reposo = z => {
 };
 const muestra = (z, k) => {
   if (k === z.pj) return;
-  reposo(z); z.pj = k;
+  reposo(z);clearTimeout(z.duracion);z.luz.style.opacity='0';z.pj = k;
   if (!k || P.calma || !G.FZ_DESPLAZA?.perfiles[k]) return;
   const yo = P;
   const viva = () => P === yo && z.pj === k && yo.x.ov.isConnected;
-  z.espera = setTimeout(() => {
+  const carga = z.espera = setTimeout(() => {
     if (!viva()) return;
     const marco = document.createElement('div'), tira = document.createElement('img');
     marco.className = 'el-viaje'; tira.alt = '';
+    // Son 14 muestras de un ciclo, sin duplicar la pose de cierre. Conservar
+    // el busto hasta tener la tira y usar un único reloj por selector.
+    tira.addEventListener('load', () => {
+      if (!viva() || z.espera !== carga || !tira.naturalWidth) return;
+      marco.appendChild(tira); z.foto.parentNode.appendChild(marco);
+      z.tira = marco; z.foto.hidden = true;
+      z.inicio = performance.now(); z.cuadro = -1;
+      if (yo.reloj == null) animar(yo);
+    });
     tira.src = 'img/fiesta/viajes-tv/' + k + ('raijin ryu kappa tengu grulla fenix geisha kodama monje kitsune hakuryu'.split(' ').includes(k)?'-v3':k==='buda'?'-v2':'') + '.webp';
-    marco.appendChild(tira); z.foto.parentNode.appendChild(marco);
-    z.tira = marco; z.foto.hidden = true;
-    const t = performance.now();
-    const avanza = () => {
-      if (!viva() || marco !== z.tira) return;
-      const q = Math.floor((performance.now() - t) / 76);
-      if (q >= 14) return reposo(z);
-      tira.style.transform = 'translateX(' + (-174 * q) + 'px)';
-      z.espera = setTimeout(avanza, Math.max(12, t + 76 * (q + 1) - performance.now()));
-    };
-    avanza();
-  }, 250);
+  }, 200);
 };
+function animar(selector) {
+  selector.reloj = null;
+  if (P !== selector || !selector.x.ov.isConnected) return;
+  const ahora = performance.now();
+  let sigue = false;
+  for (const e of selector.placas) {
+    const z = e._p;
+    if (!z.tira) continue;
+    sigue = true;
+    const q = Math.floor((ahora - z.inicio) / 76) % 14;
+    if (q === z.cuadro) continue;
+    z.cuadro = q;
+    z.tira.firstElementChild.style.transform = 'translateX(' + (-174 * q) + 'px)';
+  }
+  if (sigue) selector.reloj = setTimeout(() => animar(selector), 38);
+}
 const placa = i => {
   const s = P.x.slots[i], h = s.kind === 'human', p = h ? P.paso[i] || 0 : 0, u = P.sobre[i], k = h && u !== 'az' ? u.slice(3) : null, el = P.placas[i], z = el._p;
   clase(el, 'el-pl' + (h ? '' : ' cpu') + (p === 2 ? ' ya' : p ? ' casi' : '') + (h && !P.turno[i] && !p ? ' espera' : ''));
@@ -66,18 +99,25 @@ const placa = i => {
   pon(z.num, h ? i + 1 + 'P' : 'CPU'); ve(z.ok, p === 2);
   pon(z.nom, h ? k ? P.x.PJ[k] : L('Al azar', 'Random') : s.kind === 'cpu' ? NIVEL()[s.lvl ?? 1] : L('Nadie', 'Nobody'));
   clase(z.nom, z.nom.textContent.length > 14 ? 'largo' : '');
-  const viaje=h&&k&&G.FZ_HUELLAS?.texto(k);
-  clase(z.est,viaje&&p!==1?'el-don':'');
-  pon(z.est, !h ? s.kind === 'cpu' ? L('Juega sola', 'Plays by itself') : '' : p === 2 ? viaje || L('Confirmado', 'Confirmed') : p ? L('Pulsa otra vez para confirmar', 'Press again to confirm') : P.turno[i] ? viaje || L('Eligiendo…', 'Choosing…') : L('Espera su turno', 'Up next'));
+  const viaje=h&&k&&G.FZ_HUELLAS?.ficha(k);
+  const alias=h&&K.state.profiles[s.pid]?.aliasTV;
+  if(alias)pon(z.num,i+1+'P · '+alias);
+  z.num.classList.toggle('alias',!!alias);
+  el.classList.toggle('beneficio',!!viaje);
+  pon(z.tipo,viaje?viaje.nombre:'');
+  pon(z.don,viaje?viaje.condicion:'');
+  ve(z.don,!!viaje);ve(z.tipo,!!viaje);
+  pon(z.est,!h?s.kind==='cpu'?L('Juega sola','Plays by itself'):'':p===2?L('Listo','Ready'):p?L('Confirma','Confirm'):P.turno[i]?L('Elige','Choose'):L('Espera','Up next'));
+
 };
 const pinta = () => {
   const H = personas(); P.turno = {}; P.mandos.forEach((_, n) => { const a = activa(n); if (a != null) P.turno[a] = true; });
   if (!P.mandos.length && H.length) P.turno[H.find(i => P.paso[i] !== 2) ?? H[0]] = true;
-  const enc = {};
+  const enc = {}, margen=P.cosas.length<=COLUMNAS?(COLUMNAS-P.cosas.length)*PASO/2:0;
   for (let i = 0; i < 4; i++) {
     placa(i); const a = P.aros[i], v = H.includes(i) && !!(P.turno[i] || P.paso[i]); ve(a, v); if (!v) continue;
     // Varios aros en la misma tarjeta: cada uno un poco más adentro, todos a la vista.
-    const q = P.cosas.indexOf(P.sobre[i]), m = enc[q] = (enc[q] ?? -1) + 1, t = 'translate(' + (q % COLUMNAS) * PASO + 'px,' + Math.floor(q / COLUMNAS) * PASO + 'px) scale(' + (1 - m * .13) + ')';
+    const q = P.cosas.indexOf(P.sobre[i]), m = enc[q] = (enc[q] ?? -1) + 1, t = 'translate(' + (margen+(q % COLUMNAS) * PASO) + 'px,' + Math.floor(q / COLUMNAS) * PASO + 'px) scale(' + (1 - m * .13) + ')';
     if (a._t !== t) { a._t = t; a.style.transform = t; } clase(a, 'el-aro a' + i + (P.paso[i] ? ' ya' : ''));
   }
   P.cosas.forEach((u, q) => { const t = u !== 'az' && H.some(j => P.paso[j] && P.sobre[j] === u), e = P.fichas[q]; if (e._u !== t) { e._u = t; e.classList.toggle('usada', t); } });
@@ -91,10 +131,10 @@ const guarda = i => { P.x.chosen[id(i)] = P.sobre[i]; P.x.rz[id(i)] = false; };
 const niega = i => { try { G.FZK.tone(220, 0, .12, 'triangle', .05, 180); } catch (e) {} const b = P.aros[i].firstChild; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); };
 const acepta = i => {
   if (P.paso[i] === 2) return;
-  if (P.paso[i] === 1) { P.paso[i] = 2; P.x.ready[id(i)] = true; guarda(i); suena('select'); try { K.VOZ && K.VOZ.say(P.sobre[i].slice(3), 'elige', { cut: true }); } catch (e) {} pinta(); return; }
+  if (P.paso[i] === 1) { P.paso[i] = 2; P.x.ready[id(i)] = true; guarda(i); suena('select'); acento(i,true); try { K.VOZ && K.VOZ.say(P.sobre[i].slice(3), 'elige', { cut: true }); } catch (e) {} pinta(); return; }
   if (P.sobre[i] === 'az') { const S = P.cosas.filter(c => c !== 'az' && libre(i, c)); if (!S.length) return niega(i); P.sobre[i] = S[Math.floor(Math.random() * S.length)]; }
   if (!libre(i, P.sobre[i])) return niega(i);
-  P.paso[i] = 1; suena('tap'); pinta();
+  P.paso[i] = 1; suena('tap'); pinta(); acento(i,false);
 };
 const deshace = i => { P.paso[i] = 0; P.x.ready[id(i)] = false; suena('back'); pinta(); };
 const mueve = (i, dx, dy) => {
@@ -105,7 +145,7 @@ const mueve = (i, dx, dy) => {
 // Un mando de más: entra como persona en el primer lugar que tenía la compu.
 const entra = () => { const s = P.x.slots, i = s.findIndex(z => z.kind !== 'human'); if (i < 0) return; const usados = s.filter(z => z.kind === 'human').map(z => z.pid), pid = K.order().find(p => !usados.includes(p) && K.state.profiles[p]); if (!pid) return; s[i] = { kind: 'human', pid }; P.x.ready[pid] = false; P.paso[i] = 0; P.sobre[i] = P.cosas.find((u, q) => q && libre(i, u)) || 'az'; suena('select'); pinta(); };
 const nivel = () => { const C = P.x.slots.filter(s => s.kind === 'cpu'); if (!C.length) return; const v = ((C[0].lvl ?? 1) + 1) % 3; P.x.slots.forEach((s, i) => { if (s.kind === 'cpu') { s.lvl = v; P.x.LV0[i] = v; } }); P.x.saveLv(); suena('move'); pinta(); };
-const cierra = () => { P.placas.forEach(e => reposo(e._p)); P.x.ov.classList.remove('el-on','con-viaje'); P = null; };
+const cierra = () => { clearTimeout(P.reloj); P.placas.forEach(e => reposo(e._p)); P.x.ov.classList.remove('el-on','con-viaje'); P = null; };
 const sale = () => { const x = P.x; cierra(); suena('back'); x.salir(); };
 const sigue = () => { const x = P.x, A = {}; lista().forEach((g, n) => { A[g.index] = n; }); G.FZ_ASIENTO = A; suena('start'); cierra(); x.seguir(); };
 
@@ -134,15 +174,15 @@ G.FZ_ELIGE = x => {
   H.forEach((i, n) => { const p = id(i), u = x.chosen[p]; x.ready[p] = false; P.sobre[i] = u && x.rz[p] === false && P.cosas.includes(u) ? u : P.cosas[Math.min(n + 1, P.cosas.length - 1)]; });
   const viaje=!!G.FZ_HUELLAS?.texto('neko');
   x.ov.classList.add('el-on');x.ov.classList.toggle('con-viaje',viaje);
-  x.ov.innerHTML = '<h2 class="el-t"></h2><div class="el-rej">' + P.cosas.map((u, q) => '<button class="el-f" style="left:' + (q % COLUMNAS) * PASO + 'px;top:' + Math.floor(q / COLUMNAS) * PASO + 'px">' + (u === 'az' ? DADO : '<img src="' + G.FZ_SEL.bust(u.slice(3)) + '" alt="' + esc(x.PJ[u.slice(3)]) + '">') + '</button>').join('')
+  const margen=P.cosas.length<=COLUMNAS?(COLUMNAS-P.cosas.length)*PASO/2:0;
+  x.ov.classList.toggle('pocos',P.cosas.length<=7);
+  x.ov.innerHTML = '<img class="el-noche" src="img/tele/sala.webp" alt=""><h2 class="el-t"></h2><div class="el-rej">' + P.cosas.map((u, q) => '<button class="el-f" style="left:' + (margen+(q % COLUMNAS) * PASO) + 'px;top:' + Math.floor(q / COLUMNAS) * PASO + 'px">' + (u === 'az' ? DADO : '<img src="' + G.FZ_SEL.bust(u.slice(3)) + '" alt="' + esc(x.PJ[u.slice(3)]) + '">') + '</button>').join('')
     + [0, 1, 2, 3].map(i => '<div class="el-aro a' + i + '" style="--c:' + x.COLS[i] + '" hidden><b>' + (i + 1) + 'P</b></div>').join('') + '</div><div class="el-pls">'
-    + [0, 1, 2, 3].map(i => '<div class="el-pl" style="--c:' + x.COLS[i] + '"><div class="el-foto"><img alt="" hidden><div class="el-dado">' + DADO + '</div></div><b class="el-num"></b><strong></strong><span><i hidden>' + PALOMA + '</i><u></u></span></div>').join('')
-    + '</div>' + (viaje ? '<div class="el-regla">'+L(
-        'Una ficha cada 5 rondas. Tu poder adelanta el cobro.',
-        'One coin every 5 rounds. Your skill pays it early.')+'</div>' : '')
+    + [0, 1, 2, 3].map(i => '<div class="el-pl" style="--c:' + x.COLS[i] + '"><img class="el-chispa" src="img/tele/destello.webp" alt=""><div class="el-foto"><img alt="" hidden><div class="el-dado">' + DADO + '</div></div><b class="el-num"></b><strong></strong><div class="el-tipo"></div><div class="el-premio"></div><span><i hidden>' + PALOMA + '</i><u></u></span></div>').join('')
+    + '</div>' + (viaje ? '<div class="el-regla">'+esc(G.FZ_HUELLAS.regla())+'</div>' : '')
     + '<button id="ok" class="el-listo" tabindex="-1">' + L('¡Listo!', 'Ready!') + '</button>';
   const $$ = s => [...x.ov.querySelectorAll(s)]; P.titulo = $$('.el-t')[0]; P.listo = $$('#ok')[0]; P.fichas = $$('.el-f'); P.aros = $$('.el-aro'); P.placas = $$('.el-pl');
-  P.placas.forEach(e => { const z = s => e.querySelector(s); e._p = { foto: z('.el-foto img'), dado: z('.el-dado'), num: z('.el-num'), nom: z('strong'), est: z('u'), ok: z('i') }; });
+  P.placas.forEach(e => { const z = s => e.querySelector(s); e._p = { luz:z('.el-chispa'),foto: z('.el-foto img'), dado: z('.el-dado'), num: z('.el-num'), nom: z('strong'), tipo:z('.el-tipo'),don:z('.el-premio'), est: z('u'), ok: z('i') }; });
   // Con el dedo o el ratón (iPad): elige la primera persona que falte.
   P.fichas.forEach((f, q) => { f.onclick = () => { const i = P ? personas().find(j => P.paso[j] !== 2) : null; if (i == null) return; if (P.sobre[i] !== P.cosas[q]) { P.sobre[i] = P.cosas[q]; P.paso[i] = 0; } acepta(i); }; });
   P.placas.forEach((e, i) => { e.onclick = () => { if (!P) return; if (P.x.slots[i].kind !== 'human') nivel(); else if (P.paso[i] === 1) acepta(i); else if (P.paso[i]) deshace(i); }; });
