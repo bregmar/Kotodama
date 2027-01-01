@@ -105,3 +105,49 @@ dic={k:v for k,v in dic.items() if k!=viejo and not any(t in k.lower() for t in
 dic[nuevo]='At dawn, the monk sweeps the steps of Katsuō-ji. Before ringing the bell, he counts the daruma that arrived overnight. Finish a game at Katsuō-ji and he will join you.'
 dic['+§ fichas']='+§ coins'
 p.write_text(s[:a]+json.dumps(dic,ensure_ascii=False,separators=(',',':'))+s[a+n:])
+
+# Texto completo antes de la primera letra. Evitar mezclar "Las spaces"
+# con traducciones sueltas y conservar las cifras de cada partida.
+dic.update({
+ 'Las casillas rojas quitan solo 2 fichas.':'Red spaces now cost just 2 coins.',
+ 'El desfile de las linternas':'The lantern parade',
+ 'El desfile de los cien espíritus':'The parade of a hundred spirits',
+ 'Dos rondas bajo los aros de oro. El rojo protege y el azul vale dos.':'For two rounds, red rings protect you and blue rings give two coins.',
+ 'Faroles del río':'River lanterns',
+ 'La joya del zorro':'The fox’s jewel',
+ 'Caer en la joya te da todo el bote':'Land on the jewel to win the whole pot.',
+ 'Maquillaje':'Face paint','El conductor lleva a § corriendo 6 casillas':'The driver takes § up to 6 spaces ahead',
+ '¡El zorro travieso!':'The cheeky fox!',
+ 'Se lleva § fichas de § a su bote':'The fox takes § coins from § for the pot.',
+ 'Se lleva 1 ficha de § a su bote':'The fox takes 1 coin from § for the pot.',
+ '¡La joya del zorro!':'The fox’s jewel!',
+ '¡Todavía cualquiera puede ganar!':'Anyone can still win!',
+ '¡Lleva galletas a los ciervos!':'Bring crackers to the deer!',
+ 'Sigue ganando minijuegos para llegar al templo.':'Keep winning minigames to reach the temple.',
+ 'Cada mapa esconde sorpresas.':'Every board hides surprises.',
+ 'Las rojas bajan a 2 fichas. Con el lago ×2 quitan 4.':'Red spaces cost 2 coins, or 4 in the mirror world.',
+ 'Fíjate en las estrellas y en las pistas del camino.':'Watch for stars and clues along the way.',
+ 'En Asakusa la gente pasea en':'In Asakusa, people ride in a',
+ ', el carrito de dos ruedas que jala un corredor. ¡Aquí hay dos paradas!':', a two-wheeled cart pulled by a runner. There are two stops here!',
+ '¡Un aplauso!':'One clap!'
+})
+p.write_text(s[:a]+json.dumps(dic,ensure_ascii=False,separators=(',',':'))+s[a+n:])
+p=d/'fiesta.js'
+s=p.read_text()
+a=s.index('  await host([',s.index('const finalStretch = async'))
+b=s.index('], S.pts[',a)
+s=s[:a]+"""  const rectaEN=[
+    'Tanuki here! The <b>final stretch</b> starts now!',
+    (G.FZ_PASAJES?.espejo?.(S)?'Red spaces cost 2 coins, or 4 in the mirror world.':'Red spaces now cost just 2 coins.')+' '+
+    (feedB()?'Bring crackers to the deer!':'A seal now costs '+sello()+' coins.')+' Keep winning minigames to reach the temple.',
+    'Watch for <b>surprises</b>. Anyone can still win!'
+  ];
+  await host(window.KFJ?.en?rectaEN:"""+s[a+len('  await host('):b]+s[b:]
+for original,final in [
+ ('<small class="fz-hbt">Toca para seguir</small>',"""<small class="fz-hbt">${window.KFJ?.en?'Press to continue':'Pulsa para seguir'}</small>"""),
+ ("tn.push([wk.currentNode, wk.currentNode.textContent]);", """const original=wk.currentNode.textContent;
+      tn.push([wk.currentNode, window.KFJ?.en&&KFJ.tr?KFJ.tr(original):original]);"""),
+]:
+    assert s.count(original)==1,original
+    s=s.replace(original,final)
+p.write_text(s)

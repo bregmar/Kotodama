@@ -79,16 +79,90 @@ v('fiesta.js', "const pjParse = pjParse0;", "let pjTurno = Promise.resolve(); co
 # La clave de los pliegues llevaba la caja con todos sus decimales: con cuentas en C++ el último dígito cambia y se repetían.
 v('fiesta-look.js', "const key = k+'/'+n+'/'+box.min.y+'/'+box.max.x;", "const key = k+'/'+n+'/'+box.min.y.toFixed(3)+'/'+box.max.x.toFixed(3);")
 
-# Recortar solo tiempos muertos en las jugadas automáticas de TV. Mantener
-# todos los cruces, dados lentos, pausas de contacto y turnos de las personas.
-v('fiesta-ritmo.js', 'S.fastCpu && !G.FZ_CURM && !S.test ? 1900 : 0',
-  'S.fastCpu && !G.FZ_CURM && !S.test ? 1450 : 0')
-v('fiesta.js', 'await (S.fastCpu ? leer(500) : avisoTurno)',
-  'await (S.fastCpu ? leer(380) : avisoTurno)')
-v('fiesta.js', 'else await sleep(slow ? 700 + ri(2800) : 600 + ri(400));',
-  'else await sleep(slow ? 700 + ri(2800) : (S.fastCpu ? 420 : 600) + ri(400));')
-v('fiesta.js', 'await sleep(220); if (S) S.fastCpu = false;',
-  'if (!S?.fastCpu) await sleep(220); if (S?.pl[i] === p) S.fastCpu = false;')
+# Los turnos de la CPU se siguen desde el sofá. Los relojes de las
+# pruebas y la velocidad de los dados especiales conservan su escala.
+v('fiesta-ritmo.js','cpuK: .38,','cpuK: .84,')
+v('fiesta-ritmo.js','el turno de la compu va a 2.6× (pausas y animaciones del tablero); los letreros, a 1.6× (leer, en fiesta.js)','turnos de la CPU a 1,19×. El texto conserva su tiempo.')
+v('fiesta-ritmo.js','S.fastCpu && !G.FZ_CURM && !S.test ? 1900 : 0',
+  "S.fastCpu && !G.FZ_CURM && !S.test && !S.pl.some(p=>p.kind==='human') ? 3400 : 0")
+v('fiesta.js','ms * Math.max(.6, RIT())','ms')
+v('fiesta.js','await (S.fastCpu ? leer(500) : avisoTurno)','await avisoTurno')
+v('fiesta.js','if (!S.fastCpu) await seVan;', 'await seVan;')
+v('fiesta.js','await sleep(220); if (S) S.fastCpu = false;',
+  "await leer(S?.fastCpu?620:220); if (S?.pl[i] === p) S.fastCpu = false;")
+# Las placas narrativas se confirman. Mantener los avisos del dado y las
+# puntuaciones breves automáticos, incluso en los minijuegos de prueba.
+for nombre in ['fiesta-despertar.js','fiesta-feria.js','fiesta-leyendas.js']:
+    ruta=D+'/'+nombre
+    codigo=open(ruta).read()
+    assert "'gold nb'" in codigo, nombre
+    with open(ruta,'w') as salida:
+        salida.write(''.join(l.replace("'gold nb'","'gold'") if 'await A.banner(' in l else l for l in codigo.splitlines(True)))
+# Dar prioridad al primer mando asignado en vez de al dueño del turno.
+# Se toma un flanco nuevo tras soltar. Mapa, pausa y minijuegos siguen por
+# su camino normal y al desconectar se elige el primer mando disponible.
+v('gamepad.js', "    // Al volver de la práctica, la palanca", """    if (!G.FZ_CURM && !window.kPause?.paused && G.FZ_LECTURA?.activa) {
+      const ok=edge(0)===1;
+      for(let j=1;j<B.length;j++)c.held[j]=pressed(B[j]);
+      c.nav=null;
+      if(ok&&k===jefe())G.FZ_LECTURA.activa.click();
+      return;
+    }
+    // Al volver de la práctica, la palanca""")
+v('fiesta-ritmo.js','const R = G.FZ_RITMO = {',"""const lectura=G.FZ_LECTURA={
+  activa:null,
+  mostrar(btn){
+    const s=curS();
+    if(!s||G.FZ_CURM||s.test||!s.pl.some(p=>p.kind==='human'))return;
+    lectura.activa=btn;
+    btn.classList.add('lectorTV');
+    let familia='';
+    const actualizar=()=>{
+      if(!btn.isConnected||lectura.activa!==btn){
+        if(lectura.activa===btn)lectura.activa=null;
+        return;
+      }
+      const gp=G.GP,mandos=[...(navigator.getGamepads?.()||[])].filter(Boolean);
+      const mando=mandos[gp?.jefe?.()||0],f=mando&&gp?.famOf?.(mando)||'gen';
+      if(familia!==f){
+        familia=f;
+        const rotulo=window.KFJ?.en?'P1 · Continue':'J1 · Seguir';
+        const ico=G.FZ_GPSVG?.pos?.(f==='ns'?'R':f==='sr'?'*':'D',f,mando);
+        btn.innerHTML=(ico?'<img alt="" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ico)+'">':'')+'<span>'+rotulo+'</span>';
+      }
+      setTimeout(actualizar,550);
+    };
+    actualizar();
+  },
+  soltar(btn){if(lectura.activa===btn)lectura.activa=null;}
+};
+const R = G.FZ_RITMO = {""")
+v('fiesta-cuadros.js',"b.classList.add('fzb-wait');","b.classList.add('fzb-wait'); G.FZ_LECTURA?.mostrar(btn);")
+v('fiesta-cuadros.js','done = true; clearInterval(iv); res();','done = true; G.FZ_LECTURA?.soltar(btn); clearInterval(iv); res();')
+v('cine.js',"c.classList.add('kc-wait');","c.classList.add('kc-wait'); window.K.games.FZ_LECTURA?.mostrar(g);")
+v('cine.js','c._done = 1; try { CQ.snd();','c._done = 1; window.K.games.FZ_LECTURA?.soltar(g); try { CQ.snd();')
+# El tiempo de la frase no coincide con el de teclear su traducción. No
+# cortar el audio al completar el texto y no volver al gesto por letra.
+v('voces.js',"if(clave==='mapa') viaje.anuncio={env:envelope(b),inicio,desde,velocidad,curva};",
+  "if(clave==='mapa') viaje.anuncio={env:envolventeMapa,inicio,desde,velocidad,curva};")
+v('voces.js','const inicio=a.currentTime+.032,fin=inicio+duracion/velocidad;',
+  """const envolventeMapa=clave==='mapa'?envelope(b):null;
+    const inicio=a.currentTime+.032,fin=inicio+duracion/velocidad;""")
+v('voces.js','inflexionFrase, silabaTanuki, bocaTanuki, jugada,',
+  "inflexionFrase, silabaTanuki, bocaTanuki, hablaMapa:()=>!!viaje?.anuncio, jugada,")
+v('fiesta.js','V && V.hi(); RG && RG.talk(true);',
+  """V && V.hi(); RG && RG.talk(true);
+    const fraseTV=RG&&{}; if(RG)RG.fraseTV=fraseTV;""")
+v('fiesta.js','typing = false; RG && RG.talk(false); })();',
+  'typing = false; if(RG && RG.fraseTV===fraseTV)RG.talk(false); })();')
+v('fiesta.js','if(bienvenida)K.VOZ.finViaje?.();',
+  'if(bienvenida)K.VOZ.finViaje?.(); if(RG)RG.fraseTV=null;')
+v('tanuki-host.js','const nivel=C.talk ? K.VOZ?.bocaTanuki?.() : null;',
+  """const grabacion=K.VOZ?.hablaMapa?.();
+    const nivel=C.talk||grabacion ? K.VOZ?.bocaTanuki?.() : null;""")
+v('tanuki-host.js','const jaw = C.talk ? 1 -','const jaw = C.talk||grabacion ? 1 -')
+v('tanuki-host.js','(C.talk ? 63 : 22)','(C.talk||grabacion ? 63 : 22)')
+v('tanuki-host.js','if (!C.talk && U.uKJaw.value','if (!C.talk && !grabacion && U.uKJaw.value')
 # Inicio y fin del turno en el reloj real, por separado de los pasos simulados.
 # Se marcan las interrupciones para excluir del cálculo los turnos pausados.
 v('fiesta.js', 'const turnOf = async (i) => {\n  const partida=S;',
