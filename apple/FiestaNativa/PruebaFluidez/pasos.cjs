@@ -37,8 +37,8 @@ async function serie(dir, carga) {
     corte('const texOf =','let upTrack =')+'let upTrack;\n'+
     corte('const vigilarTablero =','const freeScene =')+
     corte('class Stage {','// ---------- tablero (grafo')+
-    corte('const roundBox =','let fsF =')+
-    corte('const KNUM =','const DIE_Q =')+
+    // El reloj fsF solo existe en web. Ambos motores comparten estos dos límites.
+    corte('const roundBox =','const DIE_Q =')+
     corte('const PENT =','// estampa roja estilo')+
     'return {Stage,roundBox,stepBadge,stepFx,depurarTablero,vigilarTablero,inicia:s=>{S=s}}'
   )(()=>TH,G,win,canvasTex,()=>{});
