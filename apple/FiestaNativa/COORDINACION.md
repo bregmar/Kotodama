@@ -1,5 +1,9 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-02 · Apple TV · Entregar las vistas con el último dibujo de cada cuadro
+
+En el simulador del Templo de Oro, el reloj siguió recibiendo pulsos pero Metal no devolvió un envío. Encolar las vistas juntas con MTLCommandBuffer.present después del último dibujo. Sin tocar las texturas desde la devolución. Mantener el límite de una imagen grande, contar sólo las terminadas y registrar el estado inicial y posterior del envío ante una demora. Repetir en los once tableros y el catálogo completo.
+
 ## 2027-01-02 · Apple TV · Cadencia del ensayo acelerado
 
 Cada pulso de --rapido 3 ya avanza tres veces 1/30 s. Pedir 30 Hz al simulador en este modo y mantener el control de calidad activo. En el dispositivo se conserva el objetivo de 60 Hz. Evitar suspensión del Mac durante el repaso y diagnosticar dos minutos sin avance. La prueba mantiene el mismo catálogo y la exigencia de presentación de Metal.

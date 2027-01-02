@@ -268,6 +268,10 @@ final class Pintor: NSObject {
   private let seguimiento = DispatchQueue(label: "jp.kotodama.fiesta.metal", qos: .userInitiated)
   private func confirmar(_ b: MTLCommandBuffer) {
     let inicio = CACurrentMediaTime(), estado = b.status.rawValue
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak b] in
+      guard let b = b, b.status != .completed, b.status != .error else { return }
+      Bitacora.di("Metal retenido más de 1 s, estado=\(estado)>\(b.status.rawValue)")
+    }
     seguimiento.async { [weak self] in
       b.waitUntilCompleted()
       let demora = CACurrentMediaTime() - inicio
@@ -337,10 +341,21 @@ final class Pintor: NSObject {
       registraEspera("pantalla", desde: e1)
       guard let d = drawable else { m.med[4] = 1; Ritmo.uno.repetida = true; continue }
       let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); salidas.append(d) }
-    // No insertar la espera del compositor entre dos dibujos de la cola.
-    // Conservar las superficies hasta completar la GPU. Las entregas vuelven
-    // al hilo de la capa en orden, incluso si no hay otro pulso de juego.
-    let pantalla = salidas.contains { $0.texture.width > 640 }, ciclo = generacion
+    // Encolar todas las vistas después del último dibujo y antes de commit.
+    // Así Core Animation recibe el drawable al programarse el trabajo.
+    // No retenerlo desde el pulso de juego ni volver a tocar su textura
+    // desde la devolución de un envío (puede haber cambiado la capa).
+    var pantalla = false
+    #if targetEnvironment(simulator)
+    let ciclo = generacion
+    #endif
+    for d in salidas {
+      let capa = d.layer, tam = capa.drawableSize
+      guard capa.superlayer != nil, d.texture.width == Int(tam.width),
+            d.texture.height == Int(tam.height), reloj?.isPaused != true else { continue }
+      if d.texture.width > 640 { pantalla = true }
+      b.present(d)
+    }
     m.envio &+= 1
     b.addCompletedHandler { [weak self] c in
       let bien = c.status == .completed
@@ -356,23 +371,14 @@ final class Pintor: NSObject {
       }
     }
     b.commit()
-    turnos.enviado(pantalla: pantalla, auxilio: { [weak self] in self?.confirmar(b) }) { [weak self, salidas] in
+    turnos.enviado(pantalla: pantalla, auxilio: { [weak self] in self?.confirmar(b) }) { [weak self, pantalla] in
       let estado = b.status
       guard estado == .completed || estado == .error else { return false }
-      if estado == .error { return true }
-      if let p = self, ciclo == p.generacion, p.reloj?.isPaused != true {
-        var escena = false
-        for d in salidas {
-          let capa = d.layer, tam = capa.drawableSize
-          guard capa.superlayer != nil, d.texture.width == Int(tam.width),
-                d.texture.height == Int(tam.height) else { continue }
-          if d.texture.width > 640 { escena = true }
-          d.present()
-        }
-        #if targetEnvironment(simulator)
-        if escena { p.presentadas += 1 }
-        #endif
+      #if targetEnvironment(simulator)
+      if let p = self, estado == .completed, pantalla, ciclo == p.generacion, p.reloj?.isPaused != true {
+        p.presentadas += 1
       }
+      #endif
       return true
     }
     if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
