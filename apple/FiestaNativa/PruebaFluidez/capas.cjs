@@ -163,6 +163,17 @@ console.log('Reloj de TV. 90.000 cuadros simulados, 45.000 callbacks, sin tempor
   eventos.get('dispose')();assert.equal(eventos.size,0);assert.notEqual(envia(o),id);
   console.log('Mallas estables, solo color, solo movimiento, sustitución, tamaño y baja correctos.');
 }
+// Dos pasos de reloj intermedios y uno visible, sin consumir el reintento.
+{
+  const inicio=h.AHORA,antes=h.pedidos;
+  h.MED[7]=1;h.MED[4]=1;
+  frame();frame();
+  assert.equal(h.MED[4],1);
+  assert.equal(h.pedidos,antes);
+  h.MED[7]=0;frame();
+  assert.equal(h.pedidos,antes+1);
+  assert(Math.abs(h.AHORA-inicio-50)<1e-5);
+}
 // En un atasco simulado de 60 pulsos, la CPU sigue recibiendo el reloj.
 // No preparar otra lista hasta que Metal vuelva a aceptar la imagen.
 h.G._fz=()=>({st:S,board:S.s});
@@ -171,16 +182,19 @@ h.G._fz=()=>({st:S,board:S.s});
   S.r._tvFondo=true;
   const antes=h.pedidos,inicio=h.AHORA;
   for(let i=0;i<60;i++){
-    h.MED[4]=1;frame();
+    h.MED[4]=i===0?0:1;frame();
     assert.equal(h.MED[5],1);
   }
   const extra=h.pedidos-antes;
   assert(Math.abs(h.AHORA-inicio-1000)<1e-5);
   console.log('Saturación · pulsos atendidos 60, preparaciones sin superficie',extra);
   assert.equal(extra,0);
-  h.MED[6]=0;h.MED[4]=1;frame();assert.equal(h.pedidos,antes+extra+1);
+  h.nDisponible=()=>true;
+  frame();assert.equal(h.pedidos,antes+1);
+  delete h.nDisponible;
+  h.MED[6]=0;h.MED[4]=1;frame();assert.equal(h.pedidos,antes+extra+2);
   h.MED[6]=1;h.MED[4]=1;S.filmando=true;frame();S.filmando=false;
-  assert.equal(h.pedidos,antes+extra+2);h.MED[6]=0;
+  assert.equal(h.pedidos,antes+extra+3);h.MED[6]=0;
 }
 if(dib.includes('retornoRuletaTV')){
   h.NT=0;h.nEnsayoMetal=()=>false;
@@ -196,11 +210,11 @@ if(dib.includes('retornoRuletaTV')){
     envios=0;agenda();frame();assert.equal(envios,0);
     for(let i=0;i<90;i++)frame();
     assert.equal(envios,directa?0:1);
-    assert.equal(h.pedidos-inicio,directa?1:0);
+    assert.equal(h.pedidos-inicio,0);
     agenda();panel.remove();h.AHORA+=150;frame();
     assert.equal(envios,directa?0:1);S.tapado=null;
   }
-  console.log('Retorno de ambas ruletas · una preparación por premio y ninguno tras salir');
+  console.log('Retorno de ambas ruletas · sin repintar el tablero mientras está cubierto');
 }
 
 // Tres pulsos en una presentación de la tele. La instalación del lienzo

@@ -1,5 +1,67 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-02 · Apple TV · Observar las demoras de Metal sin nuevos envíos
+
+El recorrido de Nara en 3289f2b2d se cerró en la comprobación activa del controlador. Se elimina esa maniobra y se conserva sólo la lectura del estado del envío original. Sin espera bloqueante. La tirada y el reloj de juego siguen protegidos ante una demora de pantalla completa. Se mantienen los umbrales del ensayo.
+
+## 2027-01-02 · Apple TV · Retirar la espera sin límite y aislar los arranques
+
+En el simulador de 24fac5f86 se retuvo un envío antes de programar en Nara y Kinkaku-ji. Sustituir waitUntilCompleted de seguimiento por una única escritura privada independiente de 256 bytes sólo en caso de demora sin programar. Conservar la superficie y el reloj hasta el final real. Reiniciar el dispositivo simulado entre arranques independientes, con las mismas seis fases y sin repetir recorridos. Las pruebas de minijuegos siguen ejecutándose de forma continua. Pasaron 19 modelos y 241 guiones con voces.
+
+## 2027-01-02 · Apple TV · Silencios y articulación de las voces en cada modelo
+
+Conservar el gesto del personaje y cerrar la sonrisa en pausas de voz en Zumian, Neko, Komaa y Raijin. Los tres picos siguen la sílaba con recorrido limitado y los demás personajes separan la apertura para hablar de su pose habitual. El ensayo de reparto alterna voz, pausa y recuperación a tres cadencias. En Hakuryū y Kabukimaru se verifica la lectura de la voz y se revisan sus articulaciones especiales por separado. Horno 64cfaa9e50. Sólo tvOS.
+
+## 2027-01-02 · Apple TV · Entregar las vistas con el último dibujo de cada cuadro
+
+En el simulador del Templo de Oro, el reloj siguió recibiendo pulsos pero Metal no devolvió un envío. Encolar las vistas juntas con MTLCommandBuffer.present después del último dibujo. Sin tocar las texturas desde la devolución. Mantener el límite de una imagen grande, contar sólo las terminadas y registrar el estado inicial y posterior del envío ante una demora. Repetir en los once tableros y el catálogo completo.
+
+## 2027-01-02 · Apple TV · Cadencia del ensayo acelerado
+
+Cada pulso de --rapido 3 ya avanza tres veces 1/30 s. Pedir 30 Hz al simulador en este modo y mantener el control de calidad activo. En el dispositivo se conserva el objetivo de 60 Hz. Evitar suspensión del Mac durante el repaso y diagnosticar dos minutos sin avance. La prueba mantiene el mismo catálogo y la exigencia de presentación de Metal.
+
+## 2027-01-02 · Apple TV · Revisión conjunta de #1127 y #1128
+
+Incorporada la rama de voces de Claude hasta b36638a4f. Cambios de exportación y controles sólo de Apple TV, sin cambiar la selección de voces de la web. En la copia combinada pasaron 241 guiones, 150 583 muestras de boca de 1556 tomas, 11 856 sorteos de toma, los dos ciclos de paisaje y las pruebas de lectura, dibujos y guardado. El presentador tiene material de reserva. Comprobar en dispositivo real la salida de audio y el rendimiento sostenido. No duplicar el envío a TestFlight.
+
+## 2027-01-02 · Apple TV · Orientación del hocico de Hakuryū
+
+La prueba de salto detectó una separación de 1,83 unidades. Ahora se recoge la órbita y se sigue la boca, se evita mover colisiones y el mismo ensayo exige menos de 1,65. Pasaron los seis grupos locales con el ajuste del dragón. El vídeo de ensayo usa el reloj de las poses y el efecto del dado, sin reproducir una partida de la tele.
+
+## 2027-01-02 · Apple TV · Puño, pecho y protección del tiempo visible
+
+En #1127 el brazo acompaña al pecho hasta el contacto y el haz procede de la mano del actor. Comprobación en 20, 30 y 60 Hz, además del recorrido de reparto. Pasó revisa.sh con 241 guiones. Una tirada en Chūreitō siguió avanzando sin imágenes en el simulador. Se protegen las reglas y los temporizadores ante una espera larga de la pantalla principal, atendiendo entradas y sin liberar la superficie en uso. Repetir los 11 recorridos sin relajar el umbral real. Pendiente ensamblar las voces al terminar.
+
+## 2027-01-02 · Apple TV · Separar la simulación y la entrega de imágenes
+
+Los cierres de las tandas en el simulador estuvieron precedidos por imágenes retenidas en otros títulos. Los pasos intermedios ya no solicitan listas de pantalla en el ensayo rápido. Al saturarse Metal también se respetan los límites de envío en las cámaras partidas, manteniendo las capturas independientes. El repaso comprueba que sigan apareciendo imágenes entre juegos. Pendiente el nuevo ensayo de las dos tandas.
+
+## 2027-01-02 · Apple TV · Ciclos, trazos, gesto de dados y articulaciones
+
+Sólo tvOS, #1127. Estaciones en Ginkaku-ji y ciclo de luz y mercado en Namba Yasaka. Las compras de noche cierran en la ronda final como las demás tiendas. Al guardar se conserva mec.nocheTV. La nieve y el cristal viajan con las funciones Metal precompiladas desde sombras.sh, sin generar variantes de materiales por estación. Una superficie de 840 vértices sustituye las marcas del recorrido. Las poses de carga de dados mantienen los instantes de contacto. El sonido del cascabel sigue la marcha de Neko. Kappa celebra con el pepino unido. La prueba de reparto usa las conversiones JS en vez de sustitutos vacíos. Corregida la interfaz del doble de MTLDevice en ritmo.sh. Repetir compilación y recorridos. Comprobar el brillo del hielo y el tintineo en la tele.
+
+## 2027-01-02 · Apple TV · Impulso y aleteo
+
+En #1127 cada actor usa un reparto de peso propio. Tengu mueve las plumas dorsales mediante dos huesos, con ráfagas sobre hojas y hierba. Pruebas del conductor y las ruedas en 54 combinaciones. Seis lotes con modelos reales a tres cadencias. El simulador interrumpió una sesión acelerada al reservar un búfer Metal durante Ecos. Agrupados los atributos estáticos medianos en páginas independientes de 1 MiB. Repetir el lote antes de integrar. Mantener el trabajo de voces separado.
+
+## 2027-01-02 · Apple TV · Voces propias y boca de cada toma
+
+Rama `claude/project-thread-l3n4dn`, sobre #1127. Solo tvOS; la web sigue con snd/voces4. snd/voces5 y voces5-es: risa, grito propio, tirada y remontada de los 18, Kabukimaru con voz y 31 tomas propias (ya no usa la de Samurái), Tanuki y presentador, y 34 frases sosas sustituidas. El «Ka-ka-ka» de Tengu se conserva. Exportar/voces-tv.py (después de salon.py en juego.sh) cambia la carpeta, conecta los momentos nuevos y quita las velocidades fijas de los diálogos. Exportar/diccion5.py mide la boca de las 1 556 tomas sobre el mp3 final. Detalle y cobertura en tools/voces5/LEEME.md. Pasaron revisa.sh con PruebaGuardado/voces5.cjs y salon-tv.cjs sobre voces5. Falta oír en el Apple TV físico la latencia de boca, el volumen y el ritmo, y decidir dónde habla el presentador con sus tomas nuevas. Tanuki ya usa las suyas en el premio (fiesta-premio.js exportado). Zumian regrabado más grave y caricaturesco (2-ene). Mario (2-ene 03:45 Panamá): dejarlo listo para entrar en el próximo envío a TestFlight cuando se publique lo de Codex.
+
+## 2027-01-02 · Apple TV · Jinrikisha, nido y postales
+
+Solo tvOS en #1127. El conductor adapta su clip sin reiniciarlo y la rodadura sigue la marcha. El efecto original sintético de madera de Exportar/arte/jinrikisha.mp3 se creó con Sound para este cambio, se filtró y se exportó a mono. No cambia el banco de voces. Los huevos ya no se entregan al empezar. Tanuki vende uno por viajero, por una moneda, con apertura en la ronda siguiente y dos ayudas separadas por una ronda de descanso. Se conserva la fecha y energía de partidas anteriores. Postales prepara los grises en el Mac. La campaña decide el orden y desbloqueo.
+
+Nara separa el impulso de la recepción, la punta de la cola sigue la cadera y la felpa conserva su color a contraluz. Las estelas comparten una cinta por tablero con alfa por instancia. Regenerados 130 programas y 174 combinaciones con sombras.sh. Corregido el reingreso en una escena retirada mientras Metal sigue ocupado. Reproducido en Carritos y probado con 1000 cambios en filas.cjs. Verificar en tele el volumen al girar, la parada ante el templo, el menú en ambos idiomas y los tiempos de GPU. Mantener voces y sincronización en una rama independiente.
+
+## 2027-01-02 · Apple TV · Paseo y lectura de la jugada
+
+Sobre la 22.1 de #1126. Solo tvOS. Exportar/paseo.py monta los cambios en el juego de la tele. App/motor/paseo.js usa el foco de la bifurcación para señalar el trayecto en los once mapas. En Nara el cervatillo acompaña la salida recomendada hacia las galletas o la ofrenda. El modelo, la animación de cuello y las texturas proceden del ciervo de Nara. El guía acorta el salto donde sube la pendiente y evita las bases de las casillas. Se omite ante empates, bloqueos y movimiento reducido. Probadas 15 rutas sobre la topografía de Nara. Latidos y Huellas comparten el perfil de los 19 actores. Las otras intervenciones abarcan visitantes, monjes, conductores, peatones, zorro, aves, venados, las mascotas y Tanuki. También se ajustaron las carpas, el mono de Minoh, los vecinos del barrio de los gatos, la ballena, el dragón de las tormentas y las grullas. El ciervo pliega las patas delanteras y traseras por separado. Con el traductor de la app y sombras.sh se sustituyó el programa 1vabh1y09lxrd por 3suecnb4crf0z con el mismo modo de mezcla. Para comprobar los materiales con el reparto completo se sustituyó la segunda aparición de Koma A por Kabukimaru en metal-reparto.cjs. Los seis lotes cubren a los 19 viajeros y cinco secundarios. Se generaron con el traductor de la app los doce programas que faltaban y se retiraron las diecisiete variantes de rugosidad de fiesta-look.js que ya no produce relatos.py. Se comparó el código de cada par antes de retirarlo. La biblioteca pasa de 135 programas y 179 combinaciones a 130 y 174.
+
+Pistas cubre los 95 juegos de mesa y 36 de arcade con dos pistas cortas en ES/EN. En fútbol la luz del pie usa la condición real de tiro. El recorte de Metal conserva las sombras, excluye piel, deformaciones y lotes y queda anulado al cambiar posiciones. El motor consulta otra vez la disponibilidad tras atender los mandos. En dibujo.js el índice de materiales cambia con las altas, bajas y sustituciones en vez de reconstruirse cada 31 cuadros. filas.cjs conserva el testigo de dibujo y comprueba 120 000 cambios sin retener los grupos vacíos. Destino conserva el fondo. En el primer pase del simulador 53261177066 hubo una retención de 5290 ms en el dado triple de Chūreitō. Tras 75 ms de espera continuada por el mismo envío se pide una sola confirmación explícita en una cola auxiliar. El hilo principal sigue atendiendo los mandos y presenta sólo al constar completed. No hay envíos de sondeo ni se liberan recursos por tiempo. Comprobar al volver de la ruleta con un mando real.
+
+Pruebas de la exportación con revisa.sh, latidos.cjs, relatos.cjs, paseo.cjs y camara.cpp. En docs/revision/paseoTV hay capturas de estudio en Chromium con los modelos del juego y suelo neutro. El ciervo de referencia está en reposo. Nara-cruce.jpg utiliza el tablero exportado y cámara fija de estudio. No son capturas de Metal. Falta medir temperatura, tiempos entre cuadros y reconexiones en Apple TV físico durante 25 rondas.
+
 ## 2027-01-02 · Apple TV · Esperar las dos apuestas
 
 La 21.1 de #1125 asignaba cero al vencer el tiempo. En App/motor/apuesta.js el duelo VS conserva cada elección y espera las dos apuestas explícitas, también con un mando compartido o reconectado. Solo la prueba de signos conserva el reloj. Si alguien tiene menos de cinco fichas, Exportar/latidos.py anuncia el duelo amistoso antes de jugar.

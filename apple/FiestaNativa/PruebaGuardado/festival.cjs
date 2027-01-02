@@ -117,16 +117,20 @@ async function nido(rounds,en){
   const S={st:{ahorro:true},mec:{cuentos:c},bi:0,rounds,round:1,who:2,pl},F=G.FZ_CUENTOS;
   G._fz=()=>S;
   const A={S,esc:t=>t,focus(){},act(){},human:()=>true,hud(){},banner:async(t,n,k)=>mensajes.push([t,k])};
-  const abre=Math.min(rounds-1,6);
   await F.ronda(A);await F.ronda(A);
-  assert.equal(mensajes.length,1);assert.equal(S.who,2);
-  assert(mensajes[0][0].includes((en?'round ':'ronda ')+abre));
-  const familia=[c.nido,...c.otros];
-  familia.forEach((e,i)=>e.comida=i%3);
+  assert.equal(mensajes.length,0);assert.equal(S.who,2);assert(!c.nido);
+  pl[0].f=0;assert(!F.comprar(S,0,1));pl[0].f=10;
+  assert(!F.comprar(S,0,3));
+  for(let i=0;i<3;i++){
+    assert(F.comprar(S,i,i));assert(!F.comprar(S,i,0));assert.equal(pl[i].f,9);
+    assert(F.pista(S,i).includes((en?'round ':'ronda ')+2));
+    pl[i].sx.blue=40;
+  }
   assert(!F.bono(S,0,'dado',2,true));
-  S.round=3;await F.ronda(A);S.round=abre;await F.ronda(A);
-  assert.equal(mensajes.length,3);assert.match(mensajes[2][1],/nidoTV/);
-  for(const k of ['Kohi','Sui','Mugi'])assert(mensajes[2][0].includes(k));
+  S.round=2;await F.ronda(A);
+  assert.equal(mensajes.length,1);assert.match(mensajes[0][1],/nidoTV/);
+  for(const k of ['Kohi','Sui','Mugi'])assert(mensajes[0][0].includes(k));
+  assert(F.comprar(S,3,2));assert(!F.bono(S,3,'tienda',5));
   assert(!F.bono(S,0,'dado',3));assert(!F.bono(S,0,'tienda',5));
   assert.equal(F.bono(S,0,'dado',1).extra,1);assert(!c.nido.usos);
   assert.equal(F.bono(S,0,'dado',2,true).compa,0);
@@ -134,8 +138,14 @@ async function nido(rounds,en){
   assert(F.bono(S,1,'blue',1));assert(F.bono(S,1,'red',3));
   assert(!F.bono(S,2,'tienda',1));assert(F.bono(S,2,'sello',15));
   assert(F.bono(S,2,'tienda',10,true));assert(!F.bono(S,2,'sello',15));
-  S.round+=5;assert(!F.bono(S,0,'dado',1));S.round++;
-  assert.equal(!!F.bono(S,0,'dado',1),rounds>=15);
+  S.round++;await F.ronda(A);assert(!F.bono(S,0,'dado',1));assert(F.bono(S,3,'tienda',5));
+  S.round++;assert(F.bono(S,0,'dado',1,true));
+  S.round+=2;assert(!F.bono(S,0,'dado',1));
+  delete c.nido.abre;delete c.nido.usos;delete c.nido.ultima;
+  S.round=Math.min(6,rounds-1);assert(F.bono(S,0,'dado',1,true));
+  S.round+=6;assert.equal(!!F.bono(S,0,'dado',1),rounds>=15);
+  c.otros=[];S.round=rounds;assert(!F.comprar(S,1,2));
+
 }
 (async()=>{
   const bins=dados();escalones();faroles();const cuadros=await tiradas();

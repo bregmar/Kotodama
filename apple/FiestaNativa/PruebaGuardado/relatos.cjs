@@ -200,7 +200,9 @@ async function pruebas(){
       C.resultado(s,[0,1,2,3],[s.round%4]);C.festejo(s);series++;
     }
     assert.equal(st.temaTV,'festival');
-    const meshes=s.board.children.filter(n=>n.isInstancedMesh);assert.equal(meshes.length,1);
+    const lote=s.board.children.filter(n=>n.isInstancedMesh);
+    const meshes=lote.filter(n=>n.name.startsWith('Faroles · '));assert.equal(meshes.length,1);
+    assert.equal(lote.length,G.FZ_BOARDS[bi].id==='ginkakuji'?2:1);
     const m=meshes[0];assert(m.instanceMatrix.array.every(Number.isFinite));
     mayor=Math.max(mayor,m.count);
     assert(m.count>=38&&m.count<=112);

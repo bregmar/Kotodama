@@ -49,3 +49,20 @@ void cesped_borra(float *A, int N, int R) { std::vector<float> tmp(N * N); const
   for (int y = 0; y < N; y++) { double acc = 0; const float *a = A + y * N; float *t = tmp.data() + y * N; for (int x = -R; x < N + R; x++) { if (x + R < N) acc += a[x + R]; if (x - R - 1 >= 0) acc -= a[x - R - 1]; if (x >= 0 && x < N) t[x] = (float)(acc / w); } }
   std::fill(ac.begin(), ac.end(), 0); for (int y = -R; y < N + R; y++) { const float *m = y + R < N ? tmp.data() + (y + R) * N : nullptr, *s = y - R - 1 >= 0 ? tmp.data() + (y - R - 1) * N : nullptr; float *o = y >= 0 && y < N ? A + y * N : nullptr; for (int x = 0; x < N; x++) { if (m) ac[x] += m[x]; if (s) ac[x] -= s[x]; if (o) o[x] = (float)(ac[x] / w); } } } }
 void cesped_pinta(const float *cov, const float *via, const float *ao, int N, uint8_t *d) { auto b = [](double v) { return (uint8_t)std::lrint(std::max(0., std::min(255., v))); }; for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { const int i = y * N + x; uint8_t *q = d + ((N - 1 - y) * N + x) * 4; q[0] = b((double)std::max(cov[i], via[i]) * 255); q[1] = b(std::min(255., ao[i] * 255 * 1.25)); q[2] = 0; q[3] = 255; } }
+
+// Se evalúan los cuatro planos laterales en coordenadas locales. El radio
+// proyectado incluye cizalla, rotaciones y escalas negativas. Las cámaras
+// partidas tienen su propia matriz. No recortamos cerca ni sombras.
+int geo_visible(const double *b, const float *m, const float *vp) {
+  for (int eje = 0; eje < 2; ++eje) for (int signo = -1; signo <= 1; signo += 2) {
+    float p[4];
+    for (int j=0; j<4; ++j) p[j] = 1.025f*vp[4*j+3] + signo*vp[4*j+eje];
+    double maximo = p[0]*m[12]+p[1]*m[13]+p[2]*m[14]+p[3];
+    for (int j=0; j<3; ++j) {
+      const float a = p[0]*m[4*j]+p[1]*m[4*j+1]+p[2]*m[4*j+2];
+      maximo += a*b[j+(a>0 ? 3 : 0)];
+    }
+    if (maximo < -.015) return 0;
+  }
+  return 1;
+}

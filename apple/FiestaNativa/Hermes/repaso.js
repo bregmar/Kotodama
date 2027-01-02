@@ -166,10 +166,20 @@
     exigir(S&&S.st&&!S.st.dead&&S.pl.length===4,'tablero no disponible');
     await esperar(1200);
     revisar();
-    let bien=0;
+    // La lógica puede terminar aunque el compositor se haya detenido.
+    // Algunos minijuegos son sólo de lienzo. Incluir el retorno al tablero
+    // y exigir nuevas presentaciones en cada tramo de tres minijuegos.
+    let bien=0, vistas=typeof nPresentadas==='function'?nPresentadas():null, sinVista=0;
     for(const [t,k,M,n] of parte){
       await jugar(S,t,k,M,n);
       if(t==='equipo'&&M.sz.includes('2v1'))await jugar(S,t,k,M,3);
+      if(vistas!==null){
+        const ahora=nPresentadas();
+        sinVista=ahora===vistas?sinVista+1:0;
+        exigir(sinVista<3,'Metal no presentó una sola imagen en tres minijuegos');
+        vistas=ahora;
+        if((bien+1)%10===0||bien+1===parte.length)nDi('REPASO VIDEO '+(bien+1)+' presentadas='+vistas);
+      }
       bien++;
     }
     nDi('REPASO FIN '+bien+' de '+parte.length+(window.nMonton?' '+nMonton(1):''));

@@ -214,155 +214,114 @@ const firmas={
  hakuryu:['escama',0x4168ab,0xc4f5ff,0xffe589]
 };
 const rastros=new WeakMap();
+// Un pincel continuo de tres filos. Una sola llamada de dibujo, sin instancias
+// de motas, listas de partículas ni recompilar materiales al cambiar de actor.
+// La distancia da la forma al trazo y la edad gobierna el secado.
 function iniciarRastro(s,T){
-  const g=new T.Group(),mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.84,depthWrite:false});
-  mat.forceSinglePass=true;g.name='Viaje · reflejos';s.board.add(g);
-  const obj=new T.Object3D(),total=36;
-  let cabeza=0,ultimo=null,desde=0,px=0,pz=0,dormido=true;
-  const tipos=new Map(),lotes=[];
-  const slots=Array.from({length:total},()=>({vida:0}));
-  function lote(nombre,arte,alpha=.84){
-    const pos=[],col=[],idx=[];
-    function banda(n,p){
-      const base=pos.length/3;
-      for(let j=0;j<=n;j++)for(let l=0;l<2;l++){
-        const [x,z,c,y=0]=p(j/n,l);
-        pos.push(x,y,z);col.push(c.r,c.g,c.b);
-        if(l&&j){const k=base+2*j;idx.push(k-2,k-1,k,k,k-1,k+1);}
-      }
-    }
-    arte(banda);
-    const geo=new T.BufferGeometry();
-    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-    geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(idx);
-    const m=mat.clone();m.forceSinglePass=true;m.opacity=alpha;
-    const mesh=new T.InstancedMesh(geo,m,total);
-    mesh.count=0;mesh.name='Huella · '+nombre;mesh.frustumCulled=false;mesh.visible=false;
-    mesh.renderOrder=lotes.length+6;
-    g.add(mesh);lotes.push(mesh);return mesh;
+  const N=40,W=7,V=3*W*N,grupo=new T.Group(),geo=new T.BufferGeometry();
+  const p=new T.Float32BufferAttribute(new Float32Array(V*3),3),c=new T.Float32BufferAttribute(new Float32Array(V*4),4),ix=[];
+  for(let b=0;b<3;b++)for(let i=1;i<N;i++)for(let j=1;j<W;j++){
+    const k=(b*N+i)*W+j;
+    ix.push(k-W-1,k-W,k-1,k-1,k-W,k);
   }
-  function crear(id){
-    if(tipos.has(id))return;
-    const [tipo,a,b,c]=firmas[id],f=new T.Color(a),m=new T.Color(b),l=new T.Color(c);
-    const pi=Math.PI,sen=Math.sin,cos=Math.cos;
-    const trazo=lote(id,r=>{
-      // Arco irisado, hoja con nervadura o pincelada afilada a mano.
-      function hoja(x,z,ang,w,h,tinta=m,punta=l,pliegue=0){
-        for(const signo of [-1,1])r(8,(u,v)=>{
-          const ancho=w*sen(pi*u)**.83,b=ancho*v*signo+pliegue*u*u,d=h*u;
-          return [x+b*cos(ang)+d*sen(ang),z+d*cos(ang)-b*sen(ang),
-            tinta.clone().lerp(punta,(v?.23:.57)*u+.22*(signo>0)),.014*sen(pi*u)*(1-v)];
-        });
-      }
-      function arco(rad,a,b,ancho,color){
-        r(16,(u,v)=>{const k=a+u*b,d=rad+v*ancho*sen(pi*u)**.55;
-          return [cos(k)*d,sen(k)*d,color.clone().lerp(l,u),.008];});
-      }
-      if(tipo==='agua'){
-        // Dos bordes irregulares y un reflejo más frío en el lado opuesto al sol.
-        const borde=t=>.79+.091*sen(3*t+.5)+.08*cos(5*t)+.044*sen(9*t);
-        for(let k=0;k<3;k++)r(40,(u,v)=>{
-          const t=u*pi*2,d=borde(t)*[0,.64,.89,1][k+v];
-          const color=f.clone().lerp(m,.24+.48*(d+.4*sen(t)));
-          if(k+v===3)color.lerp(l,.14+.19*Math.max(0,cos(4*t)));
-          return [cos(t)*d,sen(t)*d*.79,color];
-        });
-        for(let j=0;j<4;j++)r(9,(u,v)=>{
-          const t=u-.5;
-          return [t*(.49-.055*j)+.13-.12*j,.16-.115*j+.05*u+v*.041*sen(u*pi),j===1?l:m,.007];
-        });
-      }else if(tipo==='pata'||tipo==='pezuña'){
-        const dedos=tipo==='pata'?4:2;
-        for(let j=0;j<dedos;j++){
-          const k=(j-(dedos-1)*.5);
-          hoja(.18*k,.12-.06*k*k,k*.32,dedos===2?.145:.094,dedos===2?.66:.28,m,l);
-        }
-        if(dedos===4)for(const j of [-1,1])hoja(.086*j,-.38,-j*.29,.185,.47,f,m);
-      }else if(tipo==='loto'||tipo==='flor'){
-        for(let j=0;j<5;j++)hoja(0,0,2*pi*j/5,.19,.52,m,l);
-        arco(.1,0,pi*2,.05,l);
-      }else if(tipo==='papel'||tipo==='escama'){
-        for(const j of [-1,1])hoja(0,-.35,j*.72,.17,.73,m,j>0?l:f);
-        hoja(0,-.5,0,.074,.83,f,l);
-      }else if(tipo==='onda'){
-        for(let k=0;k<3;k++)arco(.36+k*.14,k*2,4.7,.095,k?m:l);
-      }else if(tipo==='surco'){
-        for(const j of [-1,1])for(let k=0;k<6;k++)r(1,(u,v)=>{
-          const dx=t=>.31+.116*sen(t*4.1)+.112*cos(t*1.7);
-          return [j*(dx(k+u)+.063*v),.91-(k+u)*.3,v?m:l];
-        });
-      }else{
-        const pluma=tipo==='pluma',w=tipo==='corte'?.043:.166;
-        for(let k=0;k<(tipo==='hoja'?1:3);k++)
-          hoja(.14*k,-.65+.17*k,.17*k,w,1.22-.29*k,k===2?l:m,k===1?f:l,pluma?-.41:-.25);
-        if(pluma)for(let j=1;j<=4;j++)hoja(-.026*j,-.42+.16*j,-.98,.05,.39,m,l);
-      }
-    },tipo==='agua'?.36:.87);
-    const luz=lote('eco '+id,r=>{
-      if(tipo==='agua'){
-        for(let j=0;j<3;j++)r(13,(u,v)=>{
-          const t=(j*.67+.59*u)*pi,d=.64+.083*v*sen(pi*u);
-          return [cos(t)*d,sen(t)*d,l.clone().lerp(m,u*.63),.018];
-        });
-      }
-      for(let k=0;k<2;k++)r(4,(u,v)=>{
-        const x=(u-.5)*(k?.37:.29),z=(v-.5)*.087*(1-Math.abs(u-.5)*2);
-        return [.42+(k?x:z),.1+(k?z:x),l,.028];});
-    },.94);
-    tipos.set(id,{tipo,trazo,luz});
-  }
-  for(const p of s.pl){const id=p.c?.pj;if(firmas[id])crear(id);}
-  mat.dispose();
-  function poner(mesh,x,y,z,r,ang,h){
-    obj.position.set(x,y,z);obj.rotation.set(0,ang,0);obj.scale.set(r,r,r*h);obj.updateMatrix();
-    mesh.setMatrixAt(mesh.count++,obj.matrix);
-  }
+  geo.setAttribute('position',p);geo.setAttribute('color',c);geo.setIndex(ix);
+  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false});
+  mat.forceSinglePass=true;
+  const m=new T.Mesh(geo,mat);m.name='Sumi · seda';m.frustumCulled=false;m.visible=false;
+  grupo.add(m);s.board.add(grupo);
+  const aire=s.st.soploTV={tabla:s.board,x:0,y:0,z:0,t:0,f:0,vuela:false};
+  const tonos={};
+  for(const id in firmas)tonos[id]=firmas[id].slice(1).map(v=>new T.Color(v));
+  const puntos=Array.from({length:N},()=>({x:0,y:0,z:0,t:0,d:0,h:0,f:0}));
+  const curva=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+  let cabeza=0,n=0,t=0,id='',usadas=0,agua,rayo,vuela,dura,ancho,paso;
+  function corta(){n=0;aire.t=0;m.visible=false;}
   s.st.upd.push((_,dt)=>{
-    if(dormido)return;
-    const oculto=s.st.ahorro||s.st.rescate||s.st.neo||s.st.s!==s.board;
-    for(const m of lotes)m.count=0;
-    dormido=true;desde+=dt;
-    for(const q of slots){
-      if(q.vida<=0)continue;
-      q.vida-=dt;
-      if(q.vida<=0||oculto)continue;
-      dormido=false;
-      const u=1-q.vida/q.dur,w=q.art.tipo==='agua',a=q.ang;
-      const tam=q.tam*Math.min(1,.34+u*10,q.vida*(w?1.21:3.1));
-      const y=q.y+.016*(q.n%3);
-      poner(q.art.trazo,q.x,y,q.z,tam,a,w?1.15:1);
-      const t=(u*(w?3:1.4))%1;
-      if(t<.94)poner(q.art.luz,q.x,y+.023+(!w?u*.39:0),q.z,tam*(.26+.67*t)*Math.min(1,(1-t)*7),a+.74*t,1);
+    if(!n)return;
+    if(s.st.s!==s.board||s.st.ahorro||s.st.neo||s.st.rescate||G.FZ_CURM){corta();return;}
+    t+=dt;aire.t=Math.max(0,aire.t-dt*3.45);
+    const punta=puntos[cabeza],pa=p.array,ca=c.array;
+    while(n&&t-puntos[(cabeza+N+1-n)%N].t>=dura)n--;
+    if(!n){corta();return;}
+    if(n<2){m.visible=false;return;}
+    const pal=tonos[id],fuego=id==='fenix'||id==='kitsune',largo=punta.d-puntos[(cabeza+N+1-n)%N].d;
+    const nace=curva(largo/.52),espejo=id==='komaun'||id==='geisha'?-1:1;
+    for(let i=0;i<n;i++){
+      const j=(cabeza+N-i)%N,q=puntos[j],a=i?puntos[(j+1)%N]:q,b=i+1<n?puntos[(j+N-1)%N]:q;
+      const edad=t-q.t,u=edad/dura,d=punta.d-q.d;
+      const dx=a.x-b.x,dz=a.z-b.z,inv=1/Math.max(.001,Math.hypot(dx,dz));
+      const nx=dz*inv,nz=-dx*inv;
+      const tail=curva((n-1-i)/Math.min(9,n-1)),abrir=curva(d/.85);
+      const k=nace*tail*(1-curva((u-.045)/.955)),vig=1-curva(d/2.85);
+      const pulso=q.d*paso-t*(rayo?9:agua?1.8:3.2),seno=Math.sin(pulso),cos=Math.cos(pulso);
+      const r=ancho*(.35+.65*abrir)*(agua?1+u*.34:.76+.24*vig)*(.24+.76*tail);
+      const altura=q.y+.036+(agua?0:q.h*(1-curva(edad/.76))*vig);
+      const cresta=vuela?(.52+.23*q.f)*Math.sin(Math.PI*curva(d/5.7))*(1-u):0;
+      for(let f=0;f<3;f++){
+        const lado=f===0?0:f===1?espejo:-espejo;
+        const giro=lado*(fuego?1.34:1),trenza=lado===0?0:(.68+.32*seno)*lado;
+        const offset=agua?lado*(.47+.57*abrir+.09*seno):
+          rayo?.59*lado+.36*Math.sin(q.d*17+f*5)*Math.cos(t*14+f):
+          vuela?giro*(.15+.86*cos):trenza+.24*seno;
+        const medio=altura+cresta*(1+.61*seno*giro)+f*.016+
+          (agua?Math.abs(lado)*.047*(1+cos):rayo?.18*Math.abs(cos):.056*(1+seno*lado));
+        const radio=r*(f===0?1:agua?.26:rayo?.31:.23+.065*cos);
+        const rot=vuela?.82*seno+.59*lado:agua?.19*lado:.37*cos;
+        const horizontal=radio*Math.cos(rot),vertical=radio*Math.sin(rot);
+        const fade=k*(f===0?(agua?.64:.51):agua?.88*(1-curva(edad/1.52)):.95);
+        for(let w=0;w<W;w++){
+          const v=(w-3)/3,h=Math.abs(v),x=offset*r+horizontal*v;
+          const index=(f*N+i)*W+w,P=index*3,C=index*4;
+          pa[P]=q.x+x*nx;pa[P+1]=medio+vertical*v+radio*(1-v*v)*(agua?.036:.19);pa[P+2]=q.z+x*nz;
+          const color=pal[f?(h<.34?2:1):h>.65?0:rayo&&h===0?2:1];
+          ca[C]=color.r;ca[C+1]=color.g;ca[C+2]=color.b;ca[C+3]=fade*(1-h*h)*(h>.65?.34:1);
+        }
+      }
     }
-    for(const mesh of lotes){mesh.visible=mesh.count>0;if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;}
-    if(oculto||dormido){ultimo=null;for(const q of slots)q.vida=0;}
+    // Los extremos no usados terminan en el mismo vértice. No se une
+    // el último punto visible con la posición antigua de otro jugador.
+    if(n<usadas||!m.visible)for(let f=0;f<3;f++){
+      const ini=(f*N+n)*W,fin=(f+1)*N*W;
+      for(let i=ini;i<fin;i++){p.setXYZ(i,p.getX(ini-1),p.getY(ini-1),p.getZ(ini-1));ca[i*4+3]=0;}
+    }
+    usadas=n;p.needsUpdate=c.needsUpdate=true;m.visible=true;
   });
-  return (id,x,y,z,ang)=>{
-    const art=tipos.get(id);if(!art)return;
-    const w=art.tipo==='agua',d=Math.hypot(x-px,z-pz);
-    if(ultimo===id&&desde<.21&&d<(w?.63:1.01))return;
-    dormido=false;ultimo=id;desde=0;px=x;pz=z;
-    const q=slots[cabeza++%total],n=cabeza,lado=n%2?1:-1;
-    const dx=w?.14:.19;
-    q.art=art;q.n=n;q.tam=w?.73+.12*Math.sin(n*2.4):id==='zumian'?.81:.58;
-    q.x=x+lado*dx*Math.cos(ang);q.z=z-lado*dx*Math.sin(ang);q.y=y+.023;
-    q.ang=ang+(w?.73*Math.sin(n*2.45):lado*.21);
-    q.vida=q.dur=w?4.5:id==='raijin'?2.4:1.73;
+  return (pj,x,y,z,ang,h,vida)=>{
+    const q=puntos[cabeza],d=Math.hypot(x-q.x,z-q.z);
+    if(n&&(pj!==id||d>1.85||Math.abs(y-q.y)>.86||t-q.t>.26))corta();
+    if(n&&d<.002)return;
+    if(!n){
+      id=pj;agua=firmas[id][0]==='agua';rayo=id==='raijin';
+      vuela=['fenix','tengu','grulla','kitsune','hakuryu','kodama'].includes(id);
+      dura=agua?4.5:rayo?.94:vuela?1.36:1.15;
+      ancho=agua?.59:rayo?.35:vuela?.43:id==='zumian'?.44:.29;
+      paso=agua?3.5:id==='grulla'?1.45:id==='tengu'?2.34:2.85;
+    }
+    const dist=n?q.d+d:0;
+    if(n<2||dist-puntos[(cabeza+N-1)%N].d>(agua?.31:.19)){
+      cabeza=(cabeza+1)%N;n=Math.min(n+1,N);
+    }
+    const b=puntos[cabeza];
+    aire.x=b.x=x;aire.y=b.y=y;aire.z=b.z=z;
+    b.t=t;b.d=dist;b.h=Math.min(.86,Math.max(0,h*.64+(vuela?.28:0)));
+    b.f=aire.f=vida?.brisa||0;aire.t=1;aire.vuela=!!h||id==='hakuryu';
   };
+}
+function prepararViaje(s){
+  if(!s.board||!s.st||!window.THREE||rastros.has(s.board))return;
+  if(localStorage.kFzHuellas==='0'||localStorage.kFzMonturas==='0'||localStorage.kFzPaso==='0'||localStorage.kFzCam==='0'||
+     window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){rastros.set(s.board,false);return;}
+  rastros.set(s.board,iniciarRastro(s,window.THREE));
 }
 function trazar(s,i,o,altura){
   if(!s.board||s.st.s!==s.board||s.st.ahorro||s.st.rescate||s.st.neo||o.userData.viajeCalmo)return;
   const id=s.pl[i]?.c?.pj;if(!firmas[id])return;
-  let fn=rastros.get(s.board);
-  if(fn===false)return;
-  if(!fn){
-    if(localStorage.kFzHuellas==='0'||localStorage.kFzMonturas==='0'||localStorage.kFzPaso==='0'||localStorage.kFzCam==='0'||
-        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){rastros.set(s.board,false);return;}
-    fn=iniciarRastro(s,window.THREE);rastros.set(s.board,fn);
-  }
+  prepararViaje(s);
+  const fn=rastros.get(s.board);
+  if(!fn)return;
   const v=o.position;
-  fn(id,v.x,v.y-altura,v.z,o.rotation.y);
+  fn(id,v.x,v.y-altura,v.z,o.rotation.y,altura,o.userData.latidoTV);
 }
 
-G.FZ_HUELLAS={trazar,aplauso,texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};
+G.FZ_HUELLAS={prepararViaje,trazar,aplauso,texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};
 })();

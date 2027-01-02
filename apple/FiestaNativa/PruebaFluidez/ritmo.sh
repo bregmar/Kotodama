@@ -16,6 +16,48 @@ sed -n '/^final class Calidad /,/^\/\/\/ El dibujante:/p' Fiesta.swift
 cat <<'SWIFT'
 let calidad = Calidad(), paso = Cadencia(), reloj = Ritmo()
 let turnos = TurnosMetal()
+let lento = TurnosMetal()
+var ayudas = 0, entregas = 0
+for j in 1...100 {
+  var listo = false
+  lento.enviado(pantalla: true, alDemorarse: { ayudas += 1 }) {
+    guard listo else { return false }
+    entregas += 1
+    return true
+  }
+  let base = Double(j)*20
+  for i in 0..<5 { precondition(!lento.pide(base+Double(i)/60)) }
+  precondition(ayudas == j-1)
+  for i in 5..<600 {
+    if i == 80 { _ = lento.corta(base+1.25) }
+    precondition(!lento.pide(base+Double(i)/60))
+  }
+  precondition(ayudas == j && entregas == j-1)
+  listo = true
+  precondition(lento.haySitio() && lento.haySitio() && entregas == j)
+  _ = lento.corta(base+10)
+}
+print("100 retenciones de 600 pulsos, una ayuda por envío sin adelantar la entrega.")
+// Mantener el reloj del juego al día con una demora corta o una capa
+// pequeña. Retenerlo sólo durante un atasco de la imagen principal.
+for pantalla in 0...7 {
+  for grande in [true,false] {
+    let m = TurnosMetal()
+    var lista = false
+    m.enviado(pantalla: grande) { lista }
+    m.repite(1)
+    precondition(!m.conservaJugada(1.14,pantalla: pantalla))
+    for i in 0..<600 {
+      let t = 1.16 + Double(i)/30
+      precondition(m.conservaJugada(t,pantalla: pantalla) == (grande && (1...5).contains(pantalla)))
+      m.repite(t)
+    }
+    lista = true
+    precondition(m.haySitio())
+    precondition(!m.conservaJugada(22,pantalla: pantalla))
+  }
+}
+print("Reloj y tiradas protegidos durante 16 retenciones, también con capas pequeñas.")
 let atraso = TurnosMetal()
 for i in 1...100 {
   var completo = false
@@ -208,6 +250,7 @@ final class MTLBuffer {
   func contents() -> UnsafeMutableRawPointer { ptr }
 }
 final class MTLDevice {
+  let maxBufferLength = 4096
   var pedidos = 0
   func makeBuffer(length: Int, options: Opciones) -> MTLBuffer? {
     pedidos += 1

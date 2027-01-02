@@ -116,6 +116,7 @@ jobs:
         if: ${{ !inputs.recorridos }}
         env: { M: "${{ matrix.motor }}", PARTE: "${{ matrix.parte }}", LISTA: "" }
         run: |
+          if command -v caffeinate >/dev/null; then caffeinate -di -w "$$" & fi
           K=$(xcrun simctl list devices available | grep 'Apple TV 4K' | grep -v 1080p | grep -oE '[0-9A-F-]{36}' | head -1); echo "$K"; xcrun simctl boot "$K"; xcrun simctl bootstatus "$K" -b > /dev/null; mkdir -p salida
           xcrun simctl install "$K" "$RUNNER_TEMP/$M/Build/Products/Release-appletvsimulator/FiestaNativa.app"
           abre() { SIMCTL_CHILD_JSC_useJIT=0 xcrun simctl launch --console-pty --terminate-running-process "$K" jp.kotodama.fiestanativa "$@" 2>&1; }
@@ -129,10 +130,14 @@ jobs:
           J=$(sed "s/DONDE/0/; s/PARTES/2/; s/LISTA/$LISTA/; s/=PARTE )/=$PARTE)/; s/^\/\/.*//" apple/FiestaNativa/Hermes/repaso.js)
           # Al cerrar una partida el simulador puede dejar la siguiente en segundo plano: se vuelve a abrir si no arranca.
           for v in 1 2 3; do inicio=$(date +%s); abre --rapido 3 --js 2 "$J" > salida/repaso.txt & P=$!; sleep 75; grep -q 'REPASO' salida/repaso.txt && break; kill $P || true; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true; sleep 15; done
+          avance=0; sin_avance=0
           for i in $(seq 1 130); do
             sleep 20
             grep -qE 'REPASO (FIN|ROTO)' salida/repaso.txt && break
             kill -0 "$P" 2>/dev/null || break
+            actual=$(grep -c 'REPASO ' salida/repaso.txt || true)
+            if [ "$actual" = "$avance" ]; then sin_avance=$((sin_avance+1)); else sin_avance=0; avance=$actual; fi
+            if [ "$sin_avance" -ge 6 ]; then echo 'Dos minutos sin avance, guardando diagnóstico'; break; fi
             [ $((i % 6)) != 0 ] || foto "repaso-$i"
           done
           if ! grep -q 'REPASO FIN' salida/repaso.txt; then

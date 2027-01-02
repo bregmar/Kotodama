@@ -74,3 +74,26 @@ subprocess.run([sys.executable,os.path.join(os.path.dirname(__file__),'sorteo.py
 subprocess.run([sys.executable,os.path.join(os.path.dirname(__file__),'independiente.py'),D],check=True)
 subprocess.run([sys.executable,os.path.join(os.path.dirname(__file__),'kabuki.py'),D],check=True)
 subprocess.run([sys.executable,os.path.join(os.path.dirname(__file__),'carro.py'),D],check=True)
+
+# La sala comparte el mismo orden y las mismas puertas de la campaña.
+from pathlib import Path
+p=Path(D)/'fiesta.js'
+s=p.read_text()
+a=s.index('  const mapScreen = () => {')
+b=s.index('  // Mario (2026-12-18): ventaja',a)
+p.write_text(s[:a]+Path(__file__).with_name('postales.js').read_text()+s[b:])
+p=Path(D)/'gamepad.js'
+s=p.read_text()
+a=s.index('      const horizontal = getComputedStyle(maps[0]')
+b=s.index('    const mezcla=',a)
+s=s[:a]+"""      const i=maps.indexOf(focus);
+      if(i<0)return select(current(maps));
+      if(dx && (dx<0 ? i%3>0 : i%3<2))return select(maps[i+dx]);
+      if(dy>0&&i+3>=maps.length&&i%3===2&&maps[i+2])return select(maps[i+2]);
+      if(dy)return select(maps[i+3*dy]);
+      return;
+    }
+"""+s[b:]
+k="if (go && !go.disabled && visible(go)) setFocus(go);"
+assert s.count(k)==1
+p.write_text(s.replace(k,"if (go && !go.disabled && visible(go)) { if(el.matches('.fz-el-th'))go.click();else setFocus(go); }"))

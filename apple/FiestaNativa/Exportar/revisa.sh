@@ -24,6 +24,11 @@ for f in apple/FiestaNativa/App/motor/*.js; do
 done
 for f in "$T"/juego/*.js; do node --check "$f"; done
 node apple/FiestaNativa/PruebaFluidez/capas.cjs "$T/juego"
+node apple/FiestaNativa/PruebaGuardado/paseo.cjs "$T/juego"
+node apple/FiestaNativa/PruebaGuardado/jinrikisha.cjs "$T/juego"
+if command -v c++ >/dev/null; then
+  c++ -std=c++17 -O2 apple/FiestaNativa/App/Geo.cpp apple/FiestaNativa/PruebaFluidez/camara.cpp -o "$T/camara" && "$T/camara" || exit 1
+fi
 node apple/FiestaNativa/PruebaGuardado/daruma.cjs "$T/juego"
 node apple/FiestaNativa/PruebaGuardado/retos.cjs
 node apple/FiestaNativa/PruebaGuardado/balizas.cjs "$T/juego"
@@ -48,6 +53,7 @@ node apple/FiestaNativa/PruebaFluidez/dupla.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/sorteo.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/pixel-tv.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/salon-tv.cjs "$T/juego"
+node apple/FiestaNativa/PruebaGuardado/voces5.cjs "$T/juego"
 node apple/FiestaNativa/PruebaGuardado/independiente.cjs "$T/juego"
 node apple/FiestaNativa/PruebaGuardado/coleccion.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/entrada.cjs "$T/juego"
