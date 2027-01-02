@@ -1,5 +1,9 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-02 · Apple TV · Observar las demoras de Metal sin nuevos envíos
+
+El recorrido de Nara en 3289f2b2d se cerró en la comprobación activa del controlador. Se elimina esa maniobra y se conserva sólo la lectura del estado del envío original. Sin espera bloqueante. La tirada y el reloj de juego siguen protegidos ante una demora de pantalla completa. Se mantienen los umbrales del ensayo.
+
 ## 2027-01-02 · Apple TV · Retirar la espera sin límite y aislar los arranques
 
 En el simulador de 24fac5f86 se retuvo un envío antes de programar en Nara y Kinkaku-ji. Sustituir waitUntilCompleted de seguimiento por una única escritura privada independiente de 256 bytes sólo en caso de demora sin programar. Conservar la superficie y el reloj hasta el final real. Reiniciar el dispositivo simulado entre arranques independientes, con las mismas seis fases y sin repetir recorridos. Las pruebas de minijuegos siguen ejecutándose de forma continua. Pasaron 19 modelos y 241 guiones con voces.

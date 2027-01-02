@@ -20,7 +20,7 @@ let lento = TurnosMetal()
 var ayudas = 0, entregas = 0
 for j in 1...100 {
   var listo = false
-  lento.enviado(pantalla: true, auxilio: { ayudas += 1 }) {
+  lento.enviado(pantalla: true, alDemorarse: { ayudas += 1 }) {
     guard listo else { return false }
     entregas += 1
     return true

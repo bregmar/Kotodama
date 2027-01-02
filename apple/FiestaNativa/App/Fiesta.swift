@@ -167,7 +167,7 @@ final class TurnosMetal {
   static let superficies = 3
   private struct Envio {
     let listo: () -> Bool
-    let auxilio: (() -> Void)?
+    let alDemorarse: (() -> Void)?
   }
   private var pendientes = [Envio]()
   private var retenidoDesde: Double?
@@ -189,10 +189,10 @@ final class TurnosMetal {
   func repite(_ ahora: Double) {
     if repetidas == 0 { inicio = ahora }
     repetidas += 1
-    // Como máximo una solicitud por envío, también si un menú 2D interrumpe
+    // Como máximo un aviso por envío, también si un menú 2D interrumpe
     // la cuenta de repeticiones. Nunca liberar una plaza por tiempo transcurrido.
     if let anterior = retenidoDesde {
-      if !solicitado && ahora - anterior >= 0.075, let f = pendientes.first?.auxilio {
+      if !solicitado && ahora - anterior >= 0.075, let f = pendientes.first?.alDemorarse {
         solicitado = true
         f()
       }
@@ -217,9 +217,9 @@ final class TurnosMetal {
   }
   // Registrar sólo después de commit. Un fallo al crear el búfer no
   // consume plaza. Un envío con error tampoco bloquea los siguientes.
-  func enviado(pantalla: Bool = false, auxilio: (() -> Void)? = nil, _ termino: @escaping () -> Bool) {
+  func enviado(pantalla: Bool = false, alDemorarse: (() -> Void)? = nil, _ termino: @escaping () -> Bool) {
     grande = grande || pantalla
-    pendientes.append(Envio(listo: termino, auxilio: auxilio))
+    pendientes.append(Envio(listo: termino, alDemorarse: alDemorarse))
   }
   func corta(_ ahora: Double) -> Double {
     guard repetidas > 0 else { return 0 }
@@ -263,28 +263,14 @@ final class Pintor: NSObject {
   var sacadas: [(CALayer, CALayer, Int, CGPoint)] = []
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
     if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
-  // Un envío en .committed no ha empezado. Si está parado, enviar
-  // trabajo independiente por la misma cola para que el controlador
-  // programe el lote. Sin reservar una vista ni tocar un búfer en uso.
-  // La única prueba válida de finalización sigue siendo el estado de b.
-  private var pulsoMetal: MTLCommandBuffer?
-  private func confirmar(_ b: MTLCommandBuffer) {
+  // Si el controlador se demora, observar el envío original sin reservar
+  // memoria ni encolar más trabajo. Sólo su terminación libera la plaza.
+  private func observar(_ b: MTLCommandBuffer) {
     let estado = b.status.rawValue
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak b] in
       guard let b = b, b.status != .completed, b.status != .error else { return }
       Bitacora.di("Metal retenido más de 1 s, estado=\(estado)>\(b.status.rawValue)")
     }
-    guard b.status == .committed, reloj?.isPaused != true else { return }
-    if let previo = pulsoMetal, previo.status != .completed && previo.status != .error { return }
-    guard let marca = dev.makeBuffer(length: 256, options: .storageModePrivate),
-          let q = cola.makeCommandBuffer(), let e = q.makeBlitCommandEncoder() else { return }
-    e.fill(buffer: marca, range: 0..<256, value: 0)
-    e.endEncoding()
-    pulsoMetal = q
-    q.addCompletedHandler { [weak self] _ in
-      DispatchQueue.main.async { [weak self] in self?.entrega() }
-    }
-    q.commit()
   }
   private var generacion: UInt64 = 0
   func pausa(_ si: Bool) { if si { generacion &+= 1 }; _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
@@ -376,7 +362,7 @@ final class Pintor: NSObject {
       }
     }
     b.commit()
-    turnos.enviado(pantalla: pantalla, auxilio: { [weak self] in self?.confirmar(b) }) { [weak self, pantalla] in
+    turnos.enviado(pantalla: pantalla, alDemorarse: { [weak self] in self?.observar(b) }) { [weak self, pantalla] in
       let estado = b.status
       guard estado == .completed || estado == .error else { return false }
       #if targetEnvironment(simulator)
