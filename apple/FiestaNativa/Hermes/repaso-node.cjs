@@ -126,6 +126,11 @@ function validarLote(r,i,n){
   try{
     fs.writeFileSync(path.join(d,'ruletas.txt'),'RULETAS FIN\n');
     assert.equal(validar(i,r),0);
+    // simctl con consola de Apple TV entrega CRLF, incluso en la última línea.
+    const tv=r.split('\n').join('\r\n')+'\r';
+    assert.equal(validar(i,tv),0);
+    assert.equal(validar(i,tv.replace('REPASO FIN '+n,'REPASO FIN '+(n-1))),1);
+    assert.equal(validar(i,tv+'\nKTV JS error\r'),1);
     assert.equal(validar(1-i,r),1);
     assert.equal(validar(i,r.replace('REPASO FIN '+n,'REPASO FIN '+(n-1))),1);
     assert.equal(validar(i,r.replace('36 de 36','35 de 36')),1);

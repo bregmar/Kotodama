@@ -113,12 +113,29 @@ final class Calidad { var nivel = 0, fija = false, piso = 0; private var n = 0, 
 final class Cadencia {
   private(set) var media = false
   private var x: [Double] = [], malas = 0, buenas = 0, espera = 2, grupo = -1
-  func mira(_ t: Double, _ dt: Double, pantalla: Int) -> Bool {
+  // El compositor puede retener la imagen aunque el reloj y el tiempo de
+  // GPU parezcan normales. Dos rachas largas próximas justifican espaciar
+  // los envíos antes de que transcurran las tres ventanas de 120 pulsos.
+  private var seguidas = 0, margen = 0
+  func mira(_ t: Double, _ dt: Double, pantalla: Int, repetida: Bool = false) -> Bool {
     let escena = pantalla == 2 ? 1 : (pantalla == 4 ? 3 : pantalla)
     if escena != grupo || pantalla == 7 || dt > 0.25 {
       grupo = escena; x.removeAll(keepingCapacity: true)
-      buenas = 0; malas = 0; espera = 2
+      buenas = 0; malas = 0; espera = 2; seguidas = 0; margen = 0
       return false
+    }
+    if !media && (1...5).contains(pantalla) {
+      if margen > 0 { margen -= 1 }
+      seguidas = repetida ? seguidas + 1 : 0
+      if seguidas == 6 {
+        if margen > 0 {
+          x.removeAll(keepingCapacity: true)
+          malas = 0; buenas = 0; seguidas = 0; margen = 0; media = true
+          Bitacora.di("cadencia 30 tras dos rachas de imágenes retenidas")
+          return true
+        }
+        margen = 90
+      }
     }
     x.append(max(t, media ? 0 : (dt > 0.024 ? min(dt, 0.033) : 0)))
     if x.count < (media ? 60 : 120) { return false }
@@ -129,7 +146,7 @@ final class Cadencia {
       malas = p > 0.0165 && m > 0.0105 ? malas + 1 : 0
       if malas == 0 { espera = max(2, espera - 1) }
       if malas < 3 { return false }
-      malas = 0; media = true
+      malas = 0; seguidas = 0; margen = 0; media = true
       Bitacora.di(String(format: "cadencia 30 (mediana %.1f, p95 %.1f ms)", m * 1000, p * 1000))
     } else {
       buenas = p < 0.0145 ? buenas + 1 : 0
@@ -215,7 +232,7 @@ final class Pintor: NSObject {
   /// Hora fija a la que la tele enseña cada cuadro: el juego avanza con ella aunque el trabajo tarde unas veces más y otras menos.
   private var costoGPU = 0.0
   var meta = 0.0, metaAntes = 0.0, periodo = 1 / 60.0; let cadencia = Cadencia()
-  @objc func cuadro() { if let l = reloj { periodo = max(1 / 120, l.targetTimestamp - l.timestamp); meta = l.targetTimestamp }; guard motor != nil else { return }; let ini = CACurrentMediaTime(), previo = antes, media = cadencia.media; pasoDe(); let R = Ritmo.uno, fin = CACurrentMediaTime(); defer { R.repetida = false }; if rapido <= 1, cadencia.mira(max(fin - ini, costoGPU), ini - previo, pantalla: R.pant) { reloj?.preferredFrameRateRange = cadencia.media ? CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30) : CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60) }; if previo > 0 { R.ya[11] = max(0, fin - ini - R.ya[1] - R.ya[12]); R.cierra(fin, ini - previo, media: media) } }
+  @objc func cuadro() { if let l = reloj { periodo = max(1 / 120, l.targetTimestamp - l.timestamp); meta = l.targetTimestamp }; guard motor != nil else { return }; let ini = CACurrentMediaTime(), previo = antes, media = cadencia.media; pasoDe(); let R = Ritmo.uno, fin = CACurrentMediaTime(); defer { R.repetida = false }; if rapido <= 1, cadencia.mira(max(fin - ini, costoGPU), ini - previo, pantalla: R.pant, repetida: R.repetida) { reloj?.preferredFrameRateRange = cadencia.media ? CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30) : CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60) }; if previo > 0 { R.ya[11] = max(0, fin - ini - R.ya[1] - R.ya[12]); R.cierra(fin, ini - previo, media: media) } }
   func pasoDe() { autoreleasepool { guard let m = motor else { return }; let ya = CACurrentMediaTime(), dt = antes > 0 && meta > metaAntes ? min(meta - metaAntes, 3) : 1 / 60.0; metaAntes = meta; if antes > 0 { peor = max(peor, ya - antes) } else { desde = ya }; antes = ya; n += 1
     if ya - desde > 5 {
       if rapido <= 1 { Bitacora.di("intervalos " + Ritmo.uno.cortes()) }

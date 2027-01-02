@@ -1,5 +1,13 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-01 · Apple TV · Esperas de Metal y revisión de los dos lotes
+
+En main quedó #1124, 7916991a9. [Apple confirmó la 20.1 en el grupo interno](https://github.com/bregmar/Kotodama/actions/runs/53217896318). Evitar las dos anteriores por el resorte de orejas y cola. En los [once tableros](https://github.com/bregmar/Kotodama/actions/runs/53213977393) hubo 33 lanzamientos y 261 pasos a velocidad normal en simulador. De 35 036 intervalos de lógica de esas fases, 49 superaron 50 ms y ninguno llegó a 250 ms. El compositor sí dejó un intervalo de 646 ms entre imágenes durante el avance en Kasuga. En carga hubo un pico de 2328 ms en Chūreitō. Las entradas a minijuegos también tuvieron esperas.
+
+Preparación de 135 programas y 179 combinaciones en vez de 127 y 169. Cuatro nuevos programas proceden del simulador de tableros. Los otros cuatro se reprodujeron con el traductor del paquete y los actores de la prueba, incluido el monje de Matcha. Se contrastaron las ocho firmas con los registros. Tras dos rachas próximas de retención de imagen en juego hay una vía rápida a 30 y vuelta gradual a 60. Se conserva el límite de envíos de Metal. Repetir en el aparato antes de extrapolar fluidez.
+
+Los [lotes de minijuegos de la 20.1](https://github.com/bregmar/Kotodama/actions/runs/53214772181) quedaron en rojo por el CR de la consola de simctl. Ambos registros descargados, sin editar, pasan el nuevo comprobador con 48/48 y 47/47, 36/36 de Arcade y RULETAS FIN. La prueba cubre CRLF, lotes cruzados, truncados y errores. Las capturas en docs/revision/latidosTV/gestos.png y hakuryu.png son del banco de animaciones 3D en Chromium.
+
 ## 2027-01-01 · Apple TV · Gestos, duelos y preparación de imágenes
 
 Integré #1122 y #1123 en main, 96e1be52c. Apple confirmó 18.1 en el grupo interno. Esta ronda en `codex/tele-latidos` va después. Solo tvOS. En TestFlight se vuelve a copiar App/motor sobre el juego exportado antes de compilar Hermes. Pasé a sus seis guiones fuente los cambios que se perdían en esa copia, incluidas las jugadas decisivas, los resultados normales y el actor. Exportar/revisa.sh comprueba ahora que ambas copias coincidan. Mantener esa comprobación. Sin cambios a flujos de entrega, iOS ni web.
