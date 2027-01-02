@@ -263,23 +263,28 @@ final class Pintor: NSObject {
   var sacadas: [(CALayer, CALayer, Int, CGPoint)] = []
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
     if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
-  // La espera explícita de un envío demorado nunca detiene el hilo de
-  // entrada ni la devolución de Metal. No adquirir aquí otro drawable.
-  private let seguimiento = DispatchQueue(label: "jp.kotodama.fiesta.metal", qos: .userInitiated)
+  // Un envío en .committed no ha empezado. Si está parado, enviar
+  // trabajo independiente por la misma cola para que el controlador
+  // programe el lote. Sin reservar una vista ni tocar un búfer en uso.
+  // La única prueba válida de finalización sigue siendo el estado de b.
+  private var pulsoMetal: MTLCommandBuffer?
   private func confirmar(_ b: MTLCommandBuffer) {
-    let inicio = CACurrentMediaTime(), estado = b.status.rawValue
+    let estado = b.status.rawValue
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak b] in
       guard let b = b, b.status != .completed, b.status != .error else { return }
       Bitacora.di("Metal retenido más de 1 s, estado=\(estado)>\(b.status.rawValue)")
     }
-    seguimiento.async { [weak self] in
-      b.waitUntilCompleted()
-      let demora = CACurrentMediaTime() - inicio
-      if demora > 0.05 {
-        Bitacora.di("Metal pendiente estado=\(estado) espera=\(Int(demora * 1000)) ms")
-      }
+    guard b.status == .committed, reloj?.isPaused != true else { return }
+    if let previo = pulsoMetal, previo.status != .completed && previo.status != .error { return }
+    guard let marca = dev.makeBuffer(length: 256, options: .storageModePrivate),
+          let q = cola.makeCommandBuffer(), let e = q.makeBlitCommandEncoder() else { return }
+    e.fill(buffer: marca, range: 0..<256, value: 0)
+    e.endEncoding()
+    pulsoMetal = q
+    q.addCompletedHandler { [weak self] _ in
       DispatchQueue.main.async { [weak self] in self?.entrega() }
     }
+    q.commit()
   }
   private var generacion: UInt64 = 0
   func pausa(_ si: Bool) { if si { generacion &+= 1 }; _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }

@@ -40,6 +40,14 @@ diagnostico() {
 }
 fallos=0
 for ((bi=lote; bi<11; bi+=2)); do
+  # Cada recorrido mide un arranque independiente. El servicio Metal
+  # del simulador también conserva trabajo de la app anterior después de
+  # terminate. Aislar cada arranque sin repetir ni descartar ningún mapa.
+  if ((bi > lote)); then
+    xcrun simctl shutdown "$sim"
+    xcrun simctl boot "$sim"
+    xcrun simctl bootstatus "$sim" -b > /dev/null
+  fi
   f="$salida/ruta-$bi.txt"
   j=$(sed "s/bi = TABLERO/bi = $bi/;s|^ *//.*||" apple/FiestaNativa/PruebaFluidez/recorrido.js)
   # Tras cerrar un proceso el simulador puede dejar el siguiente en segundo plano.

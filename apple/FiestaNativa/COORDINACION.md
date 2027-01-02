@@ -1,5 +1,9 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-02 · Apple TV · Retirar la espera sin límite y aislar los arranques
+
+En el simulador de 24fac5f86 se retuvo un envío antes de programar en Nara y Kinkaku-ji. Sustituir waitUntilCompleted de seguimiento por una única escritura privada independiente de 256 bytes sólo en caso de demora sin programar. Conservar la superficie y el reloj hasta el final real. Reiniciar el dispositivo simulado entre arranques independientes, con las mismas seis fases y sin repetir recorridos. Las pruebas de minijuegos siguen ejecutándose de forma continua. Pasaron 19 modelos y 241 guiones con voces.
+
 ## 2027-01-02 · Apple TV · Silencios y articulación de las voces en cada modelo
 
 Conservar el gesto del personaje y cerrar la sonrisa en pausas de voz en Zumian, Neko, Komaa y Raijin. Los tres picos siguen la sílaba con recorrido limitado y los demás personajes separan la apertura para hablar de su pose habitual. El ensayo de reparto alterna voz, pausa y recuperación a tres cadencias. En Hakuryū y Kabukimaru se verifica la lectura de la voz y se revisan sus articulaciones especiales por separado. Horno 64cfaa9e50. Sólo tvOS.
