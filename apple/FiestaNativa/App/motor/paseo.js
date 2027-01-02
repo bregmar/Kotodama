@@ -23,21 +23,30 @@ function preparar(s){
   st.guiaDePaso={pasos,aux,tema};
   st.upd.push((_,dt)=>{
     const q=st.cruceTV;
-    if(!q)return;
+    if(!q){
+      const fin=st.sikaTV;
+      if(fin?.sale>0){
+        fin.sale=Math.max(0,fin.sale-Math.min(.08,dt||0));
+        fin.guia.g.scale.setScalar(fin.escala*suave(fin.sale/.27));
+        if(!fin.sale||st.s!==s.board||st.neo)fin.guia.g.visible=false;
+      }
+      return;
+    }
     if(st.ahorro||st.rescate||st.neo||st.free||st.s!==s.board){
       pasos.visible=false;if(st.sikaTV)st.sikaTV.guia.g.visible=false;return;
     }
     q.t+=Math.min(.066,dt||0);
     if(q.t<q.proximo)return;
-    q.proximo=q.t+1/40;
+    q.proximo=q.t+1/65;
     const r=q.opts[q.foco];
     pasos.visible=!!r&&!r.blocked;
     if(pasos.visible){
       const path=r.path;
       let previo=s.pts[q.at],k=0;
+      const f=(q.t*1.17)%1,onda=Math.sin(Math.PI*f)**2;
+      pasos.material.opacity=.94*suave(Math.min(f,1-f)*7);
       for(let j=0;j<path.length&&k<16;j++){
         const b=s.pts[path[j]],dx=b.x-previo.x,dz=b.z-previo.z;
-        const f=(q.t*1.35+.5)%1,onda=4*f*(1-f);
         const v=.35+.3*f;
         aux.position.set(previo.x+v*dx,previo.y+(b.y-previo.y)*v+.37+.05*onda,previo.z+v*dz);
         aux.rotation.y=Math.atan2(dx,dz);aux.scale.setScalar(.65+.57*onda);
@@ -52,34 +61,60 @@ function abrir(s,at,opts,salida,wide){
   const st=s.st;
   if(!st.guiaDePaso||!s.pts[at])return;
   const sugerida=opts.find(o=>!o.blocked&&o.b===salida);
+  if(st.sikaTV){st.sikaTV.sale=0;st.sikaTV.guia.g.visible=false;}
   const q=st.cruceTV={opts,at,wide,foco:-1,t:0,proximo:0,meta:sugerida?.b};
+  // Elegir una vez el lado interior del camino, lejos de fichas y de
+  // casillas vecinas. En el bosque la senda vuelve junto a la entrada.
+  if(st.sikaTV&&q.meta!=null&&!wide){
+    const a=s.pts[at],b=s.pts[q.meta],dx=b.x-a.x,dz=b.z-a.z;
+    const d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d;
+    let mejor=-Infinity;
+    for(const lado of [-1,1]){
+      let margen=Infinity;
+      for(const n of s.pts){
+        if(n===a||n===b)continue;
+        const x=n.x-a.x,z=n.z-a.z;
+        const k=Math.max(1.2,Math.min(2.65,x*ux+z*uz));
+        margen=Math.min(margen,Math.hypot(x-k*ux-.5*lado*uz,z-k*uz+.5*lado*ux));
+      }
+      if(margen>mejor){mejor=margen;q.lado=lado;}
+    }
+  }
   return ()=>{
     if(st.cruceTV!==q)return;
     st.cruceTV=null;st.guiaDePaso.pasos.visible=false;
-    if(st.sikaTV)st.sikaTV.guia.g.visible=false;
+    const fin=st.sikaTV;
+    if(fin?.guia.g.visible){
+      fin.escala=fin.guia.g.scale.x;
+      fin.sale=.27;
+    }
   };
 }
 // Dos brincos con contacto en los extremos y una reverencia mirando al
 // viajero. Perfil y posición absolutos para que no se acumule deriva.
 function guiar({guia:D,H},q,a,b){
   const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),t=q.t;
-  if(d<1||Math.abs(a.y-b.y)>.65)return;
+  if(d<2.65){D.g.visible=false;return;}
   const ux=dx/d,uz=dz/d,rumbo=Math.atan2(dx,dz);
   const avance=Math.min(2,Math.max(0,(t-.32)*2.22));
   const ciclo=avance%1,aire=Math.sin(Math.PI*ciclo)**2;
   const paso=(Math.floor(avance)+suave(ciclo))*.5;
-  const dist=.28+Math.min(1.57,d*.55)*paso,orilla=1.16+.19*paso;
+  // Las linternas de Kasuga están a 1,85 del eje. Dejar libre también
+  // la primera casilla. Sólo importa la pendiente del tramo que pisa.
+  const alto=Math.abs(a.y-b.y)>.65;
+  const dist=1.26+Math.min(alto?.87:1.37,d-2.49)*paso,orilla=(q.lado||1)*(.47-.1*paso);
   const x=a.x+ux*dist+uz*orilla,z=a.z+uz*dist-ux*orilla,y=H(x,z);
   if(!Number.isFinite(y)||Math.abs(y-a.y)>.57){D.g.visible=false;return;}
   D.g.visible=true;
   const saludo=suave((t-1.52)/.46)-suave((t-2.14)/.58);
   const respira=Math.sin(2.65*t);
   D.g.position.set(x,y+.23*aire,z);
-  D.g.rotation.set(-.115*Math.sin(tau*ciclo),rumbo-1.93*suave((t-1.08)/.6),0,'YXZ');
+  const vuelta=suave((t-.85)/.64);
+  D.g.rotation.set(-.115*Math.sin(tau*ciclo),rumbo-(q.lado||1)*2.52*vuelta,.075*Math.sin(Math.PI*vuelta),'YXZ');
   const sc=D.s*suave(t/.28);
   D.g.scale.set(sc,sc*(1+.011*respira-.033*saludo),sc);
   D.u.uBow.value=.54*saludo-.12*aire+.047*respira;
-  D.u.uYaw.value=-.33*suave((t-1.22)/.4)+.16*Math.sin(t*1.59);
+  D.u.uYaw.value=-(q.lado||1)*.44*suave((t-.71)/.5)+.12*Math.sin(t*1.59);
   D.u.uTilt.value=.13*Math.sin(2*t)*suave((t-1.3)/.55);
   D.u.uTail.value=.32*Math.sin(t*16)*(.34+aire+.51*saludo);
 }

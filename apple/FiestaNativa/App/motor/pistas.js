@@ -171,7 +171,7 @@ taiko|Golpea {A}|Drum {A}
 caballitos|Galopa {LR}|Gallop {LR}
 linternas|Sigue la sombra {P}|Follow shadows {P}
 memoria|Mira el orden|Watch the order
-sumo|Acércate {P}|Move close {P}
+sumo|Empuja {A}|Push {A}
 nubes|Gira {LR}|Steer {LR}
 kane|Sigue tu aro|Watch your ring
 temizu|Vierte {A}|Pour {A}
@@ -192,9 +192,9 @@ onsen|Cuenta los avisos|Count the cues
 pachinko|Suelta {A}|Release {A}
 kusudama|Espera el pase|Wait for the pass
 taru|Salta {A}|Jump {A}
-somen|Fideos a la izquierda|Noodles left
+somen|Fideos ← · Picante →|Noodles ← · Spicy →
 yukigassen|Apunta {B}|Aim {B}
-bola|Acércate {P}|Move close {P}
+bola|Acércate {P} · Impulso {A}|Move close {P} · Dash {A}
 zen|Pinta {P}|Paint {P}
 kasa|Sigue a Tanuki|Follow Tanuki
 gomi|Clasifica {A} {B}|Sort {A} {B}
@@ -240,7 +240,7 @@ sushi|Busca tu pieza|Find yours
 koma|Lanza {LR}|Spin {LR}
 hata|Roja {A} blanca {B}|Red {A} white {B}
 kaze|Sigue la flecha {DP}|Follow arrows {DP}
-zen|Mira los segundos|Check the target
+zen|Pulsa {A} a tiempo|Press {A} on target
 oni|Busca la máscara|Find the mask
 maneki|Elige {DP} {A}|Pick {DP} {A}
 janken|Elige {A} {B} {X}|Pick {A} {B} {X}

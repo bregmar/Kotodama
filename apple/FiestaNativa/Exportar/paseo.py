@@ -147,3 +147,24 @@ editar('fiesta-mecanica',
       fox.rotation.z=-.11*Math.sin(Math.PI*k)**2;
       fox.position.set(nx, at.y, nz);'''),
     ('      fox.rotation.x=0;', '      fox.rotation.x=fox.rotation.z=0;'))
+
+# El anfitrión conserva la sincronización de la voz y la pose de sus gestos.
+editar('tanuki-host',
+    ('let miraAnterior, cambio=-1, direccion=0;', 'const posePaseoTV={};let miraAnterior, cambio=-1, direccion=0;'),
+    ('const t = {}; for (const n in ch) t[n] = 0; t.ps = 1;', 'const t=posePaseoTV;for (const n in ch) t[n]=0;t.ps=1;'),
+    despues('t.hy = yaw * .62; t.ty = yaw * .3; t.hx += pit; }', '''
+    if(firma && expresivo && !C.freeze && !C.gest){
+      const apoyoTV=Math.sin(now*1.23-.51)*(.6+.4*Math.cos(now*.83));
+      t.tz+=.022*apoyoTV-.036*t.ty;
+      t.cy-=.12*t.ty+.9*t.tz;
+      t.cz+=.038*Math.sin(now*1.23-.92)+(C.talk?.024*Math.sin(now*2.7-.58):0);
+    }'''))
+
+# La mascota se inclina por la velocidad real de su compañero, incluso a 60 Hz.
+editar('fiesta-cuentos',
+    ('viaje.dot(derecha)*15', 'viaje.dot(derecha)*.5/Math.max(1/120,t)'),
+    ('viaje.length()*15', 'viaje.length()*.5/Math.max(1/120,t)'),
+    ('rabo.rotation.z=.14+.39*b+.13*marcha;', 'rabo.rotation.z=quieto?.14:.14+.35*sin(ritmo-.4)+.155*marcha+.10*festejo;'),
+    ('ojos.scale.y=quieto?1:1-.94*Math.max(0,1-Math.abs(t%(3.2+.25*k)-1.92)/.106);',
+     '''const parpadoTV=Math.max(0,1-Math.abs(t%(3.2+.25*k)-1.92)/.118);
+    ojos.scale.y=quieto?1:1-.97*parpadoTV*parpadoTV*(3-2*parpadoTV);'''))

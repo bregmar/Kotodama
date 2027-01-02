@@ -184,28 +184,54 @@ const junta=o=>{ if(!o.visible)return; if(o.isMesh&&!o.userData.noDibujar){if(pr
 // ---------- lista permanente de la escena que se ve ----------
 // Cada malla de la escena principal tiene su renglón fijo. Por cuadro solo se tocan: lo que se movió, lo que cambia de color o de trazo, y una octava parte de repaso.
 var FILAS=[],LIBRES=[],NF=0,NUF=0,CAL=[]; const TF=2400,TU=14000;
-const suelta=f=>{if(!f||f.k<0)return;LISTA[f.k*PASO+37]=0;FILAS[f.k]=null;LIBRES.push(f.k);f.k=-1};
+// El índice vive lo que la escena. Cada baja rellena el hueco con la última
+// fila del mismo material. No recorrer todas las mallas en mitad del paseo.
+const porMaterialTV=new Map(), MATS=[];
+const separaTV=f=>{
+  const grupo=f.grupoTV;
+  if(!grupo)return;
+  const filas=grupo.filas,ultima=filas.pop();
+  if(ultima!==f){filas[f.indiceTV]=ultima;ultima.indiceTV=f.indiceTV}
+  f.grupoTV=null;f.indiceTV=-1;
+  if(filas.length)return;
+  porMaterialTV.delete(grupo.mat);
+  const cola=MATS.pop();
+  if(cola!==grupo){MATS[grupo.i]=cola;cola.i=grupo.i}
+};
+const vinculaTV=(f,m)=>{
+  if(f.grupoTV&&f.grupoTV.mat===m)return;
+  separaTV(f);
+  if(!m)return;
+  let g=porMaterialTV.get(m);
+  if(!g){
+    g={mat:m,i:MATS.length,filas:[],valor:firma(m)};
+    porMaterialTV.set(m,g);MATS.push(g);
+  }
+  f.grupoTV=g;f.indiceTV=g.filas.length;g.filas.push(f);
+};
+const suelta=f=>{if(!f||f.k<0)return;separaTV(f);LISTA[f.k*PASO+37]=0;FILAS[f.k]=null;LIBRES.push(f.k);f.k=-1};
 const quitaRama=o=>{o._pe=null;if(o._fi!==null){for(const f of o._fi)suelta(f);o._fi=null}const h=o.children;for(let i=0;i<h.length;i++)if(h[i]._pe!==null)quitaRama(h[i])};
 const sitio=()=>LIBRES.length?LIBRES.pop():NF<TF?NF++:-1;
 const ponRama=(o,ve)=>{ o._pe=ESC; ve=ve&&o._vi; o._ve=ve; if(o._fi===null&&(o.isMesh&&!o.userData.noDibujar||o.isSprite||o.isPoints||o.isLine))o._fi=[]; if(o._fi!==null)enlista(o); const h=o.children;for(let i=0;i<h.length;i++)ponRama(h[i],ve) };
-const enlista=o=>{ const m=o.material,g=o.geometry; if(!o._ve||!m||(o.isMesh||o.isLine)&&!(g&&g.attributes.position)){for(const f of o._fi)LISTA[f.k*PASO+37]=0,f.on=false;return}
+const enlista=o=>{ const m=o.material,g=o.geometry; if(!o._ve||!m||(o.isMesh||o.isLine)&&!(g&&g.attributes.position)){for(const f of o._fi){LISTA[f.k*PASO+37]=0;f.on=false;separaTV(f)}return}
   const n=Array.isArray(m)?g.groups.length:1; while(o._fi.length>n)suelta(o._fi.pop()); while(o._fi.length<n){const k=sitio();if(k<0){ESC=null;return}const f={k,o,on:false,nu:-1,nt:0,cal:0,rep:0};FILAS[k]=f;o._fi.push(f)}
   for(const f of o._fi){f.on=true;f.rep=0;calienta(f,3)} };
 const calienta=(f,n)=>{if(f.cal<CUA)CAL.push(f);if(f.cal<CUA+n)f.cal=CUA+n};
 // Llena un renglón entero y dice si algo cambió desde la vez pasada.
-const llena=(f,i)=>{ const o=f.o,g=o.geometry,l=f.k*PASO; let m=o.material,e=null,ini=0,n=0,tipo=0; if(Array.isArray(m)){const q=g.groups[i];if(!q){LISTA[l+37]=0;return false}m=m[q.materialIndex];e=geo(g);ini=q.start;n=q.count}else if(o.isSprite){n=6;tipo=1}else{e=geo(g);if(o.isPoints){tipo=2;n=g.attributes.position.count}else{if(o.isLine)tipo=o.isLineSegments?5:4;const d=g.drawRange;ini=d.start;n=Math.min(e.n-ini,d.count)}}
+const llena=(f,i)=>{ const o=f.o,g=o.geometry,l=f.k*PASO; let m=o.material,e=null,ini=0,n=0,tipo=0; if(Array.isArray(m)){const q=g.groups[i];if(!q){separaTV(f);LISTA[l+37]=0;return false}m=m[q.materialIndex];e=geo(g);ini=q.start;n=q.count}else if(o.isSprite){n=6;tipo=1}else{e=geo(g);if(o.isPoints){tipo=2;n=g.attributes.position.count}else{if(o.isLine)tipo=o.isLineSegments?5:4;const d=g.drawRange;ini=d.start;n=Math.min(e.n-ini,d.count)}}
+  vinculaTV(f,m);
   if(!m||m.visible===false||!(n>0)){LISTA[l+37]=0;f.L=null;return true}
   const nl=NL,nu=NU,ve=e?e.v:0; NL=f.k; NU=f.nu>=0?f.nu:NUF; f.uf=0; const u0=NU; meteTodo(o,m,e,ini,n,tipo,f); const us=NU-u0; NL=nl;
   if(us>0){if(f.nu<0){f.nu=u0;f.nt=us;NUF=u0+us}else if(us>f.nt){NU=nu;f.nu=-1;f.nt=0;if(NUF+us>TU-600){ESC=null;return true}return llena(f,i)}} NU=nu; if(NUF>TU-600)ESC=null;
   if(tipo===1&&!m.isShaderMaterial){LISTA[l+38]=m.rotation||0;LISTA[l+6]=o.center.x;LISTA[l+31]=o.center.y}else if(tipo===1)LISTA[l+38]=m.rotation||0;
-  f.m=m;f.c=m.map&&m.map.image&&m.map.image._c?m.map:null; const c=cambioFilaTV(f,l,true)||f.ve!==ve;
+  f.c=m.map&&m.map.image&&m.map.image._c?m.map:null; const c=cambioFilaTV(f,l,true)||f.ve!==ve;
   f.ve=ve;
   return c;
 };
 // Lo que siempre se mira en cada cuadro: copias, huesos, trazos vivos, lienzos y uniformes que se mueven.
 const vivo=f=>f.o.isInstancedMesh||f.o.isSkinnedMesh||f.c||f.uv&&f.uv.length&&f.p||f.tv&&f.tv.length&&f.p||f.siempre||propio(f.o,'onBeforeRender');
-const repone=s=>{ if(repone.v)quitaRama(repone.v);repone.v=s; FILAS=[];LIBRES=[];NF=0;NUF=0;CAL=[];ALTAS=[];BAJAS=[];VISTAS=[];MOV=[];MATS=null;VIV=[];PSU=-1;ESC=s; ponRama(s,true); for(const f of FILAS)if(f&&f.on){const e=f.o.matrixWorld.elements;LISTA.set(e,f.k*PASO+8)} };
-let MATS=null,MATN=0,VIV=[],PSU=-1; const firma=m=>{const c=m.color,e=m.emissive,t=m.map;let v=m.opacity*1.13+(m.visible?0:91);if(c)v+=c.r*3.31+c.g*7.73+c.b*13.17;if(e)v+=(e.r*17.3+e.g*23.9+e.b*31.7)*(m.emissiveIntensity||0);if(t)v+=t.id*101+t.offset.x*41.3+t.offset.y*47.9+t.repeat.x*53.1;return v};
+const repone=s=>{ if(repone.v)quitaRama(repone.v);repone.v=s; FILAS=[];LIBRES=[];NF=0;NUF=0;CAL=[];ALTAS=[];BAJAS=[];VISTAS=[];MOV=[];MATS.length=0;porMaterialTV.clear();VIV=[];PSU=-1;ESC=s; ponRama(s,true); for(const f of FILAS)if(f&&f.on){const e=f.o.matrixWorld.elements;LISTA.set(e,f.k*PASO+8)} };
+let VIV=[],PSU=-1; const firma=m=>{const c=m.color,e=m.emissive,t=m.map;let v=m.opacity*1.13+(m.visible?0:91);if(c)v+=c.r*3.31+c.g*7.73+c.b*13.17;if(e)v+=(e.r*17.3+e.g*23.9+e.b*31.7)*(m.emissiveIntensity||0);if(t)v+=t.id*101+t.offset.x*41.3+t.offset.y*47.9+t.repeat.x*53.1;return v};
 const visto=o=>{while(o){if(!o._vi)return false;if(o===ESC)return true;o=o.parent}return false};
 const aplica=(f,b)=>{ const o=f.o; if(f.c)tex(f.c); if(o.isInstancedMesh){LISTA[b+7]=copiasDe(o);LISTA[b+37]=o.count} if(f.p){OBJ=o;const U=f.nu*4,V=f.uv,w=f.w;for(let i=0;i<V.length;i++){const x=w.uniforms[V[i].n];if(x&&x.value!=null){if(V[i].a)ponLista(U+V[i].sl*4,V[i],x.value);else pon1(U+V[i].sl*4,x.value)}}for(let i=0;i<f.tv.length;i++){const x=w.uniforms[f.p.tex[f.tv[i]]]?.value;if(x)TUS[f.nu+f.tv[i]]=tex(x)}if(o.isSkinnedMesh)LISTA[b+24]=huesos(o)} };
 const usaIdos=f=>{if(IDOS.has(LISTA[f.k*PASO+4])||f.x&&(IDOS.has(f.x[0])||IDOS.has(f.x[1])))return true;if(f.p&&f.nu>=0)for(let k=0;k<f.p.tex.length;k++)if(IDOS.has(TUS[f.nu+k]))return true;return false};
@@ -215,8 +241,12 @@ const permanente=s=>{ if(ESC!==s){if(repone.mal===s)return;if(ESC===null&&repone
   // renglones calientes: enteros
   if(CAL.length){const C=CAL;CAL=[];for(const f of C){if(f.k<0||!f.on)continue;rehace(f);if(f.cal>CUA)CAL.push(f)}}
   // materiales: una firma corta por cuadro avisa si uno empezó a cambiar
-  if(CUA-MATN>30||MATS===null){MATN=CUA;const M=new Map();for(const f of FILAS)if(f&&f.on&&f.m){let q=M.get(f.m);if(!q)M.set(f.m,q=[]);q.push(f)}MATS=[...M];for(const x of MATS)if(x[0]._fm===undefined)x[0]._fm=firma(x[0])}
-  for(let i=CUA&1;i<MATS.length;i+=2){const m=MATS[i][0],v=firma(m);if(v!==m._fm){m._fm=v;for(const f of MATS[i][1])if(f.on)calienta(f,2)}}
+  for(let i=CUA&1;i<MATS.length;i+=2){
+    const grupo=MATS[i],v=firma(grupo.mat);
+    if(v===grupo.valor)continue;
+    grupo.valor=v;
+    for(const f of grupo.filas)if(f.on)calienta(f,2)
+  }
   // las que siempre se miran van en su propia lista; de las demás, un turno de repaso
   const F=FILAS,n=NF,toca=f=>(f.p?(f.k+CUA&15):(f.k+CUA&63))===0;
   // imagen desechada: solo se rehacen ya los renglones que la usan (rehacerlos todos paraba 0,1-0,2 s al salir una ventana); los demás, en su turno

@@ -78,3 +78,37 @@ if(!process.argv[2]){
   assert.equal(datos.posterior.filas,0);
   assert.equal(datos.posterior.datos,42*2*2*3);
 }
+
+// El índice no debe retener materiales de las escenas que ya salieron.
+if(!process.argv[2]){
+  const inicio=fuente.indexOf('const porMaterialTV='),fin=fuente.indexOf('const suelta=',inicio);
+  const caso=Function('assert',fuente.slice(inicio,fin)+`
+    const firma=m=>m.id;
+    const filas=Array.from({length:4000},()=>({})),materiales=Array.from({length:620},(_,id)=>({id}));
+    let cambios=0;
+    for(let vuelta=0;vuelta<30;vuelta++){
+      for(let i=0;i<filas.length;i++){
+        const f=filas[i],m=materiales[(i*17+vuelta)%materiales.length];
+        if((vuelta+i)%5===0)separaTV(f);
+        else {vinculaTV(f,m);vinculaTV(f,m);assert.equal(f.grupoTV.mat,m)}
+        cambios++;
+      }
+      const ids=new Set();
+      assert.equal(MATS.length,porMaterialTV.size);
+      for(const g of MATS){
+        assert.equal(MATS[g.i],g);
+        assert.equal(porMaterialTV.get(g.mat),g);
+        for(let i=0;i<g.filas.length;i++){
+          const f=g.filas[i];
+          assert.equal(f.grupoTV,g);assert.equal(f.indiceTV,i);
+          assert(!ids.has(f));ids.add(f);
+        }
+      }
+      assert.equal(ids.size,3200);
+    }
+    for(const f of filas)separaTV(f);
+    assert.equal(MATS.length,0);assert.equal(porMaterialTV.size,0);
+    return cambios;
+  `);
+  console.log('Índice de materiales ·',caso(assert),'cambios sin duplicados ni referencias retenidas.');
+}
