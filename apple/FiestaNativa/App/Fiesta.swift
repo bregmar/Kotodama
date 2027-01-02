@@ -203,6 +203,14 @@ final class TurnosMetal {
       Bitacora.di("Metal sin terminar durante 30 pulsos, envíos=\(pendientes.count)")
     }
   }
+  // Un retraso normal no cambia el reloj. Si una imagen grande se
+  // atasca, no consumir una tirada ni agotar el tiempo de una prueba
+  // mientras la familia sigue viendo el mismo fotograma.
+  func conservaJugada(_ ahora: Double, pantalla: Int) -> Bool {
+    guard grande, (1...5).contains(pantalla), let inicio = retenidoDesde,
+          ahora - inicio >= 0.15 else { return false }
+    return true
+  }
   func pide(_ ahora: Double) -> Bool {
     guard haySitio() else { repite(ahora); return false }
     return true
@@ -284,7 +292,19 @@ final class Pintor: NSObject {
     if Ajustes.lee() { interfaz(m) }
     // Actualizar la señal cada pulso. Nunca depender de un resultado
     // anterior de JavaScript para volver a intentar el dibujo.
-    m.med[6] = !turnos.haySitio() ? 1 : 0
+    let disponible = turnos.haySitio()
+    m.med[6] = disponible ? 0 : 1
+    if !disponible && turnos.conservaJugada(ya, pantalla: Int(m.med[3])) {
+      // El siguiente pulso vuelve a comprobar la entrega. Se descarta
+      // sólo el tiempo que no vimos, sin compensarlo de golpe al volver.
+      m.atiende()
+      m.med[4] = 1
+      turnos.repite(ya)
+      Ritmo.uno.repetida = true
+      calidad.repetida()
+      costoGPU = max(costoGPU, periodo * 2)
+      return
+    }
     let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if m.med[5] == 0 { m.subeTexturas() }; if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
     let omitido = m.med[5] == 1
     if P.isEmpty && !omitido { costoGPU = 0; finRepeticion(ya); return }

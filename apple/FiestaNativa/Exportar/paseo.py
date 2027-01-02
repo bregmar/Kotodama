@@ -739,3 +739,49 @@ editar('fiesta',
       }
     }
 """))
+
+# El pecho también participa en la acción. El puño se queda recogido hasta
+# la salida, sin volver a bajar a mitad del salto. No se escala ningún hueso.
+editar('fiesta-anim',
+    ('-63 - 6 * carga + 9*recogeTV + (120 + ajuste[0]) * alto',
+     '-63 + 11*recogeTV + (130 + .45*ajuste[0]) * alto'),
+    ('-56 + 96 * carga * (1 - sube) + (dos?7:16)*pliegaTV + (116 + ajuste[1]) * alto',
+     '-56 + (103*curva(0,.26)+(dos?11:19)*pliegaTV)*(1-sube) + (132+.40*ajuste[1])*alto'),
+    ('27 + 46 * carga * (1 - sube) - 8*recogeTV + (pega ? 14 + ajuste[2] : 30) * alto',
+     '27 + 33*curva(0,.26)*(1-sube) + (pega ? 7+.38*ajuste[2] : 30)*alto'),
+    ('slerp(P0[s + h], calma[j]);', "slerp(P0[s + h], name==='golpe'&&calma[j]<.5 ? .53*calma[j] : calma[j]);"))
+editar('fiesta-hakuryu', antes('W[0].copy(head); if (SOL',' g.userData.hocicoTV=W[0];'))
+editar('fiesta',
+    antes("    if (rest.accion && b.name === 'Hips')", """    if (rest.golpeTV && b.name === 'Spine') peso *= 1 - .95*rest.golpeTV;
+"""),
+    antes('    rest.accion = Math.min(1, accion);',"""    rest.golpeTV=active.has(acts.golpe)?acts.golpe.getEffectiveWeight():0;
+"""),
+    ('rest.accion = deAccion.has(a) ? 1 : 0; relax', "rest.golpeTV=a===acts.golpe?1:0; rest.accion = deAccion.has(a) ? 1 : 0; relax"),
+    ('if(puno&&!st.neo&&!st.ahorro&&!st.rescate&&!st.lk?.bajoPresion?.()){',"""die.userData.impactoTV=null;
+    if(!reducido&&!st.neo&&!st.ahorro&&!st.rescate&&!st.lk?.bajoPresion?.()){"""),
+    ("if(puntoTV)J?.stars?.(puntoTV.clone(),4,['#fffaca',COLS[i]]);", """if(puntoTV){
+        die.userData.impactoTV=puntoTV;
+        GP?.ascensoTV?.(st,o.userData.nudillosTV.a,puntoTV,COLS[i]);
+      }"""))
+editar('fiesta-dados',
+    ('const toque = at.clone(); toque.y -= .52;', 'const toque = die.userData.impactoTV || at.clone(); if(!die.userData.impactoTV)toque.y-=.52;'))
+# Tres pinceladas proyectadas en el plano de cámara. Reutilizan el lote
+# del destello del dado y las coordenadas del nudillo de esta tirada.
+editar('fiesta-golpe', antes('P.rayos = ', """P.ascensoTV=(st,mano,destino,tinte)=>{
+  if(!st.cam||st.dead||calma())return;
+  const l=poner(st),lo=l.ray,q=st.cam.quaternion;
+  l.der.set(1,0,0).applyQuaternion(q);l.arr.set(0,1,0).applyQuaternion(q);
+  const dx=destino.x-mano.x,dy=destino.y-mano.y,dz=destino.z-mano.z;
+  const x=l.der.x*dx+l.der.y*dy+l.der.z*dz,y=l.arr.x*dx+l.arr.y*dy+l.arr.z*dz;
+  const len=Math.hypot(x,y);
+  if(!(len>.06&&len<1.65&&y>0))return;
+  for(let k=-1;k<=1;k++){
+    const p=nueva(lo),desvio=k*.055;
+    p.a=Math.atan2(y,x)+k*.088;p.d=k?.146:.19;p.w=k?.12:.205;p.s=len*(k?.96:1.13);
+    p.x=mano.x+.5*dx+desvio*l.der.x;p.y=mano.y+.5*dy+desvio*l.der.y;p.z=mano.z+.5*dz+desvio*l.der.z;
+    p.vx=dx*3;p.vy=dy*3;p.vz=dz*3;
+    lo.m.setColorAt(p.i,l.c.set(k<0?tinte:k?'#ffbf45':'#fffbd7'));
+  }
+  lo.m.instanceColor.needsUpdate=true;lo.m.visible=true;
+};
+"""))

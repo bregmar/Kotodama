@@ -281,10 +281,12 @@ C.puno=(g,H,die)=>{
     u.nudillosTV={izq,der,a:new H.Vector3(),b:new H.Vector3(),v:new H.Vector3()};
   }
   const {izq,der,a,b,v}=u.nudillosTV;
-  if(!izq||!der)return;
-  izq.getWorldPosition(a);der.getWorldPosition(b);
-  const arriba=a.y>b.y?a:b;
-  if(arriba.y<g.position.y+.54*(u.h||1.4))return;
+  if(izq&&der){
+    izq.getWorldPosition(a);der.getWorldPosition(b);
+    if(b.y>a.y)a.copy(b);
+  }else if(u.hocicoTV)a.copy(u.hocicoTV);
+  else return;
+  const arriba=a;
   const p=die.position;
   v.set(p.x+Math.max(-.39,Math.min(.39,arriba.x-p.x)),p.y-.54,p.z+Math.max(-.39,Math.min(.39,arriba.z-p.z)));
   return v;

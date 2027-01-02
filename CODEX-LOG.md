@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-02 · Apple TV · Puño, pecho y protección del tiempo visible
+
+En #1127 el brazo acompaña al pecho hasta el contacto y el haz procede de la mano del actor. Comprobación en 20, 30 y 60 Hz, además del recorrido de reparto. Pasó revisa.sh con 241 guiones. Una tirada en Chūreitō siguió avanzando sin imágenes en el simulador. Se protegen las reglas y los temporizadores ante una espera larga de la pantalla principal, atendiendo entradas y sin liberar la superficie en uso. Repetir los 11 recorridos sin relajar el umbral real. Pendiente ensamblar las voces al terminar.
+
 ## 2027-01-02 · Apple TV · Separar la simulación y la entrega de imágenes
 
 Los cierres de las tandas en el simulador estuvieron precedidos por imágenes retenidas en otros títulos. Los pasos intermedios ya no solicitan listas de pantalla en el ensayo rápido. Al saturarse Metal también se respetan los límites de envío en las cámaras partidas, manteniendo las capturas independientes. El repaso comprueba que sigan apareciendo imágenes entre juegos. Pendiente el nuevo ensayo de las dos tandas.

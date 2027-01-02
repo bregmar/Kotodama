@@ -110,7 +110,7 @@ function actor(h=2){
     const b=nodo(tronco,.26*s,.39,0);brazo.push(b);
     const manga=malla(b,new T.CylinderGeometry(.12,.177,.34,16),rojo,0,-.12,0);
     malla(b,new T.CylinderGeometry(.174,.18,.053,16),oro,0,-.274,0);
-    oval(b,blanco,0,-.343,.025,.117,.122,.108);
+    oval(b,blanco,0,-.343,.025,.117,.122,.108).name=s<0?'RightHand':'LeftHand';
     oval(b,blanco,-s*.089,-.33,.08,.052,.066,.052);
     const p=nodo(base,.168*s,.32,0);pierna.push(p);
     oval(p,oscuro,0,-.079,0,.146,.196,.144);

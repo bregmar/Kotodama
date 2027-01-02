@@ -115,6 +115,32 @@ function examinar(g,id){
   if(id==='tengu'||id==='grulla'||id==='fenix')assert(alza>.04,id+' sin sustentación');
   if(id==='zumian'||id==='inoshishi')assert(cadera>.006,id+' sin transferencia de peso');
   console.log(id,huesos.length,'huesos · pecho, vuelo, cadera',...[inercia,alza,cadera].map(x=>x.toFixed(3)));
+  // La altura se recorre sin estirar la malla. El trazo sale de la mano
+  // más alta o del hocico del dragón articulado y acaba bajo el dado.
+  const die={position:original.clone()};
+  die.position.y+=3.6;
+  u.ride=null;
+  for(const hz of [20,30,60]){
+    g.position.copy(original);
+    const puno=u.golpe?.(0);
+    const n=Math.ceil(hz*.417);
+    for(let i=0;i<=n;i++){
+      const t=.417*i/n,k=Math.max(0,(t-.227)/.19);
+      if(puno)u.golpe(t<.227?.3*t/.227:.30+.25*k);
+      g.position.y=original.y+(2.7-(u.h||1.42)+(puno?.16:0))*k*(1.45-.45*k);
+      tick(1/hz);
+      for(const [b,escala] of huesos){
+        assert(b.scale.distanceToSquared(escala)<1e-6,id+' escala al golpear '+b.name);
+        assert(Math.abs(b.quaternion.lengthSq()-1)<.001,id+' flexión '+b.name);
+      }
+    }
+    g.updateMatrixWorld(true);
+    const p=G.FZ_CRONICA_TV.puno(g,ctx.THREE,die);
+    assert(p&&Math.abs(die.position.y-p.y-.54)<.001,id+' sin contacto');
+    const dif=p.distanceTo(u.nudillosTV.a);
+    assert(dif<1.75,id+' contacto lejano '+dif);
+    if(puno)u.golpe();
+  }
   g.position.copy(original);
 }
 async function main(){

@@ -38,6 +38,26 @@ for j in 1...100 {
   _ = lento.corta(base+10)
 }
 print("100 retenciones de 600 pulsos, una ayuda por envío sin adelantar la entrega.")
+// Mantener el reloj del juego al día con una demora corta o una capa
+// pequeña. Retenerlo sólo durante un atasco de la imagen principal.
+for pantalla in 0...7 {
+  for grande in [true,false] {
+    let m = TurnosMetal()
+    var lista = false
+    m.enviado(pantalla: grande) { lista }
+    m.repite(1)
+    precondition(!m.conservaJugada(1.14,pantalla: pantalla))
+    for i in 0..<600 {
+      let t = 1.16 + Double(i)/30
+      precondition(m.conservaJugada(t,pantalla: pantalla) == (grande && (1...5).contains(pantalla)))
+      m.repite(t)
+    }
+    lista = true
+    precondition(m.haySitio())
+    precondition(!m.conservaJugada(22,pantalla: pantalla))
+  }
+}
+print("Reloj y tiradas protegidos durante 16 retenciones, también con capas pequeñas.")
 let atraso = TurnosMetal()
 for i in 1...100 {
   var completo = false
