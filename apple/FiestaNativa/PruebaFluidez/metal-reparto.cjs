@@ -1,5 +1,6 @@
 // Ensayo opcional desde la raíz. Con el directorio de juego de revisa.sh,
-// ejecutar python3 apple/FiestaNativa/Exportar/une.py DIR todo.js y después, desde la raíz,
+// incluir el paso de portada.py de revisa.sh para el actor de Kabuki.
+// Ejecutar python3 apple/FiestaNativa/Exportar/une.py DIR todo.js y después, desde la raíz,
 // node apple/FiestaNativa/PruebaFluidez/metal-reparto.cjs DIR 0 todo.js
 // Cambiar el grupo entre 0 y 5. No mide FPS. Verifica materiales reales
 // antes de compilar con Xcode. Las imágenes y llamadas nativas se simulan.
@@ -12,7 +13,7 @@ const lotes=[
   [2,'inoshishi','komaa','komaun','tengu'],
   [3,'fenix','grulla','monje','geisha'],
   [4,'tanuki','hakuryu','buda','abuelo'],
-  [6,'mono','yukata','shafu','komaa'],
+  [6,'mono','yukata','shafu','kabukimaru'],
   [7,'samurai','raijin','ryu','kitsune']
 ];
 const dir=path.resolve(process.argv[2]), [bi,...equipo]=lotes[Number(process.argv[3])];
