@@ -9,7 +9,7 @@ vm.runInThisContext(voz);
 const T=global.tomaPrueba;
 let frases=0,poses=0;
 for(const idioma of ['es','en'])for(const id of K.VOZ.PJS){
-  const carpeta=path.join(__dirname,'../../../snd/voces4'+(idioma==='es'?'-es':''),id);
+  const carpeta=path.join(__dirname,'../../../snd/voces5'+(idioma==='es'?'-es':''),id);
   for(const mp3 of fs.readdirSync(carpeta).filter(f=>f.endsWith('.mp3'))){
     const k=idioma+'/'+id+'/'+mp3.slice(0,-4),fila=T.tomasTV[k];
     assert(fila,k);

@@ -1,5 +1,9 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-02 · Apple TV · Voces propias y boca de cada toma
+
+Rama `claude/project-thread-l3n4dn`, sobre #1127. Solo tvOS; la web sigue con snd/voces4. snd/voces5 y voces5-es: risa, grito propio, tirada y remontada de los 18, Kabukimaru con voz y 31 tomas propias (ya no usa la de Samurái), Tanuki y presentador, y 34 frases sosas sustituidas. El «Ka-ka-ka» de Tengu se conserva. Exportar/voces-tv.py (después de salon.py en juego.sh) cambia la carpeta, conecta los momentos nuevos y quita las velocidades fijas de los diálogos. Exportar/diccion5.py mide la boca de las 1 556 tomas sobre el mp3 final. Detalle y cobertura en tools/voces5/LEEME.md. Pasaron revisa.sh con PruebaGuardado/voces5.cjs y salon-tv.cjs sobre voces5. Falta oír en el Apple TV físico la latencia de boca, el volumen y el ritmo, y decidir dónde hablan Tanuki y el presentador con sus tomas nuevas. Sin TestFlight.
+
 ## 2027-01-02 · Apple TV · Jinrikisha, nido y postales
 
 Solo tvOS en #1127. El conductor adapta su clip sin reiniciarlo y la rodadura sigue la marcha. El efecto original sintético de madera de Exportar/arte/jinrikisha.mp3 se creó con Sound para este cambio, se filtró y se exportó a mono. No cambia el banco de voces. Los huevos ya no se entregan al empezar. Tanuki vende uno por viajero, por una moneda, con apertura en la ronda siguiente y dos ayudas separadas por una ronda de descanso. Se conserva la fecha y energía de partidas anteriores. Postales prepara los grises en el Mac. La campaña decide el orden y desbloqueo.
