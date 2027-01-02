@@ -23,7 +23,7 @@ for(const pj of Object.keys(l.andares)){
 }
 const vec=()=>({set(x,y,z){Object.assign(this,{x,y,z})},setScalar(x){this.esc=x}});
 const g={position:vec(),scale:vec(),rotation:vec()};
-const guia={s:.93,g,u:{uTail:{},uTilt:{},uBow:{},uYaw:{}}};
+const guia={s:.93,g,u:{uTail:{},uTilt:{},uBow:{},uYaw:{},cvPaso:{value:[0,0,0,0]}}};
 require(path.resolve(process.argv[2],'three.js'));
 const st={sikaTV:{guia,H:()=>0},s:new THREE.Scene(),upd:[]},s={board:st.s,st,pts:[{x:0,y:0,z:0},{x:0,y:0,z:4}]};
 K.games.FZ_VERBENA={tema:()=>[0,0,0,0xffeeaa]};
@@ -84,3 +84,49 @@ for(const rev of [false,true])for(const senbei of [false,true]){
 }
 assert(ensayos>=15);
 console.log('Nara ·',ensayos,'indicaciones sobre el terreno, en ambos sentidos, con y sin galletas');
+
+for(const k of [0,.25,.5,.75,1]){
+  p.patas(guia,k);
+  const [x,z]=guia.u.cvPaso.value;
+  assert(Math.max(Math.abs(x),Math.abs(z))<.5);
+  if(k===0||k===1)assert(!x&&!z);
+  if(k===.5)assert(x>0&&z<0);
+}
+
+// El mono sólo debe tocar el suelo en los dos extremos de cada salto,
+// también si la víctima y quien recibe las monedas comparten espacio.
+async function probarMono(){
+  G.FZ_BOARDS=['sensoji','chureito','katsuoji'].map(id=>({id,rules:[]}));
+  require(path.resolve(process.argv[2],'fiesta-scene.js'));
+  const v=(...xyz)=>new THREE.Vector3(...xyz);
+  const objeto=x=>{const o=new THREE.Group();o.position.set(x,0,0);return o};
+  for(const hz of [20,30,60])for(const lejos of [0,14])for(const reducido of [false,true]){
+    localStorage.kFzCam=reducido?'0':'1';
+    const mono=objeto(0),ruta=[],pl=[{f:0,obj:objeto(lejos)},{f:23,obj:objeto(0)}];
+    const saltos=[];
+    mono.userData.act=nombre=>{if(nombre==='jump')saltos.push(nombre)};
+    G.FZ_GENTE={load:async()=>mono};
+    const st={s:new THREE.Scene(),look(pt){assert(pt.toArray().every(Number.isFinite))},
+      async tween(ms,fn,ease){
+        const cuadros=Math.ceil(ms*hz/1000);
+        let distancia=-1;
+        for(let i=0;i<=cuadros;i++){
+          fn(ease(i/cuadros));
+          const m=mono.position;
+          assert(m.y>=0 && mono.quaternion.toArray().every(Number.isFinite));
+          if(!i)ruta.push(m.clone());
+          const d=Math.hypot(m.x-ruta.at(-1).x,m.z-ruta.at(-1).z);
+          assert(d>=distancia-.00001);distancia=d;
+        }
+        ruta.push(mono.position.clone());
+      }};
+    const A={S:{pl,st},banner:async()=>{},sleep:async()=>{},act(){},addF(i,n){pl[i].f+=n}};
+    await G.FZ_SCENE.katsuoji.event(0,A,{ev:'monkey'});
+    assert.equal(saltos.length,reducido?0:3);
+    assert.equal(mono.parent,null);assert.deepEqual(pl.map(p=>p.f),[6,17]);
+    assert.equal(ruta.length,6);assert(ruta[1].distanceTo(v(.8,0,.6))<.0001);
+    assert(ruta[3].distanceTo(v(lejos+.8,0,.6))<.0001);
+  }
+  console.log('Minoh · 36 saltos con y sin movimiento reducido a 20, 30 y 60 Hz.');
+}
+probarMono().catch(e=>{console.error(e);process.exitCode=1});

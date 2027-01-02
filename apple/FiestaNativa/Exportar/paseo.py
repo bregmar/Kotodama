@@ -168,3 +168,159 @@ editar('fiesta-cuentos',
     ('ojos.scale.y=quieto?1:1-.94*Math.max(0,1-Math.abs(t%(3.2+.25*k)-1.92)/.106);',
      '''const parpadoTV=Math.max(0,1-Math.abs(t%(3.2+.25*k)-1.92)/.118);
     ojos.scale.y=quieto?1:1-.97*parpadoTV*parpadoTV*(3-2*parpadoTV);'''))
+
+# Viajeros de los eventos. Los tiempos de las pruebas, los premios y los
+# destinos siguen bajo el control del tablero. El cambio es sólo de pose.
+editar('fiesta-scene',
+    ('if (m3) mk.userData.act(\'jump\', 1); const q = S.pl[v].obj.position,',
+     'const q = S.pl[v].obj.position,'),
+    (('const jump = (a, b, ms, h) => st.tween(ms, (k) => { mk.position.lerpVectors',
+      '  await jump(from, q.clone()'),
+     '''const mirarTV=from.clone(),quietoTV=!G.FZ_PASEO?.activo();
+  const jump=(a,b,ms,h)=>{
+    const inicial=mk.rotation.y,dx=b.x-a.x,dz=b.z-a.z;
+    const rumbo=Math.atan2(dx,dz),delta=rumbo-inicial;
+    const giro=Math.atan2(Math.sin(delta),Math.cos(delta));
+    const dur=quietoTV?Math.min(470,ms):ms;
+    if(m3&&!quietoTV)mk.userData.act('jump',dur/1000);
+    return st.tween(dur,k=>{
+      // Despegar después del giro. Al llegar se apoya antes de saludar.
+      const u=Math.max(0,Math.min(1,(k-.13)/.73)),env=4*u*(1-u);
+      const foco=k*k*(3-2*k),suelo=1-env,ara=Math.min(1,k/.24);
+      mk.position.lerpVectors(a,b,quietoTV?foco:u);
+      mk.position.y+=quietoTV?0:h*env;
+      mk.rotation.y=inicial+giro*ara*ara*(3-2*ara);
+      mk.rotation.x=quietoTV?0:.145*env*(2*u-1)+.077*suelo*Math.sin(k*Math.PI*3);
+      mk.rotation.z=quietoTV?0:-.05*env*Math.sin(giro);
+      mirarTV.lerpVectors(a,b,foco);
+      mirarTV.y+=quietoTV?0:.36*h*Math.sin(Math.PI*k)**2;
+      st.look(mirarTV,10,7);
+    },u=>u);
+  };
+'''))
+editar('fiesta-lago',
+    ('const salto=suave?1:Math.sin(pi*k),lado=.64+salto*.91;',
+     'const salto=suave?1:4*k*(1-k),lado=.64+salto*.91;'),
+    ('pez.children[1].rotation.y=suave?0:.45*Math.sin(k*pi*6);',
+     'pez.children[1].rotation.y=suave?0:(.46-.27*salto)*Math.sin(k*pi*6-.73);'),
+    ('const q=peces[j],angulo=j*2*pi/3+t*1.47,dist=3.27-1.69*giro;',
+     '''const q=peces[j],braceo=t*(7.4+.53*j)+j;
+      const angulo=j*2*pi/3+t*1.47+.046*Math.sin(braceo*.45),dist=3.27-1.69*giro;'''),
+    ('q.children[1].rotation.y=.49*Math.sin(8*t+j);',
+     'q.children[1].rotation.y=(.36+.115*Math.cos(2*pi*u))*Math.sin(braceo-.57);'))
+editar('fiesta-horizonte',
+    ('b.cola.rotation.z=.25+.38*sin(reloj*1.65);',
+     '''b.cola.rotation.z=.25+.33*sin(reloj*1.65-.79);
+        b.cola.rotation.y=.068*sin(reloj*.96-.52);'''),
+    ('cola.rotation.z=.35*sin(t*2.74)+.25;',
+     '''const impulsoTV=t*2.74+.24*sin(t*1.37);
+      cola.rotation.z=.25+.31*sin(impulsoTV-.69);
+      cola.rotation.y=.068*sin(t*1.55-.92);'''),
+    ('aletas.forEach((f,j)=>f.rotation.x=(j?-1:1)*(.34+.31*sin(t*1.91+j*.55)));',
+     '''for(let j=0;j<2;j++){
+        aletas[j].rotation.x=(j?-1:1)*(.34+.27*sin(t*1.91+j*.26)+.042*cos(impulsoTV));
+      }'''),
+    ('const ala=.32+.62*sin(t*4.4+j*.74);',
+     '''const aleteo=t*4.4+j*.74;
+        const ala=.18+(.46+.24*cos(.97*t+j))*sin(aleteo+.18*cos(aleteo));'''),
+    ('const v=t*3.28+num;', '''const v=t*(3.12+.13*num)+num;
+    const faseTV=t*(11.65+.45*num)+num*.85, apoyoTV=paso*sin(faseTV);'''),
+    ('cabeza.position.y=1.11+.041*sin(v)+.084*paso;',
+     '''raiz.rotation.z=.042*apoyoTV;
+    cabeza.position.y=1.11+.038*sin(v)+paso*(.03+.044*sin(faseTV-.31)**2);'''),
+    ('piernas.forEach((pie,i)=>pie.rotation.x=(i?-1:1)*paso*.96*sin(t*13));',
+     '''for(let i=0;i<piernas.length;i++){
+      const signo=i?-1:1,pie=piernas[i];
+      pie.rotation.x=signo*.69*apoyoTV;
+      pie.position.y=.265+.072*paso*Math.max(0,signo*cos(faseTV))**2;
+    }'''),
+    ('cola.rotation.set(-.34-.28*sin(v),.23*sin(v*.71),-.074+.32*cos(v*.79));',
+     '''cola.rotation.set(-.34-.28*sin(v-.57),.23*sin(v*.71)-.092*apoyoTV,
+      -.074+.32*cos(v*.79)+.108*paso*sin(faseTV-.89));'''))
+editar('fiesta-cielo',
+    ('v.rotation.set(.12,-.45+.57*m,.32);',
+     '''v.rotation.set(.12-.14*sin(PI*m),-.45+.57*m,.21+.11*cos(PI*m));'''),
+    ('alas[0].rotation.x=.56*sin(t*11);',
+     'alas[0].rotation.x=calma?.12:(.61-.26*m)*sin(t*11+.3*sin(PI*m));'))
+editar('fiesta-miyajima',
+    ('g.userData.volar=t=>a.forEach((o,i)=>o.rotation.z=(i?1:-1)*.55*sin(t*4.2));',
+     '''g.userData.volar=t=>{
+    const ciclo=t*4.2, batir=(.41+.135*cos(t*1.25))*sin(ciclo+.21*cos(ciclo));
+    a[0].rotation.z=-batir;a[1].rotation.z=batir;
+    g.rotation.x=.059*sin(ciclo-.87);g.rotation.z=.067*sin(t*1.15);
+  };'''))
+editar('fiesta-mareas',
+    ('cola.rotation.z=.145*sin(t*2.74);','cola.rotation.z=.145*sin(t*2.74-.7)-.045*vuelo;'),
+    ('cola.rotation.y=.265*sin(t*2.1);','cola.rotation.y=.237*sin(t*2.1-.94)-.074*l;'),
+    ('gestos(t);g.position.set(x,y+.053*sin(3.4*t),z);',
+     '''const cicloTV=t*(3.12+.221*tipo)+tipo;
+    gestos(t);g.position.set(x,y+.053*sin(cicloTV),z);'''),
+    ('alas.forEach((ala,j)=>{ala.rotation.z=(j?1:-1)*(.28*sin(t*12.9)+salto*.234);});',
+     '''for(let j=0;j<alas.length;j++){
+      alas[j].rotation.z=(j?1:-1)*((.22+.067*cos(cicloTV))*sin(t*12.9+tipo)+salto*.234);
+    }'''))
+editar('fiesta-bosque-nara',
+    ('const h=t+indice*2.71;',
+     'const h=t+indice*2.71+.157*sin(.715*t+indice*1.37);'),
+    ('const resopla=sin(h*12.2)*suave((cos(h*1.12)-.72)/.22);',
+     '''const resopla=sin(h*12.2)*suave((cos(h*1.12)-.72)/.22);
+    objeto.rotation.z=.012*sin(1.6*h-.6)-.018*baja;'''),
+    ('giro.value[0]=Math.atan2(hacia-x,9.6)*.34+sin(h*.93)*.065;',
+     '''giro.value[0]=Math.atan2(hacia-x,9.6)*(.37-.13*baja)+sin(h*.93)*.065;'''))
+editar('fiesta-paisaje2',
+    ('B.forEach(b => { const f = Math.sin(t * 5 + b.userData.ph) * .55; b.userData.wl.rotation.z = f; b.userData.wr.rotation.z = -f; });',
+     '''for(let i=0;i<B.length;i++){
+      const b=B[i],ciclo=t*5+b.userData.ph;
+      const vuelo=.55+.43*Math.sin(.91*t+.63*i);
+      const f=Math.sin(ciclo+.17*Math.sin(ciclo))*.55*vuelo;
+      b.userData.wl.rotation.z=f;b.userData.wr.rotation.z=-f;
+      b.rotation.x=.056*vuelo*Math.sin(ciclo-.88);
+    }'''))
+editar('fiesta-estrella',
+    ('const fl = Math.sin(tc * 11); wl.rotation.z = -fl * .55; wr.rotation.z = fl * .55; tails.forEach((t, j) => t.rotation.z = Math.sin(tc * 5 + j) * .12);',
+     '''const fl = Math.sin(tc*11+.27*Math.sin(tc*3))*(.56+.38*Math.cos(3.2*tc));
+        wl.rotation.z=-fl*.55;wr.rotation.z=fl*.55;
+        for(let j=0;j<tails.length;j++)tails[j].rotation.z=Math.sin(tc*5-j*.45)*.12+.046*fl;'''))
+editar('fiesta-fx',
+    ('const latido = .5 + .5*Math.sin(t*22 + ph);',
+     '''const latido = .5 + .5*Math.sin(t*22 + ph+.48*vuelo);
+      b.rotation.z=calma?0:.13*Math.sin(a*1.3)-.08*susto;
+      b.rotation.x=calma?0:.112*Math.cos(t*2.2+ph);'''),
+    ('b.rotation.x = .19*impulso;',
+     'b.rotation.x = .19*impulso; b.rotation.z=calma?0:.082*impulso*Math.sin(giro);'),
+    ('const ang = calma ? .18 : .12 + .34*Math.sin(t*36 + ph);',
+     'const ang=calma?.18:.12+(.239+.124*impulso)*Math.sin(t*36+ph);'))
+
+# La malla cuantizada de Nara tiene el lomo oblicuo en planta. Las patas
+# delanteras están en (-.08,.02) y las traseras cerca de (.23,-.14).
+# Las dos parejas se pliegan alrededor de ejes locales distintos. El peso
+# cae a cero bajo el pecho. No hay que copiar vértices desde JavaScript.
+editar('fiesta-nara',
+    ('uniform float uBow, uYaw, uTilt, uTail;', '''uniform float uBow, uYaw, uTilt, uTail;
+uniform vec4 cvPaso;'''),
+    ('float cvHW(vec3 p){ return smoothstep(.37, .53, p.y); }',
+     '''float cvHW(vec3 p){ return smoothstep(.37, .53, p.y)*(1.-smoothstep(.19,.32,p.x)*(1.-smoothstep(.58,.73,p.y))); }
+float cvFront(vec3 p){return 1.-smoothstep(.005,.16,p.x-.52*p.z);}
+mat3 cvPatas(vec3 p){
+  float w=1.-smoothstep(.13,.305,p.y);
+  float ang=w*mix(cvPaso.y,cvPaso.x,cvFront(p));
+  return cvRZ(ang*.86)*cvRX(-ang*.51);
+}
+mat3 cvOrejas(vec3 p){
+  float w=smoothstep(.696,.85,p.y);
+  return cvRZ(w*(smoothstep(.265,.362,-p.x)*cvPaso.z+smoothstep(.122,.24,p.x)*cvPaso.w));
+}'''),
+    ("'ciervo-peluche-1'","'ciervo-peluche-tv-2'"),
+    ('uTail: { value: 0 }','uTail: { value: 0 }, cvPaso:{value:[0,0,0,0]}'),
+    ('cvHead(cvHW(position)) * vec3(normal)', 'cvHead(cvHW(position)) * cvOrejas(position) * cvPatas(position) * vec3(normal)'),
+    ('vec3 transformed = cvNeck + cvHead(cvHW(position)) * (position - cvNeck);',
+     r'''vec3 cvEje=mix(vec3(.23,.265,-.14),vec3(-.08,.265,.02),cvFront(position));\nvec3 cvPie=cvEje+cvPatas(position)*(position-cvEje);\nvec3 cvOido=vec3(-.08,.736,.04);\nvec3 cvPunto=cvOido+cvOrejas(position)*(cvPie-cvOido);\nvec3 transformed = cvNeck + cvHead(cvHW(position)) * (cvPunto - cvNeck);'''),
+    despues('D.u.uTail.value = tail;', '''
+    const pie=D.u.cvPaso.value;
+    pie[2]=.052*Math.sin(t*3.22+D.ph)+.13*Math.max(0,Math.cos(t*1.73+D.ph))**9;
+    pie[3]=-.043*Math.sin(t*3.11+D.ph)-.12*Math.max(0,Math.cos(t*1.73+D.ph-.46))**8;'''),
+    ('D.g.rotation.x=-.175*Math.sin(2*Math.PI*k);',
+     '''D.g.rotation.x=-.175*Math.sin(2*Math.PI*k);
+    G.FZ_PASEO?.patas(D,k);'''),
+    ('}).then(() => { D.g.rotation.x = 0; }); };',
+     '}).then(() => { D.g.rotation.x = 0; G.FZ_PASEO?.patas(D,0); }); };'))

@@ -108,6 +108,11 @@ function guiar({guia:D,H},q,a,b){
   D.g.visible=true;
   const saludo=suave((t-1.52)/.46)-suave((t-2.14)/.58);
   const respira=Math.sin(2.65*t);
+  patas(D,ciclo);
+  const pata=D.u.cvPaso.value;
+  const atiende=suave((t-1.21)/.3)-suave((t-1.51)/.5);
+  pata[2]=.125*aire+.14*atiende+.056*Math.sin(3.8*t);
+  pata[3]=-.096*aire-.12*atiende-.076*Math.sin(4.12*t-.62);
   D.g.position.set(x,y+.23*aire,z);
   const vuelta=suave((t-.85)/.64);
   D.g.rotation.set(-.115*Math.sin(tau*ciclo),rumbo-(q.lado||1)*2.52*vuelta,.075*Math.sin(Math.PI*vuelta),'YXZ');
@@ -118,5 +123,13 @@ function guiar({guia:D,H},q,a,b){
   D.u.uTilt.value=.13*Math.sin(2*t)*suave((t-1.3)/.55);
   D.u.uTail.value=.32*Math.sin(t*16)*(.34+aire+.51*saludo);
 }
-G.FZ_PASEO={activo,preparar,abrir,guiar};
+// Al despegar recoge las manos, extiende los corvejones y recoge las
+// patas de atrás al abrir las delanteras. Cero exacto al tocar suelo.
+function patas(d,k){
+  const p=d.u.cvPaso.value;
+  const aire=16*k*k*(1-k)*(1-k);
+  p[0]=aire*(.49-.93*suave((k-.35)/.39));
+  p[1]=aire*(.36-.84*suave((k-.23)/.42));
+}
+G.FZ_PASEO={activo,preparar,abrir,guiar,patas};
 })(K.games);
