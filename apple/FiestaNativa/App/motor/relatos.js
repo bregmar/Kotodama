@@ -284,7 +284,7 @@ C.puno=(g,H,die)=>{
   if(izq&&der){
     izq.getWorldPosition(a);der.getWorldPosition(b);
     if(b.y>a.y)a.copy(b);
-  }else if(u.hocicoTV)a.copy(u.hocicoTV);
+  }else if(u.flyer&&u.retrato)u.retrato(v,b,a);
   else return;
   const arriba=a;
   const p=die.position;

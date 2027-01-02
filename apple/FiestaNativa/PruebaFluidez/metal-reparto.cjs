@@ -123,11 +123,16 @@ function examinar(g,id){
   for(const hz of [20,30,60]){
     g.position.copy(original);
     const puno=u.golpe?.(0);
-    const n=Math.ceil(hz*.417);
+    const prepara=puno?.227:.178;
+    const n=Math.ceil(hz*(prepara+.19));
     for(let i=0;i<=n;i++){
-      const t=.417*i/n,k=Math.max(0,(t-.227)/.19);
+      const t=(prepara+.19)*i/n,k=Math.max(0,(t-prepara)/.19);
+      if(u.flyer){
+        u.punteriaTV=Math.min(1,t/prepara);
+        u.ataqueTV=k*(2-k);
+      }
       if(puno)u.golpe(t<.227?.3*t/.227:.30+.25*k);
-      g.position.y=original.y+(2.7-(u.h||1.42)+(puno?.16:0))*k*(1.45-.45*k);
+      g.position.y=original.y+(u.flyer?.64*k*(2-k):(2.86-(u.h||1.42))*k*(1.45-.45*k));
       tick(1/hz);
       for(const [b,escala] of huesos){
         assert(b.scale.distanceToSquared(escala)<1e-6,id+' escala al golpear '+b.name);
@@ -138,8 +143,9 @@ function examinar(g,id){
     const p=G.FZ_CRONICA_TV.puno(g,ctx.THREE,die);
     assert(p&&Math.abs(die.position.y-p.y-.54)<.001,id+' sin contacto');
     const dif=p.distanceTo(u.nudillosTV.a);
-    assert(dif<1.75,id+' contacto lejano '+dif);
+    assert(dif<1.65,id+' contacto lejano '+dif);
     if(puno)u.golpe();
+    delete u.punteriaTV;delete u.ataqueTV;
   }
   g.position.copy(original);
 }

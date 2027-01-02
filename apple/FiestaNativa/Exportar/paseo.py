@@ -750,7 +750,30 @@ editar('fiesta-anim',
     ('27 + 46 * carga * (1 - sube) - 8*recogeTV + (pega ? 14 + ajuste[2] : 30) * alto',
      '27 + 33*curva(0,.26)*(1-sube) + (pega ? 7+.38*ajuste[2] : 30)*alto'),
     ('slerp(P0[s + h], calma[j]);', "slerp(P0[s + h], name==='golpe'&&calma[j]<.5 ? .53*calma[j] : calma[j]);"))
-editar('fiesta-hakuryu', antes('W[0].copy(head); if (SOL',' g.userData.hocicoTV=W[0];'))
+# Hakuryū recoge la órbita al cargar el dado. En el salto el hocico
+# guía al cuello con un resorte más rápido. Mantener los sólidos y la
+# longitud de cada eslabón incluso al volver a la trayectoria habitual.
+editar('fiesta-hakuryu',
+    antes('      if (!local) g.localToWorld(tgt); const SOL', """      const punteriaTV=local?0:g.userData.punteriaTV||0;
+      if(punteriaTV){
+        tgt.x*=1-.95*punteriaTV;
+        tgt.z+=(h*.064-tgt.z)*punteriaTV;
+        tgt.y+=(h*(.88+.32*(g.userData.ataqueTV||0))-tgt.y)*punteriaTV;
+      }
+"""),
+    ("46 * sub).multiplyScalar(1 - 12 * sub);",
+     "(46+255*punteriaTV)*sub).multiplyScalar(1-(12+11*punteriaTV)*sub);"))
+editar('fiesta',
+    ('delete u.ataqueTV;', 'delete u.ataqueTV;delete u.punteriaTV;'),
+    ('      flexion=k;\n      if (puno)', '''      flexion=k;
+      if(o.userData.flyer&&!reducido)o.userData.punteriaTV=k;
+      if (puno)'''),
+    ('else o.userData.ataqueTV=4*k*(1-k);','else if(!reducido)o.userData.ataqueTV=k*(2-k);'),
+    antes('      if (puno) o.userData.golpe(GL.toca +', """      if(o.userData.punteriaTV){
+        o.userData.punteriaTV=u;
+        o.userData.ataqueTV=u*u;
+      }
+"""))
 editar('fiesta',
     antes("    if (rest.accion && b.name === 'Hips')", """    if (rest.golpeTV && b.name === 'Spine') peso *= 1 - .95*rest.golpeTV;
 """),

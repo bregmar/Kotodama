@@ -1,5 +1,9 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-02 · Apple TV · Orientación del hocico de Hakuryū
+
+La prueba de salto detectó una separación de 1,83 unidades. Ahora se recoge la órbita y se sigue la boca, se evita mover colisiones y el mismo ensayo exige menos de 1,65. Pasaron los seis grupos locales con el ajuste del dragón. El vídeo de ensayo usa el reloj de las poses y el efecto del dado, sin reproducir una partida de la tele.
+
 ## 2027-01-02 · Apple TV · Puño, pecho y protección del tiempo visible
 
 En #1127 el brazo acompaña al pecho hasta el contacto y el haz procede de la mano del actor. Comprobación en 20, 30 y 60 Hz, además del recorrido de reparto. Pasó revisa.sh con 241 guiones. Una tirada en Chūreitō siguió avanzando sin imágenes en el simulador. Se protegen las reglas y los temporizadores ante una espera larga de la pantalla principal, atendiendo entradas y sin liberar la superficie en uso. Repetir los 11 recorridos sin relajar el umbral real. Pendiente ensamblar las voces al terminar.
