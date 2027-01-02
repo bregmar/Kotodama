@@ -8,6 +8,12 @@ Solo para Kotodama Fiesta Japón en Apple TV. La web sigue con `snd/voces4`.
 - `generar.py`: copia `voces4` a `voces5` y graba solo lo nuevo o cambiado. Revisa cada toma con wizper y repite hasta 3 veces si no se entiende o si una reacción no cabe. Máster sin cambios de velocidad (sin atempo); si no cabe, se repite la toma con la voz un poco más ágil.
 - Voces: las de `tools/voces4/personajes.py`; Kabukimaru `Elegant_Man` (+2 semitonos, registro amplio de actor); Tanuki `cute_boy` (+2, la de `snd/tanuki-v1`); presentador `Young_Knight` (la del anuncio de rondas).
 
+## Ajustes del 2 de enero (Mario)
+
+- **Risas de verdad:** toda risa escrita (jeje, ja ja, ufufu…) pasa a la etiqueta `(laughs)` del modelo, que ríe con la voz de cada uno (`risas()` en `nuevas.py`). Los estridentes (Komainu A, Raijin, Inoshishi, Fénix, Kabukimaru) ríen a todo pulmón. Tengu conserva su «Ka-ka-ka». `generar.py --risas` regraba solo las tomas que ríen.
+- **Hakuryū** vuelve a su voz diseñada de «villano celestial» (la de voces3) y se regrabó entero.
+- **Monje** abuelo alegre y ruidoso, sin el «jo jo» que sonaba soso y se parecía a Buda; se regrabó entero.
+
 ## Boca
 
 `apple/FiestaNativa/Exportar/diccion5.py` mide cada mp3 final con la misma función de `articulacion.py` (20 ms, mandíbula, aire y redondeo) y escribe `diccion5.json` con la huella sha256 de cada archivo. `Exportar/voces-tv.py` lo inyecta en el `voces.js` exportado: una toma cuyo mp3 cambió sin volver a medir se queda sin datos. Durante la partida no se analiza audio de estas tomas.

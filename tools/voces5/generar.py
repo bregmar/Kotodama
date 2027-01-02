@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(D, '..', 'voces4'))
 import fal
 from personajes import P, M
 sys.path.insert(0, D)
-from nuevas import NUEVAS, KABUKIMARU, CAMBIOS
+from nuevas import NUEVAS, KABUKIMARU, CAMBIOS, risas, ESTRIDENTES
 LANG = 'es' if '--es' in sys.argv else 'en'
 if '--es' in sys.argv: sys.argv.remove('--es')
 DIS = json.load(open(os.path.join(D, '..', 'voces2', 'voces.json')))
@@ -22,11 +22,15 @@ VOZ = {k: (v[0], v[1], v[2]) for k, v in P.items()}
 VOZ['kabukimaru'] = ('s:Elegant_Man', 2, 1.0)   # actor de teatro: registro amplio, distinto de Samurái
 VOZ['tanuki'] = ('s:cute_boy', 2, 1.0)          # la misma voz de snd/tanuki-v1
 VOZ['presentador'] = ('s:Young_Knight', 0, 1.05)  # la misma voz del anuncio de rondas
+VOZ['hakuryu'] = ('d:hakuryu', -3, .88)   # Mario 2027-01-02: vuelve la voz diseñada de «villano celestial» (voces3)
+VOZ['monje'] = ('d:monje', -1, 1.0)      # abuelo alegre, distinto de Buda
+REHACER = {'hakuryu', 'monje'}          # se regraban enteros, no solo lo nuevo
 EMO = {'elige': 'happy', 'turno': 'happy', 'gana': 'happy', 'feliz': 'happy', 'pierde': 'sad', 'enojo': 'angry',
        'auch': 'surprised', 'wow': 'surprised', 'objeto': 'happy', 'goshuin': 'happy', 'festeja': 'happy',
        'risa': 'happy', 'grito': 'happy', 'tira': 'happy', 'recupera': 'happy'}
-SERENOS = {'komaun', 'monje', 'hakuryu', 'buda', 'grulla'}
+SERENOS = {'komaun', 'hakuryu', 'buda', 'grulla'}
 def emo(k, e):
+    if k in ESTRIDENTES and (e == 'risa' or e == 'festeja'): return 'surprised'   # risa a todo pulmón
     if k in SERENOS and e in ('elige', 'turno', 'feliz', 'objeto', 'goshuin', 'pierde', 'tira'): return 'neutral'
     if k == 'neko' and e in ('elige', 'turno', 'feliz', 'pierde', 'tira', 'grito'): return 'neutral'
     if k == 'tengu' and e in ('turno', 'feliz', 'recupera'): return 'neutral'
@@ -77,18 +81,40 @@ def trabajos(pjs):
     jobs = []
     for k in pjs:
         lado = 1 if LANG == 'es' else 0
-        sp = lambda l: [x.strip() for x in l.split(' | ')][lado]
+        sp = lambda l: [x.strip() for x in risas(k, l).split(' | ')][lado]
         for e, ls in NUEVAS[k].items():
             for i, l in enumerate(ls): jobs.append((k, e, i + 1, sp(l)))
+        if k in REHACER:
+            for e, ls in zip(M, P[k][4]):
+                for i, l in enumerate(ls):
+                    if e + str(i + 1) not in CAMBIOS.get(k, {}): jobs.append((k, e, i + 1, sp(l)))
         if k == 'kabukimaru':
             for e, ls in zip(M, KABUKIMARU[1]):
                 for i, l in enumerate(ls): jobs.append((k, e, i + 1, sp(l)))
         for clave, l in CAMBIOS.get(k, {}).items():
             jobs.append((k, clave[:-1], int(clave[-1]), sp(l)))
     return jobs
+def trabajos_risas(pjs):
+    # Solo las tomas que ríen: las risas propias y toda frase con (laughs). Tengu queda igual.
+    lado = 1 if LANG == 'es' else 0; jobs = []
+    for k in pjs:
+        if k == 'tengu': continue
+        sp = lambda l: [x.strip() for x in risas(k, l).split(' | ')][lado]
+        todas = [(e, i + 1, l) for e, ls in NUEVAS[k].items() for i, l in enumerate(ls)]
+        if k in P or k == 'kabukimaru':
+            base = KABUKIMARU[1] if k == 'kabukimaru' else P[k][4]
+            todas += [(e, i + 1, CAMBIOS.get(k, {}).get(e + str(i + 1), l)) for e, ls in zip(M, base) for i, l in enumerate(ls)]
+        jobs += [(k, e, n, sp(l)) for e, n, l in todas if '(laughs)' in sp(l)]
+    return jobs
 if __name__ == '__main__':
     if not os.path.isdir(OUT): shutil.copytree(SRC, OUT)
-    jobs = trabajos(sys.argv[1:] or list(NUEVAS)); os.makedirs(RAW, exist_ok=True); log = []
+    solo = '--risas' in sys.argv
+    if solo: sys.argv.remove('--risas')
+    jobs = (trabajos_risas if solo else trabajos)(sys.argv[1:] or list(NUEVAS)); os.makedirs(RAW, exist_ok=True); log = []
+    if solo:
+        for k, e, n, l in jobs:
+            try: os.remove(os.path.join(OUT, k, f'{e}{n}.mp3.hecho'))
+            except FileNotFoundError: pass
     with ThreadPoolExecutor(8) as ex:
         for (k, e, n, l), h, sc, d in ex.map(one, jobs):
             log.append(f'{sc:.2f}\t{d:.2f}s\t{k}/{e}{n}\t{l}\t=> {h}')

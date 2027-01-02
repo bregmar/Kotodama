@@ -120,9 +120,9 @@ NUEVAS = {
  },
  # Monje: carcajada «jo jo jo».
  'monje': {
-  'risa': ["Ho ho ho ho! | ¡Jo jo jo jo!", "Ho ho! Oh my! | ¡Jo jo! ¡Ay, ay!"],
-  'grito': ["Gong! Ho ho! | ¡Gong! ¡Jo jo!", "Patience! | ¡Paciencia!"],
-  'tira': ["Ring the bell! | ¡Suena la campana!", "Old bones, roll! | ¡Huesitos, a rodar!", "Ho ho! There! | ¡Jo jo! ¡Ahí va!"],
+  'risa': ["(laughs) Wa-ha-ha-ha! | (laughs) ¡Ja, ja, ja, ja!", "Heh-heh! Oh, my belly! | ¡Je, je! ¡Ay, mi pancita!"],
+  'grito': ["Bong, bong! | ¡Bong, bong!", "Ring-a-ding! | ¡Tilín, tilín!"],
+  'tira': ["Ring the bell! | ¡Suena la campana!", "Old bones, roll! | ¡Huesitos, a rodar!", "Hup! There! | ¡Hop! ¡Ahí va!"],
   'recupera': ["Still got it! | ¡Todavía puedo!", "Patience pays, young ones. | La paciencia paga, pequeños."],
  },
  # Hakuryū: voz enorme, carcajada lenta del cielo.
@@ -241,3 +241,49 @@ CAMBIOS = {
   'enojo3': "The sky darkens... | El cielo se nubla...",
  },
 }
+
+# 2027-01-02, Mario: la risa «jo jo» del Monje sonaba sosa y se parecía a Buda. Monje alegre y ruidoso, sin «jo jo».
+CAMBIOS['monje'].update({
+    'elige1': "Ah-ha! A wise choice, young one! | ¡Ajá! ¡Sabia elección, pequeño!",
+    'elige3': "Tea's ready! Let's go! | ¡El té está listo! ¡Vamos!",
+    'turno3': "Let's see... bong! | A ver... ¡bong!",
+    'gana1': "Wa-ha-ha! Even old monks win! | ¡Ja, ja, ja! ¡Hasta los monjes viejos ganan!",
+    'gana3': "Splendid! Bong, bong! | ¡Espléndido! ¡Bong, bong!",
+    'feliz1': "Heh-heh, nice! | ¡Je, je, qué bien!",
+    'pierde1': "Oh well... the bell rings for all. | Bueno... la campana suena para todos.",
+    'objeto1': "Thank you kindly! | ¡Muchas gracias, qué amable!",
+    'goshuin1': "Ah! A fine stamp! | ¡Ah! ¡Qué buen sello!",
+    'festeja1': "(laughs) Wa-ha-ha-ha! | (laughs) ¡Ja, ja, ja, ja!",
+    'festeja3': "Ring the bell! Bong! | ¡Toquen la campana! ¡Bong!",
+})
+
+# 2027-01-02, Mario: «las risas deben ser naturales, no leídas». Las risas escritas (jeje, ja ja, ufufu…)
+# pasan a la etiqueta (laughs) del modelo, que ríe de verdad con la voz de cada uno. Tengu conserva su «Ka-ka-ka».
+import re as _re
+_RISA = _re.compile(r"(?i)(?<![\w-])(?:wa-?|jua|kwa |kuá |nya[- ]?|nyeh[- ]?|ñe[- ]?)?(?:heh|ha|he|ja|je|ji|hi|hee|fu)(?:(?:[- ]|, )?(?:ha|he|ja|je|ji|hi|hee|fu|heh)){1,}(?![\w-])~?|(?<![\w-])u?fufu+(?![\w-])|(?<![\w-])ufu(?:fu)*(?![\w-])")
+def risas(k, linea):
+    if k == 'tengu': return linea
+    def cambia(m):
+        t = m.group(0).lower()
+        pre = ('¡Kuá! ' if t.startswith('kuá') else 'Kwa! ') if t.startswith(('kwa', 'kuá')) else 'Nya~ ' if t.startswith(('nya', 'nyeh', 'ñe')) else ''
+        return pre + '(laughs)'
+    t = _RISA.sub(cambia, linea)
+    t = _re.sub(r'¡\s*\(laughs\)', '(laughs)', t)
+    t = _re.sub(r'\(laughs\)[!.,~]*', '(laughs)', t)
+    t = t.replace('¡¡', '¡').replace('¡Kwa!', '¡Kuá!')
+    return t
+FIRMA = {'kitsune': 'Konkon!|¡Konkon!', 'kappa': 'Kwa!|¡Kuá!', 'zumian': 'Dosukoi!|¡Dosukoi!', 'samurai': 'Yosh!|¡Yosh!',
+         'neko': 'Nya.|Nya.', 'kabukimaru': 'Bravo!|¡Bravo!', 'tanuki': 'Pon!|¡Pon!', 'presentador': 'Wonderful!|¡Maravilloso!',
+         'raijin': 'Boom!|¡Bum!', 'geisha': 'Ara ara.|Ara ara.', 'monje': 'Oh, my belly!|¡Ay, mi pancita!', 'inoshishi': 'Snort!|¡Snort!'}
+for _k, _d in NUEVAS.items():
+    if _k == 'tengu': continue
+    _f = FIRMA.get(_k)
+    _d['risa'] = ['(laughs) | (laughs)',
+                  f"(laughs) {_f.split('|')[0]} | (laughs) {_f.split('|')[1]}" if _f else '(laughs) (laughs) | (laughs) (laughs)']
+
+# Mario: «si algún personaje es estridente, que su risa también lo sea».
+ESTRIDENTES = {'komaa', 'raijin', 'inoshishi', 'fenix', 'kabukimaru'}
+FIRMA.update({'komaa': 'Raaah!|¡Raaah!', 'fenix': 'Fabulous!|¡Fabulosa!'})
+for _k in ESTRIDENTES:
+    _f = FIRMA[_k]
+    NUEVAS[_k]['risa'] = ['(laughs) (laughs) | (laughs) (laughs)', f"(laughs) {_f.split('|')[0]} | (laughs) {_f.split('|')[1]}"]
