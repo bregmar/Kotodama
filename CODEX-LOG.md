@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-02 · Apple TV · Silencios y articulación de las voces en cada modelo
+
+Conservar el gesto del personaje y cerrar la sonrisa en pausas de voz en Zumian, Neko, Komaa y Raijin. Los tres picos siguen la sílaba con recorrido limitado y los demás personajes separan la apertura para hablar de su pose habitual. El ensayo de reparto alterna voz, pausa y recuperación a tres cadencias. En Hakuryū y Kabukimaru se verifica la lectura de la voz y se revisan sus articulaciones especiales por separado. Horno 64cfaa9e50. Sólo tvOS.
+
 ## 2027-01-02 · Apple TV · Entregar las vistas con el último dibujo de cada cuadro
 
 En el simulador del Templo de Oro, el reloj siguió recibiendo pulsos pero Metal no devolvió un envío. Encolar las vistas juntas con MTLCommandBuffer.present después del último dibujo. Sin tocar las texturas desde la devolución. Mantener el límite de una imagen grande, contar sólo las terminadas y registrar el estado inicial y posterior del envío ante una demora. Repetir en los once tableros y el catálogo completo.

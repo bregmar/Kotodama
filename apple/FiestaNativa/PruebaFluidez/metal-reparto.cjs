@@ -149,6 +149,47 @@ function examinar(g,id){
   }
   g.position.copy(original);
 }
+// Las curvas de todos los mp3 se prueban en voces5.cjs. Falta comprobar
+// que el reloj llegue a cada cara real y mueva su mandíbula, también al
+// silenciar la toma. Se usa el mismo reloj que lee performance.now().
+function pruebaBoca(g,id) {
+  const u=g.userData, K=ctx.K;
+  if(!K.games.FZ_LATIDOS.reparto[id])return;
+  const tick=u.medirPaso||u.tick, antes=K.VOZ.mouth;
+  let consultas=0, nivel=0;
+  K.VOZ.mouth=(k,d)=>{
+    if(k!==id)return null;
+    consultas++;
+    if(d)Object.assign(d,{aire:0,acento:0,redondeo:0,cierre:0});
+    return nivel;
+  };
+  const mallas=[];
+  g.traverse(o=>{
+    const base=o.geometry?.userData.caraM;
+    if(base!=null && o.morphTargetInfluences && o.geometry.morphAttributes.position?.[base+7])
+      mallas.push([o,base]);
+  });
+  const valor=i=>Math.max(0,...mallas.map(([o,b])=>o.morphTargetInfluences[b+i]));
+  try{
+    for(const hz of [20,30,60]){
+      const tramo=v=>{
+        nivel=v;
+        for(let i=0;i<Math.ceil(hz*.24);i++){ctx.AHORA+=1000/hz;tick(1/hz)}
+        return [valor(7),valor(6)];
+      };
+      const [baja,junta]=tramo(0),[sube,libre]=tramo(.94),[fin]=tramo(0);
+      assert(consultas>0,id+' sin lectura de voz');
+      consultas=0;
+      // Dos personajes tienen articulaciones propias en lugar de morphs.
+      if(id==='hakuryu'||id==='kabukimaru')continue;
+      assert(mallas.length && sube>.4 && sube<=1 && baja<.04 && fin<.04,id+' mandíbula '+[baja,sube,fin]);
+      if(['neko','raijin','komaa','zumian'].includes(id))
+        assert(junta>.3 && junta<=1 && junta>libre+.15,id+' labios '+[junta,libre]);
+    }
+    console.log('Voz y silencio',id,'a 20, 30 y 60 Hz');
+  }finally{K.VOZ.mouth=antes}
+}
+
 async function main(){
   await prepara();
   // Exponer el reloj ya usado por el motor sólo en este ensayo en memoria.
@@ -181,6 +222,7 @@ async function main(){
   }
   assert.deepEqual(vistos,new Set(equipo));
   for(const p of ctx.K.games._fz().pl)examinar(p.obj,p.c.pj);
+  for(const p of ctx.K.games._fz().pl)pruebaBoca(p.obj,p.c.pj);
   for(const h of programas.values())assert(biblioteca.includes('namespace s'+h+' {'),'Falta '+h);
   console.log(bi,[...vistos].join(', '),programas.size,'programas comprobados');
 }

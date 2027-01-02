@@ -808,3 +808,27 @@ editar('fiesta-golpe', antes('P.rayos = ', """P.ascensoTV=(st,mano,destino,tinte
   lo.m.instanceColor.needsUpdate=true;lo.m.visible=true;
 };
 """))
+
+# Ya hay posiciones para los labios y bisagras en estos modelos.
+# Aplicar sólo a la voz. Nunca cambiar la pose base o los vértices del modelo.
+editar('caras',
+    ('let lastSound = -Infinity, listenUntil = -Infinity;', """let lastSound = -Infinity, listenUntil = -Infinity, ataqueTV = 0;
+      const cierreTVoz = ajustarBoca ? (voice==='neko'?.38:voice==='raijin'?.64:.79) : 0;
+      const picoTVoz = fiesta && (voice==='tengu'||voice==='fenix'||voice==='grulla');"""),
+    ('WT[jaw] *= perfil[3];', """// Reservar la amplitud de conversación para la frase real. El
+            // mismo personaje puede seguir riéndose sin estar hablando.
+            const baseVoz = perfil[3];
+            if (opening == null) WT[jaw] *= baseVoz;
+            else if (picoTVoz) WT[jaw] = Math.min(.97, WT[jaw]*1.22);
+            else WT[jaw] *= Math.max(baseVoz, ajustarBoca ? .74 : .84);"""),
+    ('const pena = ajustarBoca ? sm(0, .86, W[6]) * (1 - .54 * W[jaw]) * (1 - W[5]) : W[6];',"""let pena = ajustarBoca ? sm(0, .86, W[6]) * (1 - .54 * W[jaw]) * (1 - W[5]) : W[6];
+          if (cierreTVoz && (opening != null || ataqueTV > .001)) {
+            // Las sonrisas abiertas necesitan juntar los labios en las
+            // consonantes. Soltar el cierre al entrar la vocal y volver
+            // suavemente al gesto que se esté interpretando.
+            const metaTV = opening != null ? 1 : 1 - sm(55,225,release);
+            ataqueTV += (metaTV-ataqueTV)*(1-Math.exp(-dt*31));
+            if (ataqueTV < .001) ataqueTV = 0;
+            const junta = ataqueTV * cierreTVoz * (1-sm(.035,.43,W[jaw]));
+            pena = Math.max(pena,junta);
+          }"""))
