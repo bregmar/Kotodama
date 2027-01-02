@@ -214,212 +214,97 @@ const firmas={
  hakuryu:['escama',0x4168ab,0xc4f5ff,0xffe589]
 };
 const rastros=new WeakMap();
+// Un pincel continuo de tres filos. Una sola llamada de dibujo, sin instancias
+// de motas, listas de partículas ni recompilar materiales al cambiar de actor.
+// La distancia da la forma al trazo y la edad gobierna el secado.
 function iniciarRastro(s,T){
-  const g=new T.Group(),mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.84,depthWrite:false});
-  mat.forceSinglePass=true;g.name='Viaje · reflejos';s.board.add(g);
-  const obj=new T.Object3D(),total=36;
-  let cabeza=0,ultimo=null,desde=0,px=0,py=0,pz=0,acum=0,dormido=true;
-  const tipos=new Map(),lotes=[];
-  const slots=Array.from({length:total},()=>({vida:0}));
-  function lote(nombre,arte,alpha=.84){
-    const pos=[],col=[],idx=[];
-    function banda(n,p){
-      const base=pos.length/3;
-      for(let j=0;j<=n;j++)for(let l=0;l<2;l++){
-        const [x,z,c,y=0]=p(j/n,l);
-        pos.push(x,y,z);col.push(c.r,c.g,c.b);
-        if(l&&j){const k=base+2*j;idx.push(k-2,k-1,k,k,k-1,k+1);}
-      }
-    }
-    arte(banda);
-    const geo=new T.BufferGeometry();
-    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-    geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(idx);
-    const m=mat.clone();m.forceSinglePass=true;m.opacity=alpha;
-    const mesh=new T.InstancedMesh(geo,m,total);
-    mesh.instanceColor=new mesh.instanceMatrix.constructor(new Float32Array(total*4),4);
-    mesh.count=0;mesh.name='Huella · '+nombre;mesh.frustumCulled=false;mesh.visible=false;
-    mesh.renderOrder=lotes.length+6;
-    g.add(mesh);lotes.push(mesh);return mesh;
+  const N=40,W=7,V=3*W*N,grupo=new T.Group(),geo=new T.BufferGeometry();
+  const p=new T.Float32BufferAttribute(new Float32Array(V*3),3),c=new T.Float32BufferAttribute(new Float32Array(V*4),4),ix=[];
+  for(let b=0;b<3;b++)for(let i=1;i<N;i++)for(let j=1;j<W;j++){
+    const k=(b*N+i)*W+j;
+    ix.push(k-W-1,k-W,k-1,k-1,k-W,k);
   }
-  function crear(id){
-    if(tipos.has(id))return;
-    const [tipo,a,b,c]=firmas[id],f=new T.Color(a),m=new T.Color(b),l=new T.Color(c);
-    const pi=Math.PI,sen=Math.sin,cos=Math.cos;
-    const trazo=lote(id,r=>{
-      // Arco irisado, hoja con nervadura o pincelada afilada a mano.
-      function hoja(x,z,ang,w,h,tinta=m,punta=l,pliegue=0){
-        for(const signo of [-1,1])r(8,(u,v)=>{
-          const ancho=w*sen(pi*u)**.83,b=ancho*v*signo+pliegue*u*u,d=h*u;
-          return [x+b*cos(ang)+d*sen(ang),z+d*cos(ang)-b*sen(ang),
-            tinta.clone().lerp(punta,(v?.23:.57)*u+.22*(signo>0)),.014*sen(pi*u)*(1-v)];
-        });
-      }
-      function arco(rad,a,b,ancho,color){
-        r(16,(u,v)=>{const k=a+u*b,d=rad+v*ancho*sen(pi*u)**.55;
-          return [cos(k)*d,sen(k)*d,color.clone().lerp(l,u),.008];});
-      }
-      if(tipo==='agua'){
-        // Dos bordes irregulares y un reflejo más frío en el lado opuesto al sol.
-        const borde=t=>.79+.091*sen(3*t+.5)+.08*cos(5*t)+.044*sen(9*t);
-        for(let k=0;k<3;k++)r(40,(u,v)=>{
-          const t=u*pi*2,d=borde(t)*[0,.64,.89,1][k+v];
-          const color=f.clone().lerp(m,.24+.48*(d+.4*sen(t)));
-          if(k+v===3)color.lerp(l,.14+.19*Math.max(0,cos(4*t)));
-          return [cos(t)*d,sen(t)*d*.79,color];
-        });
-        for(let j=0;j<4;j++)r(9,(u,v)=>{
-          const t=u-.5;
-          return [t*(.49-.055*j)+.13-.12*j,.16-.115*j+.05*u+v*.041*sen(u*pi),j===1?l:m,.007];
-        });
-      }else if(tipo==='pata'||tipo==='pezuña'){
-        const dedos=tipo==='pata'?4:2;
-        for(let j=0;j<dedos;j++){
-          const k=(j-(dedos-1)*.5);
-          hoja(.18*k,.12-.06*k*k,k*.32,dedos===2?.145:.094,dedos===2?.66:.28,m,l);
-        }
-        if(dedos===4)for(const j of [-1,1])hoja(.086*j,-.38,-j*.29,.185,.47,f,m);
-      }else if(tipo==='loto'||tipo==='flor'){
-        for(let j=0;j<5;j++)hoja(0,0,2*pi*j/5,.19,.52,m,l);
-        arco(.1,0,pi*2,.05,l);
-      }else if(tipo==='papel'||tipo==='escama'){
-        for(const j of [-1,1])hoja(0,-.35,j*.72,.17,.73,m,j>0?l:f);
-        hoja(0,-.5,0,.074,.83,f,l);
-      }else if(tipo==='onda'){
-        for(let k=0;k<3;k++)arco(.36+k*.14,k*2,4.7,.095,k?m:l);
-      }else if(tipo==='surco'){
-        for(const j of [-1,1])for(let k=0;k<6;k++)r(1,(u,v)=>{
-          const dx=t=>.31+.116*sen(t*4.1)+.112*cos(t*1.7);
-          return [j*(dx(k+u)+.063*v),.91-(k+u)*.3,v?m:l];
-        });
-      }else{
-        const pluma=tipo==='pluma',w=tipo==='corte'?.043:.166;
-        for(let k=0;k<(tipo==='hoja'?1:3);k++)
-          hoja(.14*k,-.65+.17*k,.17*k,w,1.22-.29*k,k===2?l:m,k===1?f:l,pluma?-.41:-.25);
-        if(pluma)for(let j=1;j<=4;j++)hoja(-.026*j,-.42+.16*j,-.98,.05,.39,m,l);
-      }
-    },tipo==='agua'?.36:.87);
-    const luz=lote('eco '+id,r=>{
-      if(tipo==='agua'){
-        for(let j=0;j<3;j++)r(13,(u,v)=>{
-          const t=(j*.67+.59*u)*pi,d=.64+.083*v*sen(pi*u);
-          return [cos(t)*d,sen(t)*d,l.clone().lerp(m,u*.63),.018];
-        });
-      }
-      // Hojas cercanas que se apartan en el mismo lote del brillo.
-      if(tipo!=='agua'&&tipo!=='surco'){
-        const verde=new T.Color(tipo==='flor'||tipo==='loto'?0xff9fbd:tipo==='pluma'?0xa7d96d:0xd9cf73);
-        for(const lado of [-1,1])r(6,(u,v)=>{
-          const x=(v-.5)*.29*sen(pi*u);
-          return [.25*lado+x+lado*.22*u,.47*(u-.5)+.28*lado,verde.clone().lerp(l,.52*u),.078*sen(pi*u)];
-        });
-      }
-      for(let k=0;k<2;k++)r(4,(u,v)=>{
-        const x=(u-.5)*(k?.37:.29),z=(v-.5)*.087*(1-Math.abs(u-.5)*2);
-        return [.42+(k?x:z),.1+(k?z:x),l,.028];});
-    },.94);
-    tipos.set(id,{tipo,trazo,luz,id,tono:m,claro:l,
-      viento:tipo==='hoja'||tipo==='flor'||tipo==='papel'||tipo==='pluma',
-      fuerza:G.FZ_LATIDOS?.andares?.[id]?.[4]||.6});
-  }
-  for(const p of s.pl){const id=p.c?.pj;if(firmas[id])crear(id);}
-  // Una única cinta para todos los viajeros. Cuatro franjas con el borde
-  // desvanecido en el propio vértice y dos extremos que se solapan.
-  const puente=lote('hilo',()=>{},.76),cinta=puente.geometry;
-  const pos=[],col=[],ix=[];
-  for(let i=0;i<=6;i++)for(let j=0;j<=4;j++){
-    const x=j-2,t=i/6,k=pos.length/3;
-    pos.push(x*.5,.02*Math.cos(x),t-.5);
-    col.push(1,1,1,(x===0?1:Math.abs(x)===1?.31:0)*(i===0||i===6?0:1));
-    if(i&&j)ix.push(k-6,k-5,k-1,k-5,k,k-1);
-  }
-  cinta.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  cinta.setAttribute('color',new T.Float32BufferAttribute(col,4));cinta.setIndex(ix);
-  mat.dispose();
-  function poner(mesh,x,y,z,r,ang,h,alpha,color,eleva=0,alabeo=0){
-    if(alpha<=.002||mesh.count>=total)return;
-    obj.position.set(x,y,z);obj.rotation.set(eleva,ang,alabeo,'YXZ');
-    obj.scale.set(r,r,h);obj.updateMatrix();
-    const i=mesh.count++,a=mesh.instanceColor.array,k=i*4;
-    a[k]=color?color.r:1;a[k+1]=color?color.g:1;a[k+2]=color?color.b:1;
-    a[k+3]=Math.min(1,alpha);
-    mesh.setMatrixAt(i,obj.matrix);
-  }
-  // El aire de la montura se transmite también al follaje preexistente.
-  // La brisa se disipa al parar. Se anula al entrar en un minijuego.
-  const aireLocal=s.st.soploTV={tabla:s.board,x:0,y:0,z:0,t:0,f:0,vuela:false};
-  const suave=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
-  let cabezaViva=null;
+  geo.setAttribute('position',p);geo.setAttribute('color',c);geo.setIndex(ix);
+  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false});
+  mat.forceSinglePass=true;
+  const m=new T.Mesh(geo,mat);m.name='Sumi · seda';m.frustumCulled=false;m.visible=false;
+  grupo.add(m);s.board.add(grupo);
+  const aire=s.st.soploTV={tabla:s.board,x:0,y:0,z:0,t:0,f:0,vuela:false};
+  const tonos={};
+  for(const id in firmas)tonos[id]=firmas[id].slice(1).map(v=>new T.Color(v));
+  const puntos=Array.from({length:N},()=>({x:0,y:0,z:0,t:0,d:0,h:0,f:0}));
+  const curva=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+  let cabeza=0,n=0,t=0,id='',usadas=0,agua,rayo,vuela,dura,ancho,paso;
+  function corta(){n=0;aire.t=0;m.visible=false;}
   s.st.upd.push((_,dt)=>{
-    if(dormido)return;
-    const oculto=s.st.ahorro||s.st.rescate||s.st.neo||s.st.s!==s.board;
-    for(const m of lotes)m.count=0;
-    dormido=true;desde+=dt;
-    aireLocal.t=oculto?0:Math.max(0,aireLocal.t-dt*3.45);
-    for(const q of slots){
-      if(q.vida<=0)continue;
-      q.vida-=dt;
-      if(q.vida<=0||oculto)continue;
-      dormido=false;
-      const edad=q.dur-q.vida,u=edad/q.dur,art=q.art,w=art.tipo==='agua',a=q.ang;
-      const rayo=art.id==='raijin',viento=art.viento,lado=q.n%2?1:-1;
-      const nacer=suave(edad/(w?.17:.115)),disolver=(1-suave((u-.13)/.86))*(1-suave((cabeza-q.n-total+9)/8));
-      const tam=q.tam*(.15+.85*nacer)*(1-.23*u*u);
-      const y=q.y+.008*(q.n%3),aire=viento||art.tipo==='llama'||art.tipo==='escama';
-      const ala=aire?Math.sin(Math.PI*suave(u*1.44)):0;
-      const onda=suave((edad-.036)/.41),empuje=q.soplo*onda;
-      const deriva=lado*(ala*art.fuerza*.32+empuje*(aire?.48:w?.12:.052)),origen=1-suave(edad/.36);
-      const x=q.x+deriva*q.cos,z=q.z-deriva*q.sen;
-      const pulso=w?.91+.41*suave(u*3):1;
-      const superficie=y+ala*(.215+.22*empuje)+q.altura*origen*(1-.47*q.ala*onda);
-      poner(art.trazo,x,superficie,z,tam*pulso,a+lado*ala*.93,tam*pulso*(w?1.14:1),nacer*disolver,null,ala*.54,ala*lado*.66);
-      const t=suave(edad/(rayo?.48:w?1.62:1.05));
-      const largo=rayo?.19*Math.sin(edad*38):w?0:art.fuerza*t*.35+empuje*(.52+.22*q.ala);
-      const eco=w?.19+1.05*t:rayo?.66+.24*Math.cos(edad*34):.33+.41*Math.sin(Math.PI*t);
-      poner(art.luz,x+q.cos*lado*largo,superficie+.023+(w?0:t*(viento?.55:.24)),z-q.sen*lado*largo,
-        tam*eco,a+lado*t*(w?.38:2.1),tam*eco,nacer*disolver*(1-t),.75*empuje,lado*empuje);
-      // La punta se pega al actor entre muestras. Cortar al teletransportar,
-      // cambiar de viajero o llegar a otra escena, nunca barrer todo el mapa.
-      const fade=1-suave(edad/(w?1.16:rayo?.51:.72));
-      if(!q.unido||fade<=0)continue;
-      const fin=q===cabezaViva,dx=(fin?px:q.bx)-q.ax,dz=(fin?pz:q.bz)-q.az;
-      const dy=(fin?py:q.by)-q.ay,d=Math.hypot(dx,dz);
-      if(d<.006)continue;
-      const ancho=(w?.41:rayo?.11:aire?.135:.092)*(.54+.46*fade);
-      poner(puente,q.ax+dx*.5,q.ay+dy*.5+.015+q.altura*origen,q.az+dz*.5,
-        ancho,Math.atan2(dx,dz),Math.hypot(d,dy)*1.34,fade*(w?.48:rayo?.9:aire?.55:.34),
-        rayo||aire?art.claro:art.tono,-Math.atan2(dy,d));
+    if(!n)return;
+    if(s.st.s!==s.board||s.st.ahorro||s.st.neo||s.st.rescate||G.FZ_CURM){corta();return;}
+    t+=dt;aire.t=Math.max(0,aire.t-dt*3.45);
+    const punta=puntos[cabeza],pa=p.array,ca=c.array;
+    while(n&&t-puntos[(cabeza+N+1-n)%N].t>=dura)n--;
+    if(!n){corta();return;}
+    if(n<2){m.visible=false;return;}
+    const pal=tonos[id],fuego=id==='fenix'||id==='kitsune',largo=punta.d-puntos[(cabeza+N+1-n)%N].d;
+    const nace=curva(largo/.52),espejo=id==='komaun'||id==='geisha'?-1:1;
+    for(let i=0;i<n;i++){
+      const j=(cabeza+N-i)%N,q=puntos[j],a=i?puntos[(j+1)%N]:q,b=i+1<n?puntos[(j+N-1)%N]:q;
+      const edad=t-q.t,u=edad/dura,d=punta.d-q.d;
+      const dx=a.x-b.x,dz=a.z-b.z,inv=1/Math.max(.001,Math.hypot(dx,dz));
+      const nx=dz*inv,nz=-dx*inv;
+      const tail=curva((n-1-i)/Math.min(9,n-1)),abrir=curva(d/.85);
+      const k=nace*tail*(1-curva((u-.045)/.955)),vig=1-curva(d/2.85);
+      const pulso=q.d*paso-t*(rayo?9:agua?1.8:3.2),seno=Math.sin(pulso),cos=Math.cos(pulso);
+      const r=ancho*(.35+.65*abrir)*(agua?1+u*.34:.76+.24*vig)*(.24+.76*tail);
+      const altura=q.y+.036+(agua?0:q.h*(1-curva(edad/.76))*vig);
+      const cresta=vuela?(.52+.23*q.f)*Math.sin(Math.PI*curva(d/5.7))*(1-u):0;
+      for(let f=0;f<3;f++){
+        const lado=f===0?0:f===1?espejo:-espejo;
+        const giro=lado*(fuego?1.34:1),trenza=lado===0?0:(.68+.32*seno)*lado;
+        const offset=agua?lado*(.47+.57*abrir+.09*seno):
+          rayo?.59*lado+.36*Math.sin(q.d*17+f*5)*Math.cos(t*14+f):
+          vuela?giro*(.15+.86*cos):trenza+.24*seno;
+        const medio=altura+cresta*(1+.61*seno*giro)+f*.016+
+          (agua?Math.abs(lado)*.047*(1+cos):rayo?.18*Math.abs(cos):.056*(1+seno*lado));
+        const radio=r*(f===0?1:agua?.26:rayo?.31:.23+.065*cos);
+        const rot=vuela?.82*seno+.59*lado:agua?.19*lado:.37*cos;
+        const horizontal=radio*Math.cos(rot),vertical=radio*Math.sin(rot);
+        const fade=k*(f===0?(agua?.64:.51):agua?.88*(1-curva(edad/1.52)):.95);
+        for(let w=0;w<W;w++){
+          const v=(w-3)/3,h=Math.abs(v),x=offset*r+horizontal*v;
+          const index=(f*N+i)*W+w,P=index*3,C=index*4;
+          pa[P]=q.x+x*nx;pa[P+1]=medio+vertical*v+radio*(1-v*v)*(agua?.036:.19);pa[P+2]=q.z+x*nz;
+          const color=pal[f?(h<.34?2:1):h>.65?0:rayo&&h===0?2:1];
+          ca[C]=color.r;ca[C+1]=color.g;ca[C+2]=color.b;ca[C+3]=fade*(1-h*h)*(h>.65?.34:1);
+        }
+      }
     }
-    for(const mesh of lotes){
-      mesh.visible=mesh.count>0;
-      if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
+    // Los extremos no usados terminan en el mismo vértice. No se une
+    // el último punto visible con la posición antigua de otro jugador.
+    if(n<usadas||!m.visible)for(let f=0;f<3;f++){
+      const ini=(f*N+n)*W,fin=(f+1)*N*W;
+      for(let i=ini;i<fin;i++){p.setXYZ(i,p.getX(ini-1),p.getY(ini-1),p.getZ(ini-1));ca[i*4+3]=0;}
     }
-    if(oculto||dormido){aireLocal.t=0;ultimo=null;cabezaViva=null;for(const q of slots)q.vida=0;}
+    usadas=n;p.needsUpdate=c.needsUpdate=true;m.visible=true;
   });
-  return (id,x,y,z,ang,altura,vida)=>{
-    const art=tipos.get(id);if(!art)return;
-    const w=art.tipo==='agua',d=Math.hypot(x-px,z-pz);
-    const unir=ultimo===id&&d<1.85&&Math.abs(y-py)<.86&&desde<.26;
-    if(unir&&d<.002)return;
-    aireLocal.x=x;aireLocal.y=y;aireLocal.z=z;
-    aireLocal.f=vida?.brisa||0;aireLocal.t=1;
-    aireLocal.vuela=!!altura||id==='hakuryu';
-    if(unir&&cabezaViva&&cabezaViva.vida>0&&acum+d<(w?.49:.60)&&desde<.13){
-      px=x;py=y;pz=z;acum+=d;
-      cabezaViva.bx=x;cabezaViva.by=y;cabezaViva.bz=z;
-      return;
+  return (pj,x,y,z,ang,h,vida)=>{
+    const q=puntos[cabeza],d=Math.hypot(x-q.x,z-q.z);
+    if(n&&(pj!==id||d>1.85||Math.abs(y-q.y)>.86||t-q.t>.26))corta();
+    if(n&&d<.002)return;
+    if(!n){
+      id=pj;agua=firmas[id][0]==='agua';rayo=id==='raijin';
+      vuela=['fenix','tengu','grulla','kitsune','hakuryu','kodama'].includes(id);
+      dura=agua?4.5:rayo?.94:vuela?1.36:1.15;
+      ancho=agua?.59:rayo?.35:vuela?.43:id==='zumian'?.44:.29;
+      paso=agua?3.5:id==='grulla'?1.45:id==='tengu'?2.34:2.85;
     }
-    const q=slots[cabeza++%total],n=cabeza,lado=n%2?1:-1;
-    q.ax=px;q.ay=py;q.az=pz;q.bx=x;q.by=y;q.bz=z;q.unido=unir;
-    dormido=false;ultimo=id;desde=0;px=x;py=y;pz=z;acum=0;cabezaViva=q;
-    const dx=w?.08:.135;
-    q.soplo=aireLocal.f;q.ala=vida?.colaAire||0;
-    q.art=art;q.n=n;q.tam=w?.64+.08*Math.sin(n*2.4):id==='zumian'?.57:.415;
-    q.sen=Math.sin(ang);q.cos=Math.cos(ang);
-    q.x=x+lado*dx*q.cos;q.z=z-lado*dx*q.sen;q.y=y+.031;
-    q.altura=w?0:Math.min(.58,Math.max(.022,(altura||0)*.51+(art.viento?.23:0)));
-    q.ang=ang+(w?.43*Math.sin(n*2.45):lado*.18);
-    q.vida=q.dur=w?4.5:id==='raijin'?1.61:1.66;
+    const dist=n?q.d+d:0;
+    if(n<2||dist-puntos[(cabeza+N-1)%N].d>(agua?.31:.19)){
+      cabeza=(cabeza+1)%N;n=Math.min(n+1,N);
+    }
+    const b=puntos[cabeza];
+    aire.x=b.x=x;aire.y=b.y=y;aire.z=b.z=z;
+    b.t=t;b.d=dist;b.h=Math.min(.86,Math.max(0,h*.64+(vuela?.28:0)));
+    b.f=aire.f=vida?.brisa||0;aire.t=1;aire.vuela=!!h||id==='hakuryu';
   };
 }
 function prepararViaje(s){

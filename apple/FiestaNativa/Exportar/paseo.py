@@ -574,3 +574,168 @@ editar('fiesta-fx',
         }
       }
       o.position.set(p.x+dx, p.y+sube, p.z+dz); o.rotation.set(t * p.s + p.w + dx, t * p.s * .7, t * p.s * .5+dz);"""))
+
+# Piezas que deben conservar su forma al celebrar, y contactos de las manos.
+editar('fiesta',
+    despues("const batirTV=k==='tengu'&&G.FZ_LATIDOS?.alas(m);",
+            "\n  const detalleTV=G.FZ_LATIDOS?.articulacion?.(m,k);\n "),
+    despues('    if(batirTV)batirTV(vidaTV);',"""
+    detalleTV?.(vidaTV);
+    G.FZ_LATIDOS?.joya?.(g,vidaTV,!!viaje&&!ENMINI&&!ficha.post&&!ficha.hold);"""))
+editar('fiesta-look',
+    ('function broche(k, m) {','function broche(k, m, actor) {'),
+    ('if (model) broche(k,model);','if (model) broche(k,model,obj);'),
+    antes("  if (k==='neko') {\n    // Lazo", "  let corte=0;\n"),
+    antes('    part(ring,gold,0,-19,35,16,18,14);','    corte=indices.length;\n'),
+    ('  bone.add(pin);',"""  const colgar=(pieza,y,z)=>{
+    const eje=new TH.Group();
+    eje.position.set(0,y,z).applyMatrix4(transform);
+    pieza.position.copy(eje.position).multiplyScalar(-1);
+    eje.add(pieza);bone.add(eje);actor.userData.insigniaTV=eje;
+  };
+  if(corte){
+    // El lazo sigue cosido a la ropa. El cascabel oscila desde su anilla.
+    const aro=art.clone();aro.setIndex(indices.slice(corte));art.setIndex(indices.slice(0,corte));
+    const cascabel=new TH.Mesh(aro,pin.material);
+    cascabel.name='Suzu';cascabel.frustumCulled=false;
+    bone.add(pin);colgar(cascabel,-5,35);
+  }else colgar(pin,37,0);"""))
+editar('caras',
+    ('const mover=(dt,izq,der,pena,sonrisa,habla,abrazo=0)=>{',
+     'const mover=(dt,izq,der,pena,sonrisa,habla,abrazo=0,aire=0)=>{'),
+    ('(eleva-.083*recoge)*u*u','(eleva-.083*recoge+.024*aire*(inferior?.76:1))*u*u'),
+    ('W[jaw],encuentro?.abrazo ? encuentro.lado*encuentro.abrazo : 0);',
+     'W[jaw],encuentro?.abrazo ? encuentro.lado*encuentro.abrazo : 0,vidaTV?.muelle||0);'))
+editar('fiesta-hakuryu',
+    ('arco+vibrisa+lado*contrapunto+oscilacion',
+     'arco+vibrisa+lado*contrapunto+oscilacion+.093*(g.userData.latidoTV?.muelle||0)'))
+editar('fiesta-anim',
+    antes('      pieza.giro += (meta - pieza.giro)',"""      // El pepino forma parte del puño derecho. Levantar el brazo
+      // como una pieza rígida sin apartar los dedos de su empuñadura.
+      if(vidaTV && !ficha.post&&!recibe&&!listo&&!habla&&!ficha.hold){
+        if(id==='kappa'&&b.name.startsWith('Right'))
+          meta+=(flexion?.074:-.24)*vidaTV.saludo;
+        if(id==='neko')meta+=(flexion?.17:.057)*vidaTV.saludo;
+        if(id==='buda')meta+=pausa*(flexion?.137:.055)*(vidaTV.saludo+.31*vidaTV.muelle);
+        if(id==='tengu'||id==='monje'||id==='samurai')
+          meta+=pausa*(flexion?.064:-.08)*(vidaTV.muelle+lado*vidaTV.saludo);
+      }
+"""))
+
+# Dos apoyos, contrapeso, codo y salida. La carga rota el pecho sin girar
+# el pie plantado. Desfase hombro/antebrazo, conservando la pose de contacto
+# a los 0,55 y el límite de codo de cada modelo.
+editar('fiesta-anim',
+    antes('  const mano = tipo === \'abanico\' ? 1 : guia, dos = tipo === \'vuelo\';',
+    """  const recogeTV=curva(.034,.246)-curva(.30,.455);
+  const cargaTV=curva(.058,.288)-curva(.321,.53);
+  const contraTV=curva(.52,.64)-curva(.69,.902);
+  const pliegaTV=curva(.09,.29)-curva(.36,.534);
+"""),
+    antes("    Hips: q('y', mano * (-.2 * carga", """    Spine: q('z', mano * (dos?.53:1) * (-.153*cargaTV+.049*contraTV-.025*caida))
+      .multiply(q('x',.108*recogeTV-.031*alto+.064*caida))
+      .multiply(q('y',mano*(.147*cargaTV-.062*contraTV))),
+"""),
+    ("q('z', -mano * .07 * alto)", "q('z', mano*(.067*cargaTV-.07*alto))"),
+    ('pega ? -63 - 6 * carga + (120 + ajuste[0])', 'pega ? -63 - 6 * carga + 9*recogeTV + (120 + ajuste[0])'),
+    ('pega ? -56 + 96 * carga * (1 - sube)', 'pega ? -56 + 96 * carga * (1 - sube) + (dos?7:16)*pliegaTV'),
+    ('27 + 46 * carga * (1 - sube)', '27 + 46 * carga * (1 - sube) - 8*recogeTV'))
+editar('fiesta',
+    ('await st.tween(puno ? 150 : 130, k => {','await st.tween(puno ? 227 : 178, k => {'),
+    ('if (puno) o.userData.golpe(GL.salto * k);', '''if (puno) o.userData.golpe(GL.salto * k);
+      else o.rotation.z=banco-.088*gesto*k;'''),
+    ('o.rotation.z = banco - gesto * .057 * dx * arco;',
+     'o.rotation.z = banco - gesto * (.057 * dx * arco+(puno?0:.088*(1-u)));'),
+    ('if (puno) o.userData.golpe(GL.salto + (GL.toca - GL.salto) * k);',
+     'if (puno) o.userData.golpe(GL.salto + (GL.toca - GL.salto) * k);\n      else o.userData.ataqueTV=4*k*(1-k);'),
+    ('delete u.compasDado;delete u.dadoTV;', 'delete u.compasDado;delete u.dadoTV;delete u.ataqueTV;'))
+editar('fiesta-hakuryu',
+    ('ang[l][1] = Math.sin(u - 1.3 + giro)', 'ang[l][1] = (hind?0:.29)*(g.userData.ataqueTV||0)+Math.sin(u - 1.3 + giro)'))
+
+# Las luces usan la sombra del tablero. El jardín reutiliza la tanda de
+# hojas y la bandada del estanque, sin temporizadores ni bucles adicionales.
+editar('fiesta-scene2',
+    despues('gl.position.set(x, n.y + 1.9, z); s.add(gl);',
+            ' (s.userData.farolesTV||=[]).push(gl);'),
+    ('s.add(LM.mesh({ flatShading: false, emissive: 0xff5a20, emissiveIntensity: .9, roughness: .5, cast: false }));',
+     '''const sedaTV=LM.mesh({ flatShading: false, emissive: 0xff5a20, emissiveIntensity: .9, roughness: .5, cast: false });
+    s.add(sedaTV);s.userData.sedaTV=sedaTV.material;'''))
+editar('fiesta-fx',
+    antes('    const p = sun.target.position.copy(st.camAt), ', '''    const ejeTV=sun.userData.arcoTV;
+    if(ejeTV&&light.distanceToSquared(ejeTV)>.000001){
+      light.copy(ejeTV);z.copy(light).normalize();
+      x.set(0,1,0).cross(z).normalize();y.copy(z).cross(x);
+    }
+'''),
+    ('sun.position.set(st.camAt.x + sp[0], sp[1], st.camAt.z + sp[2]);',
+     'if(sun.userData.arcoTV)sun.position.copy(st.camAt).add(sun.userData.arcoTV);else sun.position.set(st.camAt.x + sp[0], sp[1], st.camAt.z + sp[2]);'),
+    antes('  const im = new TH.InstancedMesh(g, new TH.MeshStandardMaterial({ side: 2, roughness: .7 }), n),', '  const jardinTV=st.s.userData;\n'),
+    antes('    const aire=st.soploTV, fuerza=', '''    const lluvia=jardinTV.lluviaTV||0,hielo=jardinTV.hieloTV||0;
+'''),
+    ('    P.forEach((p, k) => { p.y -= p.v * dt;', '    P.forEach((p, k) => { p.y -= p.v * dt*(1+lluvia*12);'),
+    ('o.rotation.set(t * p.s + p.w + dx, t * p.s * .7, t * p.s * .5+dz);',
+     '''if(jardinTV.estacionesTV){
+        o.scale.set(.98-.88*lluvia-.48*hielo,1+2.5*lluvia-.55*hielo,1-.89*lluvia-.48*hielo);
+      }
+      const giraTV=1-lluvia;
+      o.rotation.set((t*p.s+p.w+dx)*giraTV,t*p.s*.7*giraTV,(t*p.s*.5+dz)*giraTV+.145*lluvia);'''),
+    ('im.setMatrixAt(k, o.matrix); }); im.instanceMatrix.needsUpdate = true; }); return true;',
+     'im.setMatrixAt(k, o.matrix); }); im.instanceMatrix.needsUpdate = true; }); jardinTV.hojasTV=im;return true;'),
+    antes('    st.s.add(b); const ph = rnd(0, 6.28), r = R * rnd(.6, 1.1)', '    const cieloTV=st.s.userData;\n'),
+    ('b.rotation.y = -a; b.rotation.z = -.25; wings.forEach', '''const lejos=cieloTV.huidaTV||0;
+      b.visible=lejos<1;if(!b.visible)return;
+      b.position.x-=lejos*(33+k);b.position.z-=lejos*51;b.position.y+=lejos*(9+k);
+      b.rotation.y=-a+Math.atan2(Math.sin(a-2.57),Math.cos(a-2.57))*lejos;
+      b.rotation.z = -.25; wings.forEach'''))
+editar('fiesta',
+    antes('  const huevos=G.FZ_CUENTOS?.disponible?.(S,i);',"""  const mercadoTV=G.FZ_VERBENA?.nocturno;
+  const lunaTV=mercadoTV?.luna.some((o,k)=>mercadoTV.permiso(S,i,k));
+  const pagarLuna=async k=>{
+    const s=S;
+    if(k<0||s.pl[i]!==p||s.st.dead)return false;
+    const pago=mercadoTV.adquirir(s,i,k);if(!pago)return false;
+    const v=mercadoTV.luna[k],en=window.KFJ?.en;
+    if(TN)TN.thanks();sfx.coin(1);hud();
+    if(!k)await mercadoTV.mensajero(s,i,pago,coinFx);
+    if(S!==s||s.st.dead)return true;
+    const texto=k?v[en?3:2]:'+'+pago.reduce((a,b)=>a+b,0)+(en?' coins delivered':' monedas entregadas');
+    await banner('<b>'+v[en?1:0]+'</b><small>'+texto+'</small>',2100,'gold nb');
+    return true;
+  };
+"""),
+    ('if (p.items.length >= 3 && !HJ && !huevos)', 'if (p.items.length >= 3 && !HJ && !huevos && !lunaTV)'),
+    antes('    if (p.items.length >= 3) return;\n    const L = cpuLv(i), presupuesto', '''    if(lunaTV&&Math.random()<.33){
+      const dinero=G.FZ_ECONOMIA.disponible(S,p);
+      const opciones=[0,1,2,3,4].filter(k=>mercadoTV.permiso(S,i,k)&&mercadoTV.luna[k][4]<=dinero);
+      if(opciones.length&&await pagarLuna(opciones[ri(opciones.length)]))return;
+    }
+'''),
+    ('while (p.items.length < 3 || huevos ||', 'while (p.items.length < 3 || lunaTV || huevos ||'),
+    ('<div class="fz-wallet">${huevos?', '''<div class="fz-wallet">${lunaTV?'<button class="btn nidoPuesto mercadoLuna" data-it="luna">'+(window.KFJ?.en?'Night market':'Mercado nocturno')+'</button>':''}${huevos?'''),
+    antes("if(r==='nido'){","""if(r==='luna'){
+      o.remove();const s=S,k=await mercadoTV.mercado(s,i);
+      if(S!==s||s.st.dead||await pagarLuna(k))return;
+      continue;
+    }
+    """),
+    ("G.FZ_CUENTOS?.bono?.(S,i,'dado',tot,true));",
+     "G.FZ_CUENTOS?.bono?.(S,i,'dado',tot,true)||G.FZ_VERBENA?.nocturno?.usar(S,i,1));"),
+    ("  return base-((i!=null&&!feedB()", """  if(i!=null&&G.FZ_VERBENA?.nocturno?.usar(S,i,4,false))return Math.max(1,base-6);
+  return base-((i!=null&&!feedB()"""),
+    ("SELLO<sello()?'Mugi te ahorra una ficha. ':''", """SELLO<sello()?(G.FZ_VERBENA?.nocturno?.usar(S,i,4,false)?(window.KFJ?.en?'Lion’s letter · −6. ':'Carta del león · −6. '):'Mugi te ahorra una ficha. '):''"""),
+    ("const ahorro=SELLO<sello()&&G.FZ_CUENTOS.bono", "const ahorro=SELLO<sello()&&!G.FZ_VERBENA?.nocturno?.usar(S,i,4)&&G.FZ_CUENTOS.bono"),
+    antes("    const sui=!luz&&(doble===1", """    if(t==='red'&&!luz&&p.f>0){
+      const capa=G.FZ_VERBENA?.nocturno?.usar(S,i,2);
+      if(capa){
+        await banner('<b>'+capa.nombre+'</b><small>'+(window.KFJ?.en?'No coins lost':'No pierdes monedas')+'</small>',1600,'gold nb');
+        return;
+      }
+    }
+    if(t==='blue'){
+      const jade=G.FZ_VERBENA?.nocturno?.usar(S,i,3);
+      if(jade){
+        addF(i,3);hud();await banner('<b>'+jade.nombre+' · +3</b>',1350,'gold nb');
+        if(S?.pl[i]!==p)return;
+      }
+    }
+"""))

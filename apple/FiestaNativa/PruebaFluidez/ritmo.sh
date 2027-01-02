@@ -230,6 +230,7 @@ final class MTLBuffer {
   func contents() -> UnsafeMutableRawPointer { ptr }
 }
 final class MTLDevice {
+  let maxBufferLength = 4096
   var pedidos = 0
   func makeBuffer(length: Int, options: Opciones) -> MTLBuffer? {
     pedidos += 1

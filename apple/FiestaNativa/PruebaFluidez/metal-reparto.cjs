@@ -22,7 +22,9 @@ const js=fs.readFileSync(process.argv[4],'utf8');
 const firmas=new Set(fs.readFileSync(path.join(base,'App/Traducidos.swift'),'utf8').split('"')[1].split(' '));
 const biblioteca=fs.readFileSync(path.join(base,'App/Traducidos.metal'),'utf8');
 const programas=new Map(), modelos=new Map(), errores=[];
-const ctx={TextDecoder,TextEncoder,URLSearchParams,atob,btoa,navigator:{language:'es'},performance:{},
+// Activar las operaciones JS equivalentes. Los sustitutos nativos vacíos
+// no convierten los pesos normalizados ni las coordenadas de las colas.
+const ctx={SINGEO:true,TextDecoder,TextEncoder,URLSearchParams,atob,btoa,navigator:{language:'es'},performance:{},
   console:{log(){},warn(){},error:e=>errores.push(String(e))}};
 for(const m of js.matchAll(/\b(n[A-Z][A-Za-z0-9_]+)\(/g))ctx[m[1]]=()=>0;
 function firma(s){
@@ -83,6 +85,10 @@ function examinar(g,id){
     }
   });
   if(id==='tengu')assert.equal(alas,2);
+  else if(!['kabukimaru','hakuryu','buda'].includes(id))
+    assert.ok(g.getObjectByName('ImpulsoTV_'+id),id+' sin articulación');
+  if(id==='neko')assert.ok(g.getObjectByName('Suzu'));
+
   for(const hz of [20,30,60]){
     for(let i=0;i<hz*3;i++){
       const t=i/hz,v=Math.max(0,Math.min(1,t*4,4*(2-t)));

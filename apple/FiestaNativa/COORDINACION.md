@@ -1,5 +1,9 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-02 · Apple TV · Ciclos, trazos, gesto de dados y articulaciones
+
+Sólo tvOS, #1127. Estaciones en Ginkaku-ji y ciclo de luz y mercado en Namba Yasaka. Las compras de noche cierran en la ronda final como las demás tiendas. Al guardar se conserva mec.nocheTV. La nieve y el cristal viajan con las funciones Metal precompiladas desde sombras.sh, sin generar variantes de materiales por estación. Una superficie de 840 vértices sustituye las marcas del recorrido. Las poses de carga de dados mantienen los instantes de contacto. El sonido del cascabel sigue la marcha de Neko. Kappa celebra con el pepino unido. La prueba de reparto usa las conversiones JS en vez de sustitutos vacíos. Corregida la interfaz del doble de MTLDevice en ritmo.sh. Repetir compilación y recorridos. Comprobar el brillo del hielo y el tintineo en la tele.
+
 ## 2027-01-02 · Apple TV · Impulso y aleteo
 
 En #1127 cada actor usa un reparto de peso propio. Tengu mueve las plumas dorsales mediante dos huesos, con ráfagas sobre hojas y hierba. Pruebas del conductor y las ruedas en 54 combinaciones. Seis lotes con modelos reales a tres cadencias. El simulador interrumpió una sesión acelerada al reservar un búfer Metal durante Ecos. Agrupados los atributos estáticos medianos en páginas independientes de 1 MiB. Repetir el lote antes de integrar. Mantener el trabajo de voces separado.

@@ -585,3 +585,11 @@
 .kfj-tv .vtViaje #go b{font-size:27px}
 .kfj-tv .vtViaje #go:disabled{opacity:1;background:#423351;color:#f8e9ce}
 .kfj-tv .vtViaje #go svg{width:30px;height:30px}
+.kfj-tv .ar-ov.tn-shop .fz-wallet .mercadoLuna{background:#49235f;color:#ffe698}
+.kfj-tv .listaLuna .puestoLuna{position:absolute;left:37px;width:1018px;height:73px;border:2px solid #efca80;border-radius:20px;background:#fff3db;color:#372445;text-align:left;padding:0}
+.kfj-tv .listaLuna .puestoLuna:disabled{opacity:.57}
+.kfj-tv .listaLuna .puestoLuna i,.kfj-tv .listaLuna .puestoLuna em{position:absolute;top:9px;left:15px;width:50px;height:50px;line-height:50px;background:#953b42;border-radius:25px;color:#fff8d0;text-align:center;font-style:normal;font-size:28px}
+.kfj-tv .listaLuna .puestoLuna b,.kfj-tv .listaLuna .puestoLuna span{position:absolute;top:0;left:85px;width:270px;line-height:70px;height:70px;font-size:24px;margin:0}
+.kfj-tv .listaLuna .puestoLuna span{left:365px;width:565px;font-size:22px}
+.kfj-tv .listaLuna .puestoLuna em{left:946px;color:#4a2126;background:#ffca49}
+.kfj-tv .listaLuna #out{position:absolute;top:497px;left:410px;width:270px;height:53px}

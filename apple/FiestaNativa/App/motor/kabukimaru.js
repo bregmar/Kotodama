@@ -143,6 +143,10 @@ function actor(h=2){
     fan.visible=a>.14;fan.scale.setScalar(a);
   }
   const d=g.userData;
+  // Con el abanico plegado golpea con la otra manga. Mismo reloj
+  // que el dado aunque el intérprete no use clips esqueléticos.
+  let golpe=null;
+  d.golpe=t=>{golpe=t==null?.9:t;return true;};
   d.pj='kabukimaru';d.h=h;d.w=.76*h;
   d.act=(n,secs)=>{accion=n;dura=secs||1.27};
   d.pose=(n,u)=>{const w=/walk|run|move/.test(n);aplicar(u,2*PI*u,+w,/cheer|win/.test(n)?Math.min(1,u*2):0,/sad|lose/.test(n)?1:0);return 1};
@@ -166,6 +170,17 @@ function actor(h=2){
       interior.position.y=-.01-.006*apertura;
     }
     fase+=dt*(7+vel*4);aplicar(tiempo,fase,vel,gana,pierde);
+    if(golpe!==null){
+      const t=golpe,curva=(l,r)=>{const x=Math.min(1,Math.max(0,(t-l)/(r-l)));return x*x*(3-2*x);};
+      const flex=curva(0,.28)-curva(.3,.51),toque=curva(.27,.55)-curva(.61,.96);
+      const cae=curva(.81,.95)-curva(.97,1.2);
+      tronco.rotation.z+=.12*flex-.068*toque;
+      tronco.rotation.x+=.11*flex+.082*cae;
+      cabeza.rotation.z-=.06*flex;
+      brazo[0].rotation.z-=.45*flex+2.05*toque;
+      brazo[0].rotation.x-=.52*flex;
+      if(t>=.9)golpe=t+dt<1.2?t+dt:null;
+    }
     d.apoyoTV=sen(fase)*vel;
     const vida=G.FZ_LATIDOS?.cuadro(g,dt,vel<.15&&gana<.1&&pierde<.1,vel>.2,vel,0,0,d.compasDado||d.hold);
     if(vida){
@@ -178,7 +193,9 @@ function actor(h=2){
       tronco.rotation.x+=vida.pecho-.09*vel;
       tronco.rotation.z+=vida.banco;
       tronco.rotation.y=.43*vida.cadera;
-      mel.rotation.z+=vida.cola*.14;
+      mel.rotation.z+=vida.cola*.14+.055*vida.onda;
+      fan.rotation.y=.31*vida.muelle+.42*vida.saludo;
+      fan.rotation.x=-.15*vida.onda;
     }
     const eco=G.FZ_CRONICA_TV?.accion(g,dt,true);
     cabeza.rotation.y+=(eco?.giro||0)+(d.dadoTV||0);

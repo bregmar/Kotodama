@@ -71,7 +71,7 @@ function crear(g){
   const u=g.userData,p=reparto[u.pj];
   if(!p||localStorage.kFzLatidos==='0'||localStorage.kFzVida==='0'||
      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return null;
-  return {p,estilo:estilo[u.pj],banco:0,cadera:0,colaAire:0,paleteo:0,aleteo:0,vuelo:0,brisa:0,flex:0,
+  return {p,muelle:0,onda:0,saludo:0,sonAnterior:0,toqueAnterior:0,recepcion:0,estilo:estilo[u.pj],banco:0,cadera:0,colaAire:0,paleteo:0,aleteo:0,vuelo:0,brisa:0,flex:0,
     marcha:andares[u.pj],fase:0,avance:0,empuje:0,t:0,edad:0,animo:0,lado:p[3],ciclo:0,ultimo:null,orden:0,
     proxima:p[4]*.41,curio:0,ojos:0,pupila:0,cerrar:0,
     alto:0,giro:0,ladea:0,codo:0,palma:0,pecho:0,oreja:0,cola:0,raiz:0,punta:0,
@@ -138,10 +138,15 @@ function cuadro(g,dt,libre,paso,velocidad,viraje,vy,impedido){
   // Primero recoge, luego empuja hacia abajo. El cuerpo sube con retraso,
   // mientras el golpe de aire alcanza las hojas un instante después.
   a.vuelo+=(aireActivo-a.vuelo)*(1-Math.exp(-dt*(aireActivo>a.vuelo?15:12)));
+  // Abrir para frenar, recoger al quedar en reposo. La recepción
+  // modifica el tronco y el apoyo, sin hundir la malla en el tablero.
+  const frenada=flotar?curva((a.vuelo-.065)/.33)*curva(-a.empuje*3.7):0;
+  a.recepcion+=(frenada-a.recepcion)*(1-Math.exp(-dt*(frenada>a.recepcion?19:10)));
   const faseAla=a.paleteo,ancho=a.vuelo*e[4];
   const baja=ancho?Math.sin(faseAla):0;
-  a.aleteo=ancho*(Math.cos(faseAla)-.12*Math.sin(2*faseAla));
-  a.flex=a.vuelo*e[5]*(.87*Math.sin(faseAla-1.13)-.13*Math.sin(2*faseAla-.45));
+  const batida=faseAla+.17*Math.sin(faseAla);
+  a.aleteo=ancho*(Math.cos(batida)-.12*Math.sin(2*batida))+.21*e[4]*a.recepcion;
+  a.flex=a.vuelo*e[5]*(.87*Math.sin(faseAla-1.13)-.13*Math.sin(2*faseAla-.45))-.025*a.recepcion;
   a.colaAire+=((ancho?Math.max(0,baja)*a.vuelo:0)-a.colaAire)*k;
   a.brisa=e[6]*(ancho?.24*marcha+.76*a.colaAire:marcha*(.52+.48*Math.abs(lateral)));
   const bascula=viaje?.arranqueTV||0;
@@ -151,7 +156,7 @@ function cuadro(g,dt,libre,paso,velocidad,viraje,vy,impedido){
   const cargaPie=lim(u.apoyoTV||0,1);
   a.cadera+=((reserva||flotar?0:e[2]*marcha*cargaPie)-a.cadera)*k;
   a.banco+=((reserva?0:flotar?e[2]*.56*a.vuelo*Math.sin(faseAla-.64):-.66*a.cadera)-a.banco)*v;
-  const inclinacion=reserva?0:e[0]*emp+e[1]*marcha+.28*a.flex;
+  const inclinacion=reserva?0:e[0]*emp+e[1]*marcha+.28*a.flex+.105*a.recepcion;
   const carga=marcha*((1-flota)*Math.sin(2*a.fase)+flota*Math.sin(a.fase-.58));
   const arrastre=marcha*Math.sin(a.fase-1.16);
   const aire=libre&&!animo?Math.sin(a.t*2.43*cad+mano):0;
@@ -199,6 +204,11 @@ function cuadro(g,dt,libre,paso,velocidad,viraje,vy,impedido){
   a.raiz+=(objetivo-a.raiz)*(1-Math.exp(-dt*14));
   a.punta+=(a.raiz-a.punta)*(1-Math.exp(-dt*(reserva?12:6)));
   a.cola=.32*a.raiz+.68*a.punta;
+  a.saludo=activo&&bien?pulso(t,.06,.33,.8,1.21):0;
+  const ondula=.2*Math.sin(2.6*tCola)+.6*marcha*Math.sin(a.fase-1.1)+.56*a.punta-.08*a.viraje;
+  a.onda+=((reserva?0:lim(ondula,1))-a.onda)*v;
+  a.muelle+=((reserva?0:lim(.62*arrastre+.32*a.empuje+.43*brinco-.48*a.recepcion+
+      .22*a.onda+.45*a.colaAire+.17*a.apoyo,1))-a.muelle)*k;
   if(t>1.65)a.animo=0;
   return a;
 }
@@ -255,14 +265,7 @@ function alas(m){
   }
   for(let j=0;j<plumas.length;j+=3){
     const i=plumas[j],ala=n+plumas[j+1],w=plumas[j+2];
-    const a=sw.getX(i),b=sw.getY(i),c=sw.getZ(i);
-    const k=(1-w)/(a+b+c||1);
-    si.setW(i,ala);sw.setXYZW(i,k*a,k*b,k*c,w);
-    if(sw.normalized&&sw.array instanceof Uint8Array&&!sw.isInterleavedBufferAttribute){
-      const v=sw.array,h=4*i,resta=255-v[h]-v[h+1]-v[h+2]-v[h+3];
-      const max=v[h]>v[h+1]?h:h+1,z=v[max]>v[h+2]?max:h+2;
-      v[v[z]>v[h+3]?z:h+3]+=resta;
-    }
+    pesar(si,sw,i,ala,w);
   }
   si.needsUpdate=sw.needsUpdate=true;
   const giro=new T.Quaternion(),eje=new T.Vector3(0,0,1),barrido=new T.Vector3(0,1,0);
@@ -275,5 +278,113 @@ function alas(m){
     }
   };
 }
-G.FZ_LATIDOS={reparto,andares,estilo,alas,decir,cuadro,vecino,frase,cargar};
+// Pivotes medidos en los GLB ya corregidos. Las máscaras se calculan una
+// vez por modelo, en reposo. La malla y la pose originales siguen siendo
+// la referencia en todas las mezclas, incluso al cambiar de clip.
+const apoyos={
+ neko:[17071,'Hips',-.29,-.58,-.19,.19,.12],
+ kitsune:[17146,'Hips',.06,-.55,-.21,.15,.104],
+ ryu:[17650,'Hips',-.09,-.62,-.24,.16,.095],
+ raijin:[17497,'Hips',0,-.65,-.22,.135,.086],
+ komaa:[18140,'Hips',0,-.59,-.23,.17,.125],
+ komaun:[17467,'Hips',.21,-.58,-.25,.15,.116],
+ grulla:[18202,'Hips',0,-.56,-.27,.152,.095],
+ fenix:[18025,'Hips',.24,-.41,-.26,.142,.111],
+ kappa:[17237,'Head',-.04,.80,0,.19,.093],
+ kodama:[16831,'Head',.04,.71,0,.204,.108],
+ geisha:[42276,'Head',0,.66,0,.064,.056],
+ zumian:[17295,'Head',0,.79,0,.094,.07],
+ samurai:[43867,'Head',0,.61,.20,.044,.026],
+ inoshishi:[12100,'Head',0,.78,0,.13,.11],
+ monje:[40414,'Head',0,.84,0,.067,.03]
+};
+const zonas=new Map();
+function articulacion(m,id){
+  const datos=apoyos[id],T=window.THREE;
+  if(!datos)return;
+  const o=m.getObjectByProperty('isSkinnedMesh',true);
+  if(!o)return;
+  const s=o.skeleton,[cantidad,padre,x,y,z,radio,altura]=datos;
+  const a=s.bones.findIndex(b=>b.name===padre);
+  const {position:p,skinIndex:si,skinWeight:sw}=o.geometry.attributes;
+  if(a<0||!si||!sw||p.count!==cantidad||s.bones.length!==24)return;
+  const cola=padre==='Hips';
+  let zona=zonas.get(id);
+  if(!zona){
+    const indices=[];
+    for(let i=0;i<cantidad;i++){
+      const X=p.getX(i),Y=p.getY(i),Z=p.getZ(i);
+      let w=0;
+      if(cola){
+        if(Y>-.02||Y<-.88)continue;
+        const u=curva((-Z-.32)/.18)*curva((Y+.88)/.16);
+        if(id==='neko')w=curva((-X-.32)/.16)*curva((-Z-.065)/.16)*curva((-.22-Y)/.14);
+        else if(id==='fenix')w=curva((-Z-.25)/.13)*curva((X-.17)/.31)*curva((-.04-Y)/.12);
+        else if(id==='komaun')w=u*curva((X-.13)/.22);
+        else if(id==='grulla')w=u*curva((-.42-Y)/.13);
+        else w=u*curva((-.12-Y)/.21);
+      }else{
+        if(Y<y)continue;
+        w=curva((Y-y)/.118);
+        if(id==='geisha')w*=curva((-Z-.28)/.14);
+        if(id==='samurai')w*=curva((Z-.22)/.12);
+        if(id==='inoshishi')w*=curva((Math.abs(X)-.24)/.15);
+      }
+      if(w>.02)indices.push(i,w);
+    }
+    zona=Float32Array.from(indices);zonas.set(id,zona);
+  }
+  if(!zona.length)return;
+  const b=new s.bones[a].constructor(),n=s.bones.length;
+  b.name='ImpulsoTV_'+id;
+  const base=new T.Matrix4().makeTranslation(x,y,z);
+  s.boneInverses[a].clone().multiply(base).decompose(b.position,b.quaternion,b.scale);
+  s.bones[a].add(b);s.bones.push(b);s.boneInverses.push(base.clone().invert());
+  s.boneMatrices=new Float32Array(s.bones.length*16);
+  // Conservar el resto del peso sobre los tres huesos originales de mayor
+  // influencia. Al cuantizar a 8 bits repartir también el último bit.
+  for(let j=0;j<zona.length;j+=2)pesar(si,sw,zona[j],n,zona[j+1]);
+  si.needsUpdate=sw.needsUpdate=true;
+  const inicio=b.quaternion.clone(),r=new T.Quaternion(),v=new T.Vector3(0,cola?1:0,cola?0:1),h=new T.Vector3(1,0,0);
+  return e=>{
+    b.quaternion.copy(inicio);
+    if(!e)return;
+    const balance=cola?e.onda:e.muelle*.76+.4*e.oreja;
+    b.quaternion.multiply(r.setFromAxisAngle(v,radio*balance))
+      .multiply(r.setFromAxisAngle(h,altura*(e.muelle+.45*e.saludo))).normalize();
+  };
+}
+function pesar(si,sw,i,ala,w){
+  const a=sw.getX(i),b=sw.getY(i),c=sw.getZ(i);
+  const k=(1-w)/(a+b+c||1);
+  si.setW(i,ala);sw.setXYZW(i,k*a,k*b,k*c,w);
+  if(sw.normalized&&sw.array instanceof Uint8Array&&!sw.isInterleavedBufferAttribute){
+    const v=sw.array,h=4*i,resta=255-v[h]-v[h+1]-v[h+2]-v[h+3];
+    const max=v[h]>v[h+1]?h:h+1,z=v[max]>v[h+2]?max:h+2;
+    v[v[z]>v[h+3]?z:h+3]+=resta;
+  }
+}
+// El cascabel es una pieza rígida con el punto de giro en la anilla.
+// Su sonido solo sigue los pasos del jugador activo, salvo el breve
+// redoble de su celebración. No se dispara al posar en menús ni al pausar.
+function joya(g,a,viaja){
+  const u=g.userData,ancla=u.insigniaTV;
+  if(!ancla)return;
+  const gato=u.pj==='neko',v=viaja&&a?Math.min(1,a.avance):0;
+  const toque=a&&gato?a.saludo*Math.sin((a.edad-.19)*17):0;
+  ancla.rotation.z=a?(gato?.34:.16)*a.muelle+toque*.47:0;
+  ancla.rotation.x=a?(gato?.19:.07)*Math.abs(a.muelle):0;
+  if(!a||!gato)return;
+  const paso=Math.sin(a.fase-.45);
+  const sonar=v>.36&&paso>.78&&a.sonAnterior<=.78;
+  const premio=a.saludo>.34&&toque>.28&&a.toqueAnterior<=.28;
+  a.sonAnterior=paso;a.toqueAnterior=toque;
+  if((sonar||premio)&&a.t-(a.tintin||-1)>.27&&G.FZK?.ac?.()){
+    a.tintin=a.t;
+    const f=premio?2087:1973+26*Math.sin(a.t*4.6),amp=premio?.029:.012;
+    G.FZK.tone(f,0,.193,'sine',amp,f*.99);
+    G.FZK.tone(f*1.437,.007,.132,'sine',amp*.56);
+  }
+}
+G.FZ_LATIDOS={articulacion,joya,reparto,andares,estilo,alas,decir,cuadro,vecino,frase,cargar};
 })(K.games);
