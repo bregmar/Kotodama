@@ -68,17 +68,23 @@ jobs:
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
           set -o pipefail
           bash apple/FiestaNativa/Exportar/todo.sh 2>&1 | grep -v "Couldn't load texture" | tail -40
-      # Cuentas largas ya hechas para esta versión de los guiones (las deja el trabajo «hornear» de fiesta-hermes.yml). Si no están, el juego las hace en el aparato y carga más despacio.
+      # Los datos de una rama de pruebas no siempre son visibles desde main.
+      # Nunca distribuir el horno antiguo de grabado.tar.xz en ese caso.
+      - name: Probar la selección de datos precalculados
+        run: bash apple/FiestaNativa/PruebaFluidez/horno-entrega.sh
       - name: Versión del horno
         id: horno
         run: |
-          cd apple/FiestaNativa/Datos/juego; echo "v=$(sed "s/.*'\(.*\)'.*/\1/" horno-version.js)" >> "$GITHUB_OUTPUT"; rm -rf ../horno-viejo; [ -d horno ] && mv horno ../horno-viejo || true
+          cd apple/FiestaNativa/Datos/juego
+          v=$(sed "s/.*'\(.*\)'.*/\1/" horno-version.js)
+          [[ "$v" =~ ^[0-9a-f]{10}$ ]]
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+          if [ -d horno ]; then mv horno "$RUNNER_TEMP/horno-anterior"; fi
       - uses: actions/cache/restore@v4
         id: cuentas
         with: { path: apple/FiestaNativa/Datos/juego/horno, key: "horno-${{ steps.horno.outputs.v }}" }
-      - name: Comprobar el horno
-        run: |
-          cd apple/FiestaNativa/Datos; [ -d juego/horno ] || { echo "::warning::sin cuentas guardadas para esta versión"; [ -d horno-viejo ] && mv horno-viejo juego/horno || true; }; rm -rf horno-viejo; ls juego/horno | wc -l
+      - name: Preparar y comprobar terrenos y posturas antes de firmar
+        run: bash apple/FiestaNativa/Exportar/horno-entrega.sh "${{ steps.horno.outputs.v }}" "${{ steps.cuentas.outputs.cache-hit }}"
       # MOTOR.txt dice con qué motor va el juego: «hermes» lo lleva ya compilado; cualquier otra cosa usa el del sistema.
       - name: Elegir motor
         id: motor

@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-02 · Apple TV · Conservar la precarga al publicar desde main
+
+En main f9d322eb2 se integraron las voces de #1128 y #1127. La 23.1 no encontró el lote de la rama de pruebas. La copia de grabado.tar.xz falló en nueve búsquedas de Ginkaku-ji con Buda. Antes de firmar, apartar ese lote, usar sólo un acierto exacto o regenerarlo en el Mac y comprobar las piezas. No se cambia código en ejecución ni web. Para el envío siguiente pasaron revisa.sh (241 guiones, 64cfaa9e50), los cinco casos locales de entrega con herramientas de prueba, los 11 tableros a velocidad normal en 53286611461 y el repaso de 95 minijuegos y 36 Arcade en 53288780787. Revisados los 19 personajes y las 1 556 tomas tras integrar. Quedan pausas en el simulador (737 ms en Yasaka, 1 217 ms en Taiko acelerado, 3 333 ms en el arranque de la escena del repaso) y probar en aparato.
+
 ## 2027-01-02 · Apple TV · Observar las demoras de Metal sin nuevos envíos
 
 El recorrido de Nara en 3289f2b2d se cerró en la comprobación activa del controlador. Se elimina esa maniobra y se conserva sólo la lectura del estado del envío original. Sin espera bloqueante. La tirada y el reloj de juego siguen protegidos ante una demora de pantalla completa. Se mantienen los umbrales del ensayo.
