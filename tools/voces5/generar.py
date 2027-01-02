@@ -24,12 +24,14 @@ VOZ['tanuki'] = ('s:cute_boy', 2, 1.0)          # la misma voz de snd/tanuki-v1
 VOZ['presentador'] = ('s:Young_Knight', 0, 1.05)  # la misma voz del anuncio de rondas
 VOZ['hakuryu'] = ('d:hakuryu', -3, .88)   # Mario 2027-01-02: vuelve la voz diseñada de «villano celestial» (voces3)
 VOZ['monje'] = ('d:monje', -1, 1.0)      # abuelo alegre, distinto de Buda
-REHACER = {'hakuryu', 'monje'}          # se regraban enteros, no solo lo nuevo
+VOZ['zumian'] = ('s:Patient_Man', 1, 1.05)  # Mario 2027-01-02: gordito más grave y caricaturesco (como su video de referencia)
+REHACER = {'hakuryu', 'monje', 'zumian'}          # se regraban enteros, no solo lo nuevo
 EMO = {'elige': 'happy', 'turno': 'happy', 'gana': 'happy', 'feliz': 'happy', 'pierde': 'sad', 'enojo': 'angry',
        'auch': 'surprised', 'wow': 'surprised', 'objeto': 'happy', 'goshuin': 'happy', 'festeja': 'happy',
        'risa': 'happy', 'grito': 'happy', 'tira': 'happy', 'recupera': 'happy'}
 SERENOS = {'komaun', 'hakuryu', 'buda', 'grulla'}
 def emo(k, e):
+    if k == 'zumian' and e not in ('pierde', 'enojo'): return 'surprised'   # entonación de caricatura
     if k in ESTRIDENTES and (e == 'risa' or e == 'festeja'): return 'surprised'   # risa a todo pulmón
     if k in SERENOS and e in ('elige', 'turno', 'feliz', 'objeto', 'goshuin', 'pierde', 'tira'): return 'neutral'
     if k == 'neko' and e in ('elige', 'turno', 'feliz', 'pierde', 'tira', 'grito'): return 'neutral'

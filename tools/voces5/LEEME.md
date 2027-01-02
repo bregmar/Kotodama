@@ -13,6 +13,7 @@ Solo para Kotodama Fiesta Japón en Apple TV. La web sigue con `snd/voces4`.
 - **Risas de verdad:** toda risa escrita (jeje, ja ja, ufufu…) pasa a la etiqueta `(laughs)` del modelo, que ríe con la voz de cada uno (`risas()` en `nuevas.py`). Los estridentes (Komainu A, Raijin, Inoshishi, Fénix, Kabukimaru) ríen a todo pulmón. Tengu conserva su «Ka-ka-ka». `generar.py --risas` regraba solo las tomas que ríen.
 - **Hakuryū** vuelve a su voz diseñada de «villano celestial» (la de voces3) y se regrabó entero.
 - **Monje** abuelo alegre y ruidoso, sin el «jo jo» que sonaba soso y se parecía a Buda; se regrabó entero.
+- **Zumian** gordito más grave y caricaturesco, como el video de referencia de Mario: voz de sistema Patient_Man, tono +1, velocidad 1.05 y entonación «surprised» salvo al perder o enojarse; se regrabó entero.
 
 ## Boca
 
