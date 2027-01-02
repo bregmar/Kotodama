@@ -244,7 +244,7 @@ final class Pintor: NSObject {
     if Ajustes.lee() { interfaz(m) }
     // Actualizar la señal cada pulso. Nunca depender de un resultado
     // anterior de JavaScript para volver a intentar el dibujo.
-    m.med[6] = turnos.repetidas > 0 && !turnos.haySitio() ? 1 : 0
+    m.med[6] = !turnos.haySitio() ? 1 : 0
     let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); m.subeTexturas(); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
     let omitido = m.med[5] == 1
     if P.isEmpty && !omitido { costoGPU = 0; finRepeticion(ya); return }

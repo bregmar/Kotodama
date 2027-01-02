@@ -7,6 +7,7 @@ extern "C" {
 void geo_mueve(float *p, int n, const double *m);
 void geo_normales_m(float *p, int n, const double *m3);
 void geo_caja(const float *p, int n, double *s);
+int geo_visible(const double *b, const float *m, const float *vp);
 double geo_radio(const float *p, int n, const double *c);
 void geo_normales(const float *p, float *q, int n, const void *idx, int k, int ancho);
 // Caja de una malla con huesos: cada punto con hasta cuatro huesos (b: una matriz por hueso; m y mi: matriz de unión y su inversa).

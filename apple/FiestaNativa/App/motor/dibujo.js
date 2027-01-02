@@ -174,7 +174,7 @@ const mete=(o,m,e,ini,n,tipo)=>{ if(NL>=9000||!m||m.visible===false||n<=0)return
   const b=NL*PASO; if(g.L!==null&&CUA<g.f&&g.n===n&&g.e===e&&g.s===SUCIO){ LISTA.set(g.L,b);LISTA.set(o.matrixWorld.elements,b+8);NL++; if(g.c)tex(g.c); if(o.isInstancedMesh){LISTA[b+7]=copiasDe(o);LISTA[b+37]=o.count} if(g.p){OBJ=o;const un=uniformes(g.p,g.w,g);atributos(g.p,o.geometry,e);LISTA[b+39]=un;if(o.isSkinnedMesh)LISTA[b+24]=huesos(o)}else if(g.x){const a=NU;NU+=2;TUS[a]=g.x[0];TUS[a+1]=g.x[1];LISTA[b+39]=a} return }
   const a0=NL; meteTodo(o,m,e,ini,n,tipo,g); if(NL===a0)return; const c=cambioFilaTV(g,b,false); g.n=n;g.e=e;g.s=SUCIO;g.c=m.map&&m.map.image&&m.map.image._c?m.map:null; if(tipo!==0||c)g.f=CUA+1;else g.f=CUA+6+(o.id&3) };
 const meteTodo=(o,m,e,ini,n,tipo,g)=>{ let prog=0; g.p=null;g.x=null; let vacio_=0,un=0;if(m.isShaderMaterial||tipo===0&&parchado(m,o)){const w=m.isShaderMaterial?m:virtual(m,o),p=w.prog_===undefined?(w.prog_=programa(w)):w.prog_;OBJ=o;if(p){prog=p.id;g.p=p;g.w=w;un=uniformes(p,w,g);if(e)atributos(p,o.geometry,e)}else if(m.isShaderMaterial||o.isSkinnedMesh)return} const L=LISTA,b=NL*PASO,q=m.map?tex(m.map):0,c=m.color,em=m.emissive,k=m.emissiveIntensity||0,w=o.matrixWorld.elements; NL++;
-  let f=0;if(m.transparent)f|=1;if(m.blending===2)f|=2;if(m.side===2)f|=4;if(m.side===1)f|=8;if(!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)f|=16;if(!m.depthWrite)f|=32;if(!m.depthTest)f|=64;if(o.castShadow)f|=128;if(o.receiveShadow)f|=256;if(m.vertexColors)f|=512;if(m.fog===false)f|=1024;if(m.alphaTest>0)f|=2048;if(m.map&&m.map.flipY)f|=4096;if(m.map&&m.map.wrapS===1000)f|=8192;if(m.map&&m.map.wrapT===1000)f|=16384;
+  let f=0;if(m.transparent)f|=1;if(m.blending===2)f|=2;if(m.side===2)f|=4;if(m.side===1)f|=8;if(!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)f|=16;if(!m.depthWrite)f|=32;if(!m.depthTest)f|=64;if(o.castShadow)f|=128;if(o.receiveShadow)f|=256;if(m.vertexColors)f|=512;if(m.fog===false)f|=1024;if(m.alphaTest>0)f|=2048;if(m.map&&m.map.flipY)f|=4096;if(m.map&&m.map.wrapS===1000)f|=8192;if(m.map&&m.map.wrapT===1000)f|=16384;if(o.frustumCulled===false||o.morphTargetInfluences||o.isSkinnedMesh)f|=32768;
   L[b]=e?e.id:0;L[b+1]=ini;L[b+2]=n;L[b+3]=tipo;L[b+4]=q;L[b+5]=f;L[b+6]=m.roughness==null?1:m.roughness;L[b+7]=0;for(let i=0;i<16;i++)L[b+8+i]=w[i];L[b+24]=c?c.r:1;L[b+25]=c?c.g:1;L[b+26]=c?c.b:1;L[b+27]=m.opacity;L[b+28]=em?em.r*k:0;L[b+29]=em?em.g*k:0;L[b+30]=em?em.b*k:0;L[b+31]=m.metalness||0;const t=m.map;if(t){L[b+32]=t.repeat.x;L[b+33]=t.repeat.y;L[b+34]=t.offset.x;L[b+35]=t.offset.y}else{L[b+32]=L[b+33]=1;L[b+34]=L[b+35]=0}L[b+36]=o.renderOrder||0;L[b+37]=1;L[b+38]=m.size||0;L[b+39]=un;if(prog){L[b+6]=prog;L[b+4]=0;L[b+38]=-9;if(o.isSkinnedMesh){piel(o.geometry,e,o);L[b+24]=huesos(o);L[b+25]=o.skeleton.bones.length;L[b+26]=o.morphTargetInfluences?1:0}else L[b+25]=0}else if(m.envMap||m.metalnessMap){const a=NU;NU+=2;TUS[a]=m.metalnessMap?tex(m.metalnessMap):0;TUS[a+1]=m.envMap?tex(m.envMap):0;g.x=[TUS[a],TUS[a+1]];L[b+38]=-8;L[b+39]=a;L[b+31]=(m.metalness||0)+(m.envMap?10*Math.round(100*(m.envMapIntensity==null?1:m.envMapIntensity)):0)}
   if(o.isInstancedMesh){L[b+7]=copiasDe(o);L[b+37]=o.count} };
 const junta=o=>{ if(!o.visible)return; if(o.isMesh&&!o.userData.noDibujar){if(propio(o,'onBeforeRender'))antes(o);const g=o.geometry;if(g&&g.attributes.position){const e=geo(g),dr=g.drawRange,m=o.material;if(Array.isArray(m)){for(const q of g.groups)mete(o,m[q.materialIndex],e,q.start,q.count,0)}else mete(o,m,e,dr.start,Math.min(e.n-dr.start,dr.count),0)}}
@@ -261,9 +261,20 @@ function pulso(dt){
 // Con la cortina puesta (TAPADO), una escena nueva se prepara poco a poco: mallas, dibujos y sombreados, unos 12 ms por cuadro. Hacerlo todo en el primero paraba la imagen medio segundo.
 const TIBIO=new WeakSet(),TIBIAS=new WeakMap(); var ENTIBIA=0;
 const tibia=s=>{ if(!window.TAPADO||TIBIO.has(s))return false; let z=TIBIAS.get(s);if(!z)TIBIAS.set(s,z={ya:new WeakSet(),cua:-1}); ENTIBIA=CUA; if(z.cua===CUA)return true; z.cua=CUA; const t0=nReloj(); let falta=false;
-  const da=(x,f)=>{if(!x||falta||z.ya.has(x))return;if(nReloj()-t0>12){falta=true;return}z.ya.add(x);try{f(x)}catch(e){}}, dibujo=t=>{if(t&&t.isTexture)da(t,tex)};
+  const da=(x,f)=>{if(!x||falta||z.ya.has(x))return;if(nReloj()-t0>7){falta=true;return}z.ya.add(x);try{f(x)}catch(e){}}, dibujo=t=>{if(t&&t.isTexture)da(t,tex)};
   const anda=o=>{ if(falta||!o.visible)return; const g=o.geometry,M=o.material; if(M&&(o.isMesh||o.isSprite||o.isPoints||o.isLine)){ if(g&&!o.isSprite&&g.attributes.position)da(g,geo);
-      for(const m of Array.isArray(M)?M:[M]){if(!m||m.visible===false)continue;dibujo(m.map);dibujo(m.envMap);dibujo(m.metalnessMap); if(m.isShaderMaterial||!o.isSprite&&!o.isPoints&&!o.isLine&&parchado(m,o))da(m,()=>{OBJ=o;const w=m.isShaderMaterial?m:virtual(m,o);if(w.prog_===undefined)w.prog_=programa(w)}); if(falta)return; const w=m.isShaderMaterial?m:VIR.has(m)&&g?Object.values(VIR.get(m))[0]:null; if(w)for(const k in w.uniforms){if(/^(recibe_|bindMatrix|bindMatrixInverse|morphTargetInfluences)$/.test(k))continue;const u=w.uniforms[k];if(u)dibujo(u.value)}} }
+      for(const m of Array.isArray(M)?M:[M]){if(!m||m.visible===false)continue;dibujo(m.map);dibujo(m.envMap);dibujo(m.metalnessMap); if(m.isShaderMaterial||!o.isSprite&&!o.isPoints&&!o.isLine&&parchado(m,o))da(o,()=>{
+        const previa=OBJ;
+        try {
+          OBJ=o;
+          const w=m.isShaderMaterial?m:virtual(m,o);
+          if(w.prog_===undefined)w.prog_=programa(w);
+          if(w.prog_&&g&&g.attributes.position){
+            const e=geo(g);
+            if(e){atributos(w.prog_,g,e);if(o.isSkinnedMesh)piel(g,e,o)}
+          }
+        }finally{OBJ=previa}
+      }); if(falta)return; const w=m.isShaderMaterial?m:VIR.has(m)&&g?Object.values(VIR.get(m))[0]:null; if(w)for(const k in w.uniforms){if(/^(recibe_|bindMatrix|bindMatrixInverse|morphTargetInfluences)$/.test(k))continue;const u=w.uniforms[k];if(u)dibujo(u.value)}} }
     const h=o.children;for(let i=0;i<h.length&&!falta;i++)anda(h[i]) };
   dibujo(s.background);anda(s); if(falta)return true; TIBIO.add(s);ENTIBIA=0;return false };
 // Una toma: una escena vista por una cámara en un lienzo (entero o un recorte). Se anota al momento, porque el juego cambia la escena entre una y otra.
@@ -404,9 +415,9 @@ function retornoRuletaTV(S,st,ahora){
      st.render2||st.free||st.filmando||st.postal||NT||G.FZ_CURM||window.kPausaGL||
      typeof window.nEnsayoMetal!=='function'||localStorage.kFzTapado==='0'||
      !st.cubierto?.(ahora)||nEnsayoMetal(-1))return;
-  // En Destino la capa translúcida permite actualizar la propia superficie.
+  // Destino ya conserva el tablero inmóvil bajo su capa translúcida.
   // La de minijuegos es opaca y sólo necesita un ensayo fuera de pantalla.
-  if(pendiente.capa.classList.contains('ru-ov'))return true;
+  if(pendiente.capa.classList.contains('ru-ov'))return;
   try{ensayaVistaTV(st,st.cam,false)}catch(e){console.warn('Retorno de ruleta',e)}
 }
 // Mientras se abre un tablero, el tren avanza por pasos sin adelantar el reloj de la partida.
@@ -441,11 +452,11 @@ function cuadro(dt){ MED[5]=0;MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){CUA++;
   // Reintentar la vista actual incluso si acaba de entrar otra ruleta.
   const reintentaTV=MED[4]===1;MED[4]=0;
   NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(MED[0]>100&&window.nDi)nDi('entrada reglas ms='+Math.round(MED[0])+' pantalla='+MED[3]); if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; const anticipaTV=st?.retornoTV&&retornoRuletaTV(S,st,AHORA); /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&(anticipaTV||reintentaTV||!(st.cubierto&&st.cubierto(AHORA))))){
-    // Tras un rechazo, consultar justo después de los mandos y el reloj.
+    // Incluso en el primer cuadro de saturación, consultar justo después de los mandos y el reloj.
     // Si sigue lleno, no rehacer las matrices y la lista de un tablero que
     // aún no puede presentarse. Conservar el reintento, incluso bajo la ruleta.
-    if(reintentaTV&&NT===0&&st.s===S.board&&st.r._tvFondo&&!st.free&&!st.filmando&&
-       !st.postal&&!G.FZ_CURM&&MED[6]===1){
+    if(NT===0&&st.r._tvFondo&&!st.free&&!st.filmando&&
+       !st.postal&&!window.TAPADO&&MED[6]===1&&!(typeof nDisponible==='function'&&nDisponible())){
       MED[5]=1;
       return 0;
     }

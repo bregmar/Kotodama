@@ -29,11 +29,25 @@ const curva=u=>u<0?0:u>1?1:u*u*(3-2*u);
 const pulso=(v,a,b,c,d)=>curva((v-a)/(b-a))*curva((d-v)/(d-c));
 const lim=(x,r)=>x< -r?-r:x>r?r:x;
 
+// Frecuencia por distancia, apoyo, contrapeso, suspensión y eco de la estela.
+// La posición de las patas sigue perteneciendo al clip del esqueleto.
+const andares={
+ neko:[7.6,.033,.049,.38,.86], kitsune:[6.9,.039,.052,.4,.79],
+ zumian:[4.2,.08,.06,.17,.99], samurai:[5.3,.045,.021,.24,.57],
+ inoshishi:[7.1,.065,.04,.26,.92], monje:[4.4,.019,.014,.69,.29],
+ buda:[3.5,.016,.019,.84,.23], geisha:[6.3,.027,.031,.31,.65],
+ tengu:[6.2,.051,.067,.74,.82], kappa:[4.7,.044,.059,.56,.61],
+ komaa:[6.8,.072,.046,.35,.83], komaun:[5.4,.056,.044,.4,.71],
+ ryu:[3.3,.045,.082,.91,.89], hakuryu:[3.1,.061,.071,.95,.74],
+ fenix:[4.6,.042,.065,.86,.78], grulla:[3.8,.038,.055,.89,.64],
+ raijin:[4.9,.066,.061,.62,.94], kodama:[6.6,.053,.047,.65,.63],
+ kabukimaru:[5.7,.064,.06,.36,.87]
+};
 function crear(g){
   const u=g.userData,p=reparto[u.pj];
   if(!p||localStorage.kFzLatidos==='0'||localStorage.kFzVida==='0'||
      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return null;
-  return {p,t:0,edad:0,animo:0,lado:p[3],ciclo:0,ultimo:null,orden:0,
+  return {p,marcha:andares[u.pj],fase:0,avance:0,empuje:0,t:0,edad:0,animo:0,lado:p[3],ciclo:0,ultimo:null,orden:0,
     proxima:p[4]*.41,curio:0,ojos:0,pupila:0,cerrar:0,
     alto:0,giro:0,ladea:0,codo:0,palma:0,pecho:0,oreja:0,cola:0,
     impulso:0,vertical:0,apoyo:0,viraje:0,acento:0,brillo:0};
@@ -72,16 +86,27 @@ function cuadro(g,dt,libre,paso,velocidad,viraje,vy,impedido){
   dt=Math.min(.075,dt);a.t+=dt;
   const p=a.p,modo=p[0],cad=p[1],fuerza=p[2],mano=p[3],intervalo=p[4],eco=p[5];
   const u=g.userData,animo=a.animo;
-  const reserva=impedido||u.post||u.ride||u.aparta||u.frenteFiesta||u.pasajeroTV!=null;
+  const reserva=impedido||u.post||(u.ride&&!u.viajeActivo)||u.aparta||u.frenteFiesta||u.pasajeroTV!=null;
   // Los aterrizajes son una reacción a la velocidad vertical observada.
   // Un portal, una carreta o la reubicación de una ficha no son un impacto.
-  const cae=!reserva&&a.vertical< -1.08&&vy>-.26&&Math.abs(vy)<.84;
+  const cae=!u.ride&&!reserva&&a.vertical< -1.08&&vy>-.26&&Math.abs(vy)<.84;
   if(cae)a.impulso=Math.max(a.impulso,Math.min(1,-a.vertical*.28));
-  a.vertical=!reserva&&Math.abs(vy)<10?vy:0;
+  a.vertical=!u.ride&&!reserva&&Math.abs(vy)<10?vy:0;
   a.impulso=reserva?0:a.impulso*Math.exp(-dt*10);
   a.apoyo+=(a.impulso-a.apoyo)*(1-Math.exp(-dt*25));
   const k=1-Math.exp(-dt*15),v=1-Math.exp(-dt*10);
   a.viraje+=((!reserva&&paso?lim(viraje,4.2)*Math.min(1,velocidad):0)-a.viraje)*k;
+  const [frecuencia,peso,balance,flota,rebote]=a.marcha;
+  const va=!reserva&&paso?Math.min(1.65,Math.max(0,velocidad)):0;
+  // Ataque, transferencia y frenada. Sin leer el reloj general ni tocar la raíz.
+  a.avance+=(va-a.avance)*(1-Math.exp(-dt*(va>a.avance?13:8)));
+  a.empuje+=((va-a.avance)-a.empuje)*k;
+  a.fase=(a.fase+dt*frecuencia*a.avance)%(2*Math.PI);
+  const marcha=Math.min(1,a.avance);
+  const lateral=marcha*Math.sin(a.fase);
+  const carga=marcha*((1-flota)*Math.sin(2*a.fase)+flota*Math.sin(a.fase-.58));
+  const arrastre=marcha*Math.sin(a.fase-1.16);
+  const aire=libre&&!animo?Math.sin(a.t*2.43*cad+mano):0;
   if(animo)a.edad+=dt*cad;
   if(!reserva&&libre&&!animo&&a.t>=a.proxima){
     a.curio=a.t;a.ciclo++;a.lado=mano*(a.ciclo%2?-1:1);
@@ -110,15 +135,15 @@ function cuadro(g,dt,libre,paso,velocidad,viraje,vy,impedido){
   a.pupila+=((reserva?0:.043*fase+(mal?-.061:.044)*gesto)-a.pupila)*k;
   a.cerrar=activo&&mal?pulso(t,.22,.34,venia?.77:.55,venia?.95:.7):0;
   a.brillo=activo&&bien?pulso(t,.1,.23,.61,.96):0;
-  a.alto+=((reserva?0:alto-.082*a.apoyo)-a.alto)*k;
-  a.giro+=((reserva?0:giro+.019*a.viraje)-a.giro)*k;
-  a.ladea+=((reserva?0:inclina-.012*a.viraje)-a.ladea)*v;
-  a.pecho+=((reserva?0:.10*a.apoyo+gesto*(mal?.063:venia?.083:-.039)-brinco*.02)-a.pecho)*v;
+  a.alto+=((reserva?0:alto-.082*a.apoyo+peso*(.57*carga-a.empuje)+.012*aire)-a.alto)*k;
+  a.giro+=((reserva?0:giro+.019*a.viraje-balance*lateral*.53)-a.giro)*k;
+  a.ladea+=((reserva?0:inclina-.012*a.viraje+balance*(.53*arrastre-.25*lateral))-a.ladea)*v;
+  a.pecho+=((reserva?0:.10*a.apoyo+peso*(a.empuje+.41*carga)-.009*aire+gesto*(mal?.063:venia?.083:-.039)-brinco*.02)-a.pecho)*v;
   const manoLibre=libre&&!reserva&&animo!==3;
-  a.palma+=((manoLibre?(bien?-.15:mal?.052:-.066)*gesto+.032*fase:0)-a.palma)*v;
-  a.codo+=((manoLibre?(bien?.23:mal?.069:.103)*gesto+.024*brinco:0)-a.codo)*(1-Math.exp(-dt*9));
-  a.oreja+=((reserva?0:eco*((mal?-.26:.19)*gesto+.19*miro-.128*brinco))-a.oreja)*k;
-  a.cola+=((reserva?0:eco*(.41*brinco+.32*niega-.095*a.viraje+.17*miro)) -a.cola)*(1-Math.exp(-dt*7));
+  a.palma+=((manoLibre?(bien?-.15:mal?.052:-.066)*gesto+.032*fase+.012*aire:0)-a.palma)*v;
+  a.codo+=((manoLibre?(bien?.23:mal?.069:.103)*gesto+.024*brinco+.018*aire:0)-a.codo)*(1-Math.exp(-dt*9));
+  a.oreja+=((reserva?0:eco*((mal?-.26:.19)*gesto+.19*miro-.128*brinco+rebote*(.147*carga-.09*a.empuje)))-a.oreja)*k;
+  a.cola+=((reserva?0:eco*(.41*brinco+.32*niega-.095*a.viraje+.17*miro+rebote*(.37*arrastre-.16*a.empuje+.072*aire))) -a.cola)*(1-Math.exp(-dt*7));
   if(t>1.65)a.animo=0;
   return a;
 }
@@ -139,5 +164,5 @@ function cargar(pl){
   }
   if(rutas.length)window.nAdelanta(rutas);
 }
-G.FZ_LATIDOS={reparto,decir,cuadro,vecino,frase,cargar};
+G.FZ_LATIDOS={reparto,andares,decir,cuadro,vecino,frase,cargar};
 })(K.games);

@@ -244,8 +244,16 @@ function partido(A){
       const marca=L(x-q.dir*12,7,313);
       g.r(marca-5,y-21,11,10,tinta);g.r(marca-5,y-12,11,1,c);
       g.texto(String(q.i+1),marca,y-16,q.color,8,9);
-      if(q.carga)g.r(x-8,y+11,Math.ceil(17*q.carga/cargaPara(q)),2,oro);
-      if(q.cd&&!q.entrada)g.r(x-8,y+11,Math.ceil(17*q.cd/.84),2,'#242344');
+      // La misma prueba que usa chutar. El pie se ilumina sólo si un
+      // toque ahora sería un pase o tiro, nunca al entrar a robar.
+      if(!descanso&&!q.cpu&&(q.carga||cerca(q))){
+        g.r(x-9,y+10,19,4,tinta);
+        g.r(x-8,y+11,17,2,q.carga?'#a46735':oro);
+        if(q.carga)g.r(x-8,y+11,Math.min(17,Math.ceil(17*q.carga/cargaPara(q))),2,oro);
+        const punta=x+q.dir*10;
+        for(let j=0;j<3;j++)g.r(punta+q.dir*j,y+9+j,1,5-j*2,oro);
+      }
+      if(q.cd&&!q.entrada&&!q.carga&&!cerca(q))g.r(x-8,y+11,Math.ceil(17*q.cd/.84),2,'#242344');
     }
     const x=b.x,y=b.y,c=b.ultimo?camisetas[b.ultimo.lado]:oro;
     if(!A.reducido&&Math.hypot(b.vx,b.vy)>120){

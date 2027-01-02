@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2027-01-02 · Apple TV · Paseo y lectura de la jugada
+
+Sobre la 22.1 de #1126. Solo tvOS. Exportar/paseo.py monta los cambios en el juego de la tele. App/motor/paseo.js usa el foco de la bifurcación para señalar el trayecto en los once mapas. En Nara el cervatillo acompaña la salida recomendada hacia las galletas o la ofrenda. El modelo, la animación de cuello y las texturas proceden del ciervo de Nara. Se omiten pendientes fuertes, caminos bloqueados y movimiento reducido. Latidos y Huellas comparten el perfil de los 19 actores. Las otras intervenciones abarcan visitantes, monjes, conductores, peatones, zorro, aves y venados.
+
+Pistas cubre los 95 juegos de mesa y 36 de arcade con dos pistas cortas en ES/EN. En fútbol la luz del pie usa la condición real de tiro. El recorte de Metal conserva las sombras, excluye piel, deformaciones y lotes y queda anulado al cambiar posiciones. El motor consulta otra vez la disponibilidad tras atender los mandos. Destino conserva el fondo. Comprobar al volver de la ruleta con un mando real.
+
+Pruebas de la exportación con revisa.sh, latidos.cjs, relatos.cjs, paseo.cjs y camara.cpp. En docs/revision/paseoTV hay capturas de estudio en Chromium con los modelos del juego y suelo neutro. El ciervo de referencia está en reposo. No son capturas de Metal. Falta medir temperatura, tiempos entre cuadros y reconexiones en Apple TV físico durante 25 rondas.
+
 ## 2027-01-02 · Apple TV · Esperar las dos apuestas
 
 La 21.1 de #1125 asignaba cero al vencer el tiempo. En App/motor/apuesta.js el duelo VS conserva cada elección y espera las dos apuestas explícitas, también con un mando compartido o reconectado. Solo la prueba de signos conserva el reloj. Si alguien tiene menos de cinco fichas, Exportar/latidos.py anuncia el duelo amistoso antes de jugar.

@@ -309,7 +309,9 @@ function iniciarRastro(s,T){
         const x=(u-.5)*(k?.37:.29),z=(v-.5)*.087*(1-Math.abs(u-.5)*2);
         return [.42+(k?x:z),.1+(k?z:x),l,.028];});
     },.94);
-    tipos.set(id,{tipo,trazo,luz});
+    tipos.set(id,{tipo,trazo,luz,id,
+      viento:tipo==='hoja'||tipo==='flor'||tipo==='papel'||tipo==='pluma',
+      fuerza:G.FZ_LATIDOS?.andares?.[id]?.[4]||.6});
   }
   for(const p of s.pl){const id=p.c?.pj;if(firmas[id])crear(id);}
   mat.dispose();
@@ -330,9 +332,21 @@ function iniciarRastro(s,T){
       const u=1-q.vida/q.dur,w=q.art.tipo==='agua',a=q.ang;
       const tam=q.tam*Math.min(1,.34+u*10,q.vida*(w?1.21:3.1));
       const y=q.y+.016*(q.n%3);
-      poner(q.art.trazo,q.x,y,q.z,tam,a,w?1.15:1);
-      const t=(u*(w?3:1.4))%1;
-      if(t<.94)poner(q.art.luz,q.x,y+.023+(!w?u*.39:0),q.z,tam*(.26+.67*t)*Math.min(1,(1-t)*7),a+.74*t,1);
+      const art=q.art,rayo=art.id==='raijin',viento=art.viento,lado=q.n%2?1:-1;
+      // El agua permanece en el suelo. Hojas y plumas giran en una corriente
+      // lateral que se apaga antes de desaparecer. No se crean emisores.
+      const ala=viento?Math.sin(Math.PI*u):0;
+      const deriva=ala*lado*art.fuerza*.44;
+      const x=q.x+deriva*q.cos,z=q.z-deriva*q.sen;
+      const pulso=w?.88+.17*(1-Math.exp(-8*u)):1;
+      poner(art.trazo,x,y+ala*.21,z,tam*pulso,a+lado*ala*.88,w?1.22-.16*u:1);
+      const t=rayo?Math.min(1,u*2.8):w?(u*3)%1:u;
+      if(t<.98){
+        const largo=rayo?.26*(1+Math.sin(41*t)):w?0:art.fuerza*t*.36;
+        const eco=w?.11+1.17*t:rayo?.44+.41*Math.cos(26*t):.29+.61*Math.sin(Math.PI*t);
+        poner(art.luz,x+q.cos*lado*largo,y+.023+(w?0:t*(viento?.74:.39)),z-q.sen*lado*largo,
+          tam*eco*Math.min(1,(1-t)*6),a+lado*t*(w?.38:2.1),w?.9:1);
+      }
     }
     for(const mesh of lotes){mesh.visible=mesh.count>0;if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;}
     if(oculto||dormido){ultimo=null;for(const q of slots)q.vida=0;}
@@ -346,23 +360,25 @@ function iniciarRastro(s,T){
     const dx=w?.14:.19;
     q.art=art;q.n=n;q.tam=w?.73+.12*Math.sin(n*2.4):id==='zumian'?.81:.58;
     q.x=x+lado*dx*Math.cos(ang);q.z=z-lado*dx*Math.sin(ang);q.y=y+.023;
-    q.ang=ang+(w?.73*Math.sin(n*2.45):lado*.21);
+    q.sen=Math.sin(ang);q.cos=Math.cos(ang);q.ang=ang+(w?.73*Math.sin(n*2.45):lado*.21);
     q.vida=q.dur=w?4.5:id==='raijin'?2.4:1.73;
   };
+}
+function prepararViaje(s){
+  if(!s.board||!s.st||!window.THREE||rastros.has(s.board))return;
+  if(localStorage.kFzHuellas==='0'||localStorage.kFzMonturas==='0'||localStorage.kFzPaso==='0'||localStorage.kFzCam==='0'||
+     window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){rastros.set(s.board,false);return;}
+  rastros.set(s.board,iniciarRastro(s,window.THREE));
 }
 function trazar(s,i,o,altura){
   if(!s.board||s.st.s!==s.board||s.st.ahorro||s.st.rescate||s.st.neo||o.userData.viajeCalmo)return;
   const id=s.pl[i]?.c?.pj;if(!firmas[id])return;
-  let fn=rastros.get(s.board);
-  if(fn===false)return;
-  if(!fn){
-    if(localStorage.kFzHuellas==='0'||localStorage.kFzMonturas==='0'||localStorage.kFzPaso==='0'||localStorage.kFzCam==='0'||
-        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){rastros.set(s.board,false);return;}
-    fn=iniciarRastro(s,window.THREE);rastros.set(s.board,fn);
-  }
+  prepararViaje(s);
+  const fn=rastros.get(s.board);
+  if(!fn)return;
   const v=o.position;
   fn(id,v.x,v.y-altura,v.z,o.rotation.y);
 }
 
-G.FZ_HUELLAS={trazar,aplauso,texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};
+G.FZ_HUELLAS={prepararViaje,trazar,aplauso,texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};
 })();

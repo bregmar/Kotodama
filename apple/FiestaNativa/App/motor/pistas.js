@@ -151,6 +151,160 @@ grupo('a',[
 'veta|ruedo|42|Abre un túnel junto a tu pareja|Dig a tunnel with your partner',
 'ambar|ruedo|46|Deja caer el saco y recoge|Drop the bag, then collect'
 ].join('\n'));
+// Dos tiempos para la demostración. En el segundo se conserva el objetivo
+// individual de cada ficha. Los símbolos los resuelve el mando de la sala.
+const inicios=Object.create(null);
+function claves(tipo,filas){
+  for(const linea of filas.trim().split('\n')){
+    const [id,es,en]=linea.split('|');
+    inicios[tipo+':'+id]=[es,en];
+  }
+}
+claves('g',`
+carritos|Pulsa rápido {A}|Tap {A} fast
+daruma|Golpea {A}|Strike {A}
+arbol|Salta {LR}|Jump {LR}
+matcha|Calienta {A}|Heat {A}
+buda|Avanza {A}|Advance {A}
+pesca|Vigila el flotador|Watch the float
+taiko|Golpea {A}|Drum {A}
+caballitos|Galopa {LR}|Gallop {LR}
+linternas|Sigue la sombra {P}|Follow shadows {P}
+memoria|Mira el orden|Watch the order
+sumo|Acércate {P}|Move close {P}
+nubes|Gira {LR}|Steer {LR}
+kane|Sigue tu aro|Watch your ring
+temizu|Vierte {A}|Pour {A}
+incienso|Sigue el humo {P}|Follow smoke {P}
+farolhumo|Mantén {A}|Hold {A}
+cucharon|Mira el cucharón|Watch the ladle
+campana|Pulsa al cerrar {A}|Time it {A}
+ojos|Pinta {P} {A}|Paint {P} {A}
+omikuji|Pulsa con el gato {A}|Match the cat {A}
+toriicielo|Sube con {A}|Rise with {A}
+sensu|Sigue la flecha {LR}|Follow arrows {LR}
+kendama|Espera el verde|Wait for green
+hanabi|Cuenta tu símbolo|Count your symbol
+shinkansen|Espera tres verdes|Wait for three greens
+yukidaruma|Rueda {P}|Roll {P}
+tako|Sigue la flecha {LR}|Follow arrows {LR}
+onsen|Cuenta los avisos|Count the cues
+pachinko|Suelta {A}|Release {A}
+kusudama|Espera el pase|Wait for the pass
+taru|Salta {A}|Jump {A}
+somen|Fideos a la izquierda|Noodles left
+yukigassen|Apunta {B}|Aim {B}
+bola|Acércate {P}|Move close {P}
+zen|Pinta {P}|Paint {P}
+kasa|Sigue a Tanuki|Follow Tanuki
+gomi|Clasifica {A} {B}|Sort {A} {B}
+zabuton|Busca tu aro {P}|Find a ring {P}
+filo|Corta {A}|Slice {A}
+patio|Apunta al oro|Aim for gold
+pulso|Sube {A}|Rise {A}
+shuriken|Lanza {A}|Throw {A}
+impulso|Baja con {A}|Dive with {A}
+kumadoriTV|Sigue la guía|Watch the guide
+gunbaiTV|Sol ←   → Luna|Sun ←   → Moon
+abanicosTV|Apunta {P}|Aim {P}
+`);
+claves('e',`
+mikoshi|Mira tu botón|Watch your button
+kemari|Mira tu aro|Watch your ring
+taue|Recorre el campo {P}|Cross the field {P}
+ninja|Foco y ninjas {P}|Light and ninjas {P}
+kanabo|Apunta o huye {P}|Aim or escape {P}
+mamoru|Vigila los caminos|Scan the paths
+estrellas|Observa los abanicos|Watch the fans
+ecos|Elige {P} {A}|Pick {P} {A}
+estatuas|Frena en rojo|Stop on red
+esquinas|Pulsa una dirección|Tap a direction
+temari|Apunta o esquiva|Aim or dodge
+guino|Mira cuando te toque|Look on your turn
+cometaGol|Elige en secreto|Pick in secret
+muroFuji|Oculta tu elección|Hide your choice
+farolFalso|Mira antes del apagón|Look before lights out
+diamante|Mira el círculo|Watch the circle
+`);
+claves('d',`
+kendo|Espera la señal|Wait for the cue
+cuerda|Pulsa rápido {A}|Tap {A} fast
+mochi|Martillo {A}|Hammer {A}
+hane|Espera el aro|Wait for the ring
+karuta|Lee la palabra|Read the word
+otoshi|Apunta {A}|Time it {A}
+avion|Suelta en verde|Release on green
+mame|Mira las ventanas|Watch the windows
+tronco|Corrige {LR}|Balance {LR}
+sushi|Busca tu pieza|Find yours
+koma|Lanza {LR}|Spin {LR}
+hata|Roja {A} blanca {B}|Red {A} white {B}
+kaze|Sigue la flecha {DP}|Follow arrows {DP}
+zen|Mira los segundos|Check the target
+oni|Busca la máscara|Find the mask
+maneki|Elige {DP} {A}|Pick {DP} {A}
+janken|Elige {A} {B} {X}|Pick {A} {B} {X}
+filo|Corta {A}|Slice {A}
+`);
+claves('s',`
+shateki|Dispara {A}|Fire {A}
+kingyo|Espera la señal|Wait for the cue
+takoyaki|Voltea {A}|Flip {A}
+kakigori|Suelta {A}|Release {A}
+yabusame|Dispara {A}|Fire {A}
+suzu|Pulsa en verde {A}|On green {A}
+temizu|Mira el cucharón|Watch the ladle
+mochimaki|Cambia de flor {LR}|Switch flowers {LR}
+omikuji|Busca el signo {DP}|Find the sign {DP}
+toro|Sigue las ondas {LR}|Follow ripples {LR}
+grulla|Recuerda el orden|Remember the order
+bonsai|Selecciona {DP}|Select {DP}
+shodo|Mantén {A} y traza {P}|Hold {A} and draw {P}
+bandeja|Equilibra {LR}|Balance {LR}
+filo|Corta {A}|Slice {A}
+`);
+claves('a',`
+palas|Localiza tu pala|Find your paddle
+parejas|Busca a tu pareja|Find your partner
+cuatro|Busca tu borde de color|Find your coloured edge
+cometa|Gira y acelera|Turn and accelerate
+astros|Aléjate de las rocas|Keep clear of rocks
+murales|Elige una zona libre|Find clear tiles
+coronas|Busca el brillo|Look for the glow
+bomba|Si llevas el tambor, persigue|Chase if you have the drum
+paquetes|Recoge y vuelve|Collect and return
+foco|Sigue la luz|Follow the light
+estanques|Espera que cierre el aro|Wait for the ring to close
+futbol|Oro al pie, ya puedes tirar|Gold at your feet? Shoot!
+dupla|Oro al pie, mantén para tirar|Gold at your feet? Hold to shoot
+tejas|Mira el hueco|Watch the gap
+tunel|Mira el techo|Watch the ceiling
+cometas|Ajusta la altura|Adjust your height
+perlas|Busca un hueco|Find a gap
+estacion|Mira la zona de parada|Watch the stop zone
+velas|Observa la barra|Watch the gauge
+bici|Mira el próximo carril|Watch the next lane
+merienda|Busca un camino seguro|Find a safe path
+cesta|Anticipa la caída|Watch where things fall
+torre|Espera al centro|Wait for the centre
+arco|Apunta antes del disparo|Aim before shooting
+setas|Observa el sombrero|Watch the cap
+faros|Busca el destello|Look for the flash
+campanas|Deja que suba|Let it rise
+pulso|No te adelantes|Wait for the beat
+fuegos|Mira el número|Read the number
+espejos|Fíjate en el reflejo|Watch the reflection
+bancos|Vigila el cielo|Watch the sky
+eco|Espera el turquesa|Wait for turquoise
+sendas|Memoriza las luces|Memorise the lights
+pozo|Busca el saco|Find the bag
+veta|Busca a tu compañero|Find your teammate
+ambar|Abre un pasadizo|Dig a passage
+`);
+function ejemplo(id,en){
+  const f=perfiles[id],par=inicios[id];
+  return f&&par?[par[en?1:0],en?f.en:f.es]:null;
+}
 const cache=new WeakMap();
 function perfil(m){
   if(!m||typeof m!=='object')return;
@@ -164,5 +318,5 @@ function perfil(m){
 }
 const rotulo=f=>f&&(window.KFJ?.en?f.en:f.es);
 const margen={ruedo:[.901,.799,.83],pista:[.905,.82,.838],alto:[.922,.776,.84],mesa:[.93,.82,.86]};
-G.FZ_PISTAS={perfiles,perfil,rotulo,margen};
+G.FZ_PISTAS={perfiles,perfil,rotulo,margen,ejemplo};
 })(K.games);

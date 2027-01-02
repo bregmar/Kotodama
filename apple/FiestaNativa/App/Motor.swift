@@ -21,7 +21,7 @@ struct Esc { var vp, v, p: simd_float4x4; var ojo, niebla, aj: SIMD4<Float> }
 final class Motor {
   let pagina = Pagina(); weak var mandos: Mandos?; var recarga: (() -> Void)?, alVer: (() -> Void)?, peorPag = 0.0, nPag = 0, fMandos: JSValue!, fRefresca: JSValue!, fFin: JSValue!, audio: Audio!
   struct Prog { let v, f: MTLFunction; let nt, na: Int }; var progs: [Int: Prog] = [:], atr: [String: Porcion] = [:], atrDe: [Int: Set<String>] = [:], uni: UnsafeMutablePointer<Float>!, tus: UnsafeMutablePointer<Float>!, hue: UnsafeMutablePointer<Float>!, uBuf: [MTLBuffer] = [], hBuf: [MTLBuffer] = [], pieles: [Int: [MTLBuffer]] = [:], fotos: [Int: Data] = [:], vez = 0, tProg: [Int: MTLRenderPipelineState] = [:]
-  final class Malla { var p, n, u, c: Porcion, i: Porcion?; init(_ p: Porcion, _ n: Porcion, _ u: Porcion, _ c: Porcion, _ i: Porcion?) { self.p = p; self.n = n; self.u = u; self.c = c; self.i = i } }
+  final class Malla { var caja: [Double]?; var p, n, u, c: Porcion, i: Porcion?; init(_ p: Porcion, _ n: Porcion, _ u: Porcion, _ c: Porcion, _ i: Porcion?) { self.p = p; self.n = n; self.u = u; self.c = c; self.i = i } }
   let dev: MTLDevice, lib: MTLLibrary, cola: MTLCommandQueue, js = JSContext()!; unowned let pintor: Pintor; var mallas: [Int: Malla] = [:], copias: [Int: (Porcion, Porcion)] = [:], tex: [Int: MTLTexture] = [:], tubos: [Int: MTLRenderPipelineState] = [:], somb: [MTLRenderPipelineState] = [], tFondo: MTLRenderPipelineState!, sam: [MTLSamplerState] = []
   var turnos: [Int: Turnos] = [:], tomas: UnsafeMutablePointer<Float>!, hul: UnsafeMutablePointer<Float>!, hulHechos = 0, inversas: [Int: [simd_float4x4]] = [:], fotoAca: Acabado?, fotoTex: MTLTexture?; var fCuadro: JSValue!, lista: UnsafeMutablePointer<Float>!, luz: UnsafeMutablePointer<Float>!, airV: UnsafeMutablePointer<Float>!, med: UnsafeMutablePointer<Float>!, vivo = false, tJS = 0.0, nJS = 0, peorJS = 0.0, nDib = 0; var fin: ((String) -> Void)?; var piel: [String: MTLRenderPipelineState] = [:]
   init(_ p: Pintor) { pintor = p; dev = p.dev; lib = p.lib; cola = p.cola; let a = CACurrentMediaTime()
@@ -254,7 +254,13 @@ final class Motor {
         guard let b = m.fijas.copia(m.dev, p, bytes) else { return JSValueMakeUndefined(c) }
         indices = b
       }
-      m.mallas[id] = Malla(pos, normal, uv, color, indices)
+      let pieza = Malla(pos, normal, uv, color, indices)
+      if n <= 24000 {
+        var caja = [Double](repeating: 0, count: 6)
+        geo_caja(src.assumingMemoryBound(to: Float.self), Int32(n), &caja)
+        if caja.allSatisfy({ $0.isFinite }) { pieza.caja = caja }
+      }
+      m.mallas[id] = pieza
       return JSValueMakeUndefined(c)
     }
     // Los atributos propios usan el mismo acceso directo que la posición.
@@ -315,7 +321,7 @@ final class Motor {
         guard l >= 12 else { return JSValueMakeUndefined(c) }
         if let x = t.rgb(m.dev, p, bytes: l, cantidad: l / 12, envio: m.envio) { g.c = x }
       } else if let x = t.pon(m.dev, p, l, envio: m.envio) {
-        switch w { case 0: g.p = x; case 1: g.n = x; case 2: g.u = x; default: g.c = x }
+        switch w { case 0: g.p = x; g.caja = nil; case 1: g.n = x; case 2: g.u = x; default: g.c = x }
       }
       return JSValueMakeUndefined(c)
     }
@@ -429,6 +435,8 @@ final class Motor {
       return true
     }
     pon("nEnsayoMetal", ensayo)
+    let disponible: @convention(block) () -> Bool = { [unowned self] in self.pintor.turnos.haySitio() }
+    pon("nDisponible", disponible)
     let pr: @convention(block) (Int, String, Int, Int) -> Bool = { [unowned self] id, s, nt, na in let h = Sombras.firma(s); firmas[id] = h; if let v = lib.makeFunction(name: "s\(h)::v_"), let f = lib.makeFunction(name: "s\(h)::f_") { progs[id] = Prog(v: v, f: f, nt: nt, na: na); return true }; Sombras.guarda(h, s); do { let l = try dev.makeLibrary(source: s, options: nil); progs[id] = Prog(v: l.makeFunction(name: "v_")!, f: l.makeFunction(name: "f_")!, nt: nt, na: na); return true } catch { Bitacora.di("sombreador \(id): \("\(error)".prefix(600))"); return false } }; pon("nProg", pr)
     let pe: @convention(block) (Int, Int, JSValue, JSValue, JSValue) -> Void = { [unowned self] id, n, si, sw, mo in let N = Int(mo.objectForKeyedSubscript("length")?.toInt32() ?? 0); var mk = [UInt32](repeating: 0, count: n), mp: [Float] = []; let ms = (0..<N).compactMap { bytes(mo.atIndex($0))?.0.assumingMemoryBound(to: Float.self) }
       if ms.count == N, N > 0 { for v in 0..<n { var hay = false; for m in ms where abs(m[v * 3]) + abs(m[v * 3 + 1]) + abs(m[v * 3 + 2]) > 1e-7 { hay = true; break }; if hay { mk[v] = UInt32(mp.count / (3 * N) + 1); for m in ms { mp.append(m[v * 3]); mp.append(m[v * 3 + 1]); mp.append(m[v * 3 + 2]) } } } }; if mp.isEmpty { mp = [0, 0, 0, 0] }
@@ -518,12 +526,20 @@ final class Motor {
     let tam = CGSize(width: destino.width, height: max(1, destino.height)); var C = Cuadro(); let z = t.z; func v(_ k: Int) -> SIMD4<Float> { SIMD4(z[k], z[k + 1], z[k + 2], z[k + 3]) }; let cam = simd_float4x4(v(0), v(4), v(8), v(12)), w = z[52] > 0.01 ? z[52] : Float(destino.width) / Float(max(1, destino.height)), f = 1 / tan(max(z[16], 1) * .pi / 360), ne: Float = 0.1, fa: Float = 400
     let P = simd_float4x4(SIMD4(f / w, 0, 0, 0), SIMD4(0, f, 0, 0), SIMD4(z[53], z[54], fa / (ne - fa), -1), SIMD4(0, 0, ne * fa / (ne - fa), 0)); C.vp = P * cam.inverse; C.ojo = cam.columns.3; C.lado = cam.columns.0; C.ladoC = cam.columns.1; C.cielo = v(24); C.suelo = v(28); C.sol = v(32); C.solC = v(36); C.niebla = SIMD4(z[18], z[19], z[20], z[22] > 0 ? 1 : 0); var PG = P; PG.columns.2.z = (fa + ne) / (ne - fa); PG.columns.3.z = 2 * fa * ne / (ne - fa); let E = Esc(vp: C.vp, v: cam.inverse, p: PG, ojo: C.ojo, niebla: C.niebla, aj: SIMD4(z[22] > 0 ? z[21] : 1e8, z[22] > 0 ? max(z[22], 1) : 1e9, Float(tam.width), Float(tam.height))); C.aj = SIMD4(Float(tam.height) / 2, 1.05, z[21], max(z[22], 1)); let foco = Foco(p: v(44), c: SIMD4(z[48], z[49], z[50], z[47] > 0 ? 1 : 0))
     let s3 = SIMD3(C.sol.x, C.sol.y, C.sol.z), adel = SIMD3(-cam.columns.2.x, -cam.columns.2.y, -cam.columns.2.z), ojo = SIMD3(C.ojo.x, C.ojo.y, C.ojo.z); let dist: Float = adel.y < -0.05 ? min(30, -ojo.y / adel.y) : 10; let cen = ojo + adel * dist, R = max(9, min(26, dist * 1.3)); if length(s3) > 0.1 { C.sombra = simd_float4x4(SIMD4(1 / R, 0, 0, 0), SIMD4(0, 1 / R, 0, 0), SIMD4(0, 0, -1 / 90, 0), SIMD4(0, 0, 0, 1)) * mirar(cen + s3 * 45, cen) }
-    var op: [(Int, Int, Int)] = [], tr: [(Float, Float, Int)] = []; for i in t.ini..<(t.ini + t.n) { let L = lista + i * 40; if L[3] == 3 || L[37] == 0 { continue }; let f = Int(L[5]); if f & 1 == 1 || L[3] != 0 { let q = SIMD4(L[20], L[21], L[22], 1); tr.append((L[36], -dot(SIMD3(q.x, q.y, q.z) - ojo, adel), i)) } else { op.append((Int(L[36] * 100), f << 16 | Int(L[4]) & 0xffff, i)) } }; op.sort { ($0.0, $0.1) < ($1.0, $1.1) }; tr.sort { ($0.0, $0.1) < ($1.0, $1.1) }
+    var op: [(Int, Int, Int)] = [], tr: [(Float, Float, Int)] = []; for i in t.ini..<(t.ini + t.n) { let L = lista + i * 40; if L[3] == 3 || L[37] == 0 { continue }; let f = Int(L[5]); if f & 1 == 1 || L[3] != 0 { let q = SIMD4(L[20], L[21], L[22], 1); tr.append((L[36], -dot(SIMD3(q.x, q.y, q.z) - ojo, adel), i)) } else { op.append((Int(L[36] * 100), (f & 32767) << 16 | Int(L[4]) & 0xffff, i)) } }; op.sort { ($0.0, $0.1) < ($1.0, $1.1) }; tr.sort { ($0.0, $0.1) < ($1.0, $1.1) }
     let som = pintor.sombra(k); if k == 0 { let c = pintor.calidad.sombras; if c > 1, sola, somDe == t.nodo, somVez % c != 0 { somVez += 1; C.sombra = somM; return Lista(C: C, E: E, foco: foco, op: op, tr: tr, som: som) }; somVez = 1; somDe = t.nodo; somM = C.sombra }; let sr = MTLRenderPassDescriptor(); sr.depthAttachment.texture = som; sr.depthAttachment.loadAction = .clear; sr.depthAttachment.storeAction = .store; sr.depthAttachment.clearDepth = 1; let se = b.makeRenderCommandEncoder(descriptor: sr)!; se.setFrontFacing(.counterClockwise); se.setDepthStencilState(pintor.prof); se.setDepthBias(2, slopeScale: 2, clamp: 0.01); se.setCullMode(.none); se.setVertexBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 1)
     var va = -1; for (_, _, i) in op where Ajustes.ya.sombras != false && Int(lista[i * 40 + 5]) & 128 != 0 { let L = lista + i * 40, pz = L[38] == -9 && L[25] > 0 ? pieles[Int(L[0])] : nil, c = pz != nil ? 2 : L[7] > 0 ? 1 : 0; if c != va { se.setRenderPipelineState(somb[c]); va = c }; if let p = pz { se.setVertexBuffer(hb, offset: Int(L[24]) * 64, index: 20); se.setVertexBuffer(p[0], offset: 0, index: 23); se.setVertexBuffer(p[1], offset: 0, index: 24); var nb = UInt32(L[25]); se.setVertexBytes(&nb, length: 4, index: 25) }; malla(se, i, true) }; se.endEncoding(); return Lista(C: C, E: E, foco: foco, op: op, tr: tr, som: som) }
   func pasa(_ e: MTLRenderCommandEncoder, _ t: Toma, _ l: Lista, _ ub: MTLBuffer, _ hb: MTLBuffer) { var C = l.C, E = l.E, foco = l.foco; e.setVertexBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 1); e.setFragmentBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 1); e.setFragmentTexture(l.som, index: 1); e.setFragmentBytes(&foco, length: MemoryLayout<Foco>.stride, index: 3)
     if let q = tex[Int(t.z[17])] { e.setDepthStencilState(pintor.profNada); e.setCullMode(.none); e.setRenderPipelineState(tFondo); e.setFragmentTexture(q, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) }
-    func pinta(_ i: Int) { let L = lista + i * 40, f = Int(L[5]), t = L[3] >= 4 ? 0 : Int(L[3]); if L[38] == -9 { guard progs[Int(L[6])] != nil else { return }; let id = Int(L[6]), g = progs[id]!, u = Int(L[39]); guard let p = tuboProg(id, f & 2 != 0 ? 2 : f & 1), let q = mallas[Int(L[0])] else { return }; e.setRenderPipelineState(p); e.setVertexBytes(&E, length: MemoryLayout<Esc>.stride, index: 1); e.setFragmentBytes(&E, length: MemoryLayout<Esc>.stride, index: 1); e.setVertexBuffer(ub, offset: u * 16, index: 8); e.setFragmentBuffer(ub, offset: u * 16, index: 8); for k in 0..<g.nt { let x = tex[Int(tus[u + k])], s = sam[Int(tus[u + k + 65536]) & 3]; e.setFragmentTexture(x, index: k); e.setFragmentSamplerState(s, index: k); e.setVertexTexture(x, index: k); e.setVertexSamplerState(s, index: k) }; e.setFragmentBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 7); e.setFragmentTexture(l.som, index: 15); if L[25] > 0, let p = pieles[Int(L[0])] { e.setVertexBuffer(hb, offset: Int(L[24]) * 64, index: 20); e.setVertexBuffer(p[2], offset: 0, index: 21); e.setVertexBuffer(p[3], offset: 0, index: 22); e.setVertexBuffer(p[0], offset: 0, index: 23); e.setVertexBuffer(p[1], offset: 0, index: 24) }; for k in 0..<g.na {
+    func pinta(_ i: Int) { let L = lista + i * 40, f = Int(L[5]), t = L[3] >= 4 ? 0 : Int(L[3])
+      if L[3] == 0, L[7] == 0, L[38] != -9, f & 32768 == 0,
+         let caja = mallas[Int(L[0])]?.caja {
+        let visible = withUnsafeBytes(of: C.vp) { bytes in
+          geo_visible(caja, L + 8, bytes.bindMemory(to: Float.self).baseAddress)
+        }
+        if visible == 0 { return }
+      }
+      if L[38] == -9 { guard progs[Int(L[6])] != nil else { return }; let id = Int(L[6]), g = progs[id]!, u = Int(L[39]); guard let p = tuboProg(id, f & 2 != 0 ? 2 : f & 1), let q = mallas[Int(L[0])] else { return }; e.setRenderPipelineState(p); e.setVertexBytes(&E, length: MemoryLayout<Esc>.stride, index: 1); e.setFragmentBytes(&E, length: MemoryLayout<Esc>.stride, index: 1); e.setVertexBuffer(ub, offset: u * 16, index: 8); e.setFragmentBuffer(ub, offset: u * 16, index: 8); for k in 0..<g.nt { let x = tex[Int(tus[u + k])], s = sam[Int(tus[u + k + 65536]) & 3]; e.setFragmentTexture(x, index: k); e.setFragmentSamplerState(s, index: k); e.setVertexTexture(x, index: k); e.setVertexSamplerState(s, index: k) }; e.setFragmentBytes(&C, length: MemoryLayout<Cuadro>.stride, index: 7); e.setFragmentTexture(l.som, index: 15); if L[25] > 0, let p = pieles[Int(L[0])] { e.setVertexBuffer(hb, offset: Int(L[24]) * 64, index: 20); e.setVertexBuffer(p[2], offset: 0, index: 21); e.setVertexBuffer(p[3], offset: 0, index: 22); e.setVertexBuffer(p[0], offset: 0, index: 23); e.setVertexBuffer(p[1], offset: 0, index: 24) }; for k in 0..<g.na {
           if let a = atr["\(Int(L[0]))-\(id)-\(k)"] {
             e.setVertexBuffer(a.metal, offset: a.inicio, index: 9 + k)
           } else {
