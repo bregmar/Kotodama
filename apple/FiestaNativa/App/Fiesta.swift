@@ -165,20 +165,40 @@ final class Cadencia {
 /// fuente de verdad incluso si la notificación de Metal llega tarde.
 final class TurnosMetal {
   static let superficies = 3
-  private var pendientes = [() -> Bool]()
+  private struct Envio {
+    let listo: () -> Bool
+    let auxilio: (() -> Void)?
+  }
+  private var pendientes = [Envio]()
+  private var retenidoDesde: Double?
+  private var solicitado = false
   // No poner otra escena a pantalla completa detrás de una que aún
   // ocupa la GPU. Las capas pequeñas pueden seguir usando dos envíos.
   private var grande = false
   private(set) var repetidas = 0
   private var inicio = 0.0
   func haySitio() -> Bool {
-    while let primero = pendientes.first, primero() { pendientes.removeFirst() }
+    while let primero = pendientes.first, primero.listo() {
+      pendientes.removeFirst()
+      solicitado = false
+      retenidoDesde = nil
+    }
     if pendientes.isEmpty { grande = false }
     return !grande && pendientes.count < Self.superficies - 1
   }
   func repite(_ ahora: Double) {
     if repetidas == 0 { inicio = ahora }
     repetidas += 1
+    // Como máximo una solicitud por envío, también si un menú 2D interrumpe
+    // la cuenta de repeticiones. Nunca liberar una plaza por tiempo transcurrido.
+    if let anterior = retenidoDesde {
+      if !solicitado && ahora - anterior >= 0.075, let f = pendientes.first?.auxilio {
+        solicitado = true
+        f()
+      }
+    } else if !pendientes.isEmpty {
+      retenidoDesde = ahora
+    }
     if repetidas == 30 {
       Bitacora.di("Metal sin terminar durante 30 pulsos, envíos=\(pendientes.count)")
     }
@@ -189,9 +209,9 @@ final class TurnosMetal {
   }
   // Registrar sólo después de commit. Un fallo al crear el búfer no
   // consume plaza. Un envío con error tampoco bloquea los siguientes.
-  func enviado(pantalla: Bool = false, _ termino: @escaping () -> Bool) {
+  func enviado(pantalla: Bool = false, auxilio: (() -> Void)? = nil, _ termino: @escaping () -> Bool) {
     grande = grande || pantalla
-    pendientes.append(termino)
+    pendientes.append(Envio(listo: termino, auxilio: auxilio))
   }
   func corta(_ ahora: Double) -> Double {
     guard repetidas > 0 else { return 0 }
@@ -227,6 +247,20 @@ final class Pintor: NSObject {
   var sacadas: [(CALayer, CALayer, Int, CGPoint)] = []
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
     if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
+  // La espera explícita de un envío demorado nunca detiene el hilo de
+  // entrada ni la devolución de Metal. No adquirir aquí otro drawable.
+  private let seguimiento = DispatchQueue(label: "jp.kotodama.fiesta.metal", qos: .userInitiated)
+  private func confirmar(_ b: MTLCommandBuffer) {
+    let inicio = CACurrentMediaTime(), estado = b.status.rawValue
+    seguimiento.async { [weak self] in
+      b.waitUntilCompleted()
+      let demora = CACurrentMediaTime() - inicio
+      if demora > 0.05 {
+        Bitacora.di("Metal pendiente estado=\(estado) espera=\(Int(demora * 1000)) ms")
+      }
+      DispatchQueue.main.async { [weak self] in self?.entrega() }
+    }
+  }
   private var generacion: UInt64 = 0
   func pausa(_ si: Bool) { if si { generacion &+= 1 }; _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
   /// Hora fija a la que la tele enseña cada cuadro: el juego avanza con ella aunque el trabajo tarde unas veces más y otras menos.
@@ -288,7 +322,7 @@ final class Pintor: NSObject {
       }
     }
     b.commit()
-    turnos.enviado(pantalla: pantalla) { [weak self, salidas] in
+    turnos.enviado(pantalla: pantalla, auxilio: { [weak self] in self?.confirmar(b) }) { [weak self, salidas] in
       let estado = b.status
       guard estado == .completed || estado == .error else { return false }
       if estado == .error { return true }

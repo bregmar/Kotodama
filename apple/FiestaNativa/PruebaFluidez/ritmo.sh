@@ -16,6 +16,28 @@ sed -n '/^final class Calidad /,/^\/\/\/ El dibujante:/p' Fiesta.swift
 cat <<'SWIFT'
 let calidad = Calidad(), paso = Cadencia(), reloj = Ritmo()
 let turnos = TurnosMetal()
+let lento = TurnosMetal()
+var ayudas = 0, entregas = 0
+for j in 1...100 {
+  var listo = false
+  lento.enviado(pantalla: true, auxilio: { ayudas += 1 }) {
+    guard listo else { return false }
+    entregas += 1
+    return true
+  }
+  let base = Double(j)*20
+  for i in 0..<5 { precondition(!lento.pide(base+Double(i)/60)) }
+  precondition(ayudas == j-1)
+  for i in 5..<600 {
+    if i == 80 { _ = lento.corta(base+1.25) }
+    precondition(!lento.pide(base+Double(i)/60))
+  }
+  precondition(ayudas == j && entregas == j-1)
+  listo = true
+  precondition(lento.haySitio() && lento.haySitio() && entregas == j)
+  _ = lento.corta(base+10)
+}
+print("100 retenciones de 600 pulsos, una ayuda por envío sin adelantar la entrega.")
 let atraso = TurnosMetal()
 for i in 1...100 {
   var completo = false
