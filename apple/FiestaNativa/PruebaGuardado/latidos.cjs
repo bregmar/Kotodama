@@ -25,10 +25,10 @@ function reloj(t){
   h.AHORA=fin;
 }
 let mandos;
-function abrir(fams=['ns','ps'],fichas=30){
+function abrir(fams=['ns','ps'],fichas=30,opciones={}){
   mandos=fams.map((fam,index)=>({fam,id:fam,index,buttons:Array.from({length:18},()=>({pressed:false}))}));
   h.navigator.getGamepads=()=>mandos;
-  return G.FZ_APUESTA({duo:[0,1],humano:()=>true,col:i=>['red','blue'][i],fichas:()=>fichas,nombre:i=>'H'+i,cara:()=>''});
+  return G.FZ_APUESTA({duo:[0,1],humano:()=>true,col:i=>['red','blue'][i],fichas:()=>fichas,nombre:i=>'H'+i,cara:()=>'',...opciones});
 }
 function tocar(i,b,presion=true){
   mandos[i].buttons[b].pressed=presion;
@@ -38,12 +38,23 @@ async function duelos(){
   const res=async(p,a,b)=>{assert.deepEqual(Array.from(await p),[a,b]);assert(!h.document.querySelector('.ap-ov'))};
   let p=abrir();
   assert.equal(h.document.querySelectorAll('.ap-opciones .ap-v').length,8);
-  reloj(12900);await res(p,0,0);
+  const espera=()=>{
+    assert(h.document.querySelector('.ap-monedas'));
+    assert(!h.document.querySelector('.ap-tiempo'));
+    assert.equal(h.document.querySelectorAll('.ap-c.ya').length,0);
+  };
+  // Nadie responde durante un minuto. Ambos siguen pudiendo elegir.
+  reloj(60000);espera();
+  tocar(0,0,false);tocar(1,0,false);tocar(0,0);tocar(1,0);
+  reloj(950);await res(p,15,20);
   p=abrir();tocar(0,0);tocar(1,2,false);reloj(600);
-  tocar(0,0);tocar(1,2);reloj(12300);await res(p,0,5);
+  tocar(0,0);tocar(1,2);reloj(60000);
+  assert.equal(h.document.querySelectorAll('.ap-c.ya').length,1);
+  tocar(0,0,false);tocar(0,3);reloj(950);await res(p,5,5);
   p=abrir();tocar(0,0,false);tocar(1,2,false);
   h.kPause.paused=true;reloj(13000);tocar(0,0);h.kPause.paused=false;
-  reloj(600);tocar(0,0);tocar(1,0);reloj(12300);await res(p,0,20);
+  reloj(600);tocar(0,0);tocar(1,0);reloj(12300);
+  tocar(0,0,false);tocar(0,2);reloj(950);await res(p,10,20);
   for(const [fam,valores] of [['ns',[15,20,10,5]],['xb',[20,15,5,10]],['ps',[20,15,5,10]],['sr',[10,20,5,15]]]){
     for(let n=0;n<4;n++){
       p=abrir([fam]);
@@ -53,15 +64,87 @@ async function duelos(){
       await res(p,valores[n],valores[n]);
     }
   }
-  p=abrir(['ns']);tocar(0,3,false);reloj(700);tocar(0,3);reloj(18200);await res(p,5,0);
-  p=abrir(['ns','ps'],4);reloj(1600);await res(p,0,0);
-  p=abrir();tocar(0,0,false);reloj(11999);h.AHORA++;tocar(0,0);reloj(920);await res(p,0,0);
-  p=abrir();h.document.querySelector('.ap-ov').remove();reloj(200);
+  p=abrir(['ns']);tocar(0,3,false);reloj(700);tocar(0,3);reloj(65000);
+  assert.equal(h.document.querySelectorAll('.ap-c.ya').length,1);
+  tocar(0,3,false);tocar(0,2);reloj(950);await res(p,5,10);
+  p=abrir(['ns','ps'],4);await res(p,0,0);
+  p=abrir(['ns'],30,{fichas:j=>j?4:50});await res(p,0,0);
+  // El saldo justo permite elegir 5. Intentar una opción gris no confirma.
+  p=abrir(['ns','ps'],5);tocar(0,0,false);tocar(1,2,false);
+  reloj(12000);tocar(0,0);reloj(13000);espera();
+  tocar(0,0,false);tocar(0,3);tocar(1,2);reloj(950);await res(p,5,5);
+  // La CPU ya escogió. Se conserva su elección aunque el humano pierda
+  // la conexión y vuelva con el botón pulsado.
+  p=abrir(['ns'],30,{humano:j=>!j,compu:async()=>10});
+  reloj(2000);await new Promise(setImmediate);
+  const mando=mandos.pop();reloj(45000);
+  assert.equal(h.document.querySelector('.c0 .ap-e').textContent,'Conecta un mando');
+  mandos.push(mando);tocar(0,1);reloj(1000);
+  assert.equal(h.document.querySelectorAll('.ap-c.ya').length,1);
+  tocar(0,1,false);tocar(0,1);reloj(950);await res(p,20,10);
+  p=abrir();h.document.querySelector('.ap-ov').remove();reloj(600);
   assert.equal(await p,null);assert.equal(h.TMO.length,0);
+  // La misma interfaz en Rivalidad legendaria conserva el límite de signos.
+  p=abrir(['ns','ps'],0,{signos:['a','b','c'].map(n=>({n,svg:''}))});
+  assert(h.document.querySelector('.ap-tiempo'));
+  reloj(13000);const signos=await p;
+  assert.equal(signos.length,2);assert(signos.every(n=>[1,2,3].includes(n)));
+  assert.equal(h.TMO.length,0);
   const fuente=leer('fiesta');
   assert(fuente.includes('stake = Math.min(b1, b2, p.f, q.f)'));
   assert(fuente.includes('if (stake) { await sleep(600); await flowF(l, w, stake); }'));
-  console.log('Duelos TV · omisión, pausa, botón anterior, límite, cierre y las 16 combinaciones de mando compartido.');
+  console.log('Duelos TV · espera sin límite, reconexión, pausa, falta de fichas, signos y las 16 combinaciones de mando compartido.');
+}
+async function flujo() {
+ const fuente=leer('fiesta');
+ // Ejecutar la casilla de la exportación. Sustituir sólo presentación,
+ // transferencia y resultado para poder repetir todos los casos.
+ usa(`const G=K.games; G.FZ_DUEL={juego:{}};
+   var S,log,partida,trans;
+   const img=()=>"ok",esc=String,COLS=["red","blue"],ask=async()=>0,
+     human=j=>S.pl[j].humano,banner=async x=>log.push(x),
+     focus=()=>{},act=()=>{},hud=()=>{},sleep=async()=>{},
+     flowF=async(a,b,c)=>{S.pl[a].f-=c; S.pl[b].f+=c;trans++},
+     cpuLv=()=>1,ri=()=>0,pickSub=()=>G.FZ_DUEL.juego,playSub=async()=>partida;
+   ${fuente.slice(fuente.indexOf('const empateDuelo ='),fuente.indexOf('const playSub ='))}
+   ${fuente.slice(fuente.indexOf('const vsSpace ='),fuente.indexOf('const PRZ ='))}
+   this.duelo=vsSpace;`);
+ let cuenta=0;
+ for (let cpu of [false,true])for (let a of [-1,0,1,2,3])for(let b of (cpu?[-1]:[-1,0,1,2,3]))for (let ord of [[1,0],[0,1],Object.assign([0,1],{sc:[3,3]}),[]])for (let ingles of [true,false]){
+   h.S={pl:[{name:"A",humano:true,f:30},{name:"B",humano:!cpu,f:28}]};h.log=[];h.trans=0;h.partida=ord;h.KFJ={en:ingles};
+   mandos=(cpu?['ns']:['ns','ps']).map((fam,index)=>({fam,id:fam,index,buttons:Array.from({length:18},()=>({pressed:false}))}));
+   h.navigator.getGamepads=()=>mandos;
+   const p=h.duelo(0);
+   await new Promise(r=>setImmediate(r));
+   tocar(0,0,false);if(!cpu)tocar(1,0,false);
+   reloj(650);
+   if(a>=0)tocar(0,a);if(!cpu&&b>=0)tocar(1,b);
+   reloj(1600);await new Promise(r=>setImmediate(r));reloj(36000);
+   if(a<0||(!cpu&&b<0)){
+     assert(h.document.querySelector('.ap-monedas'));
+     assert.equal(h.trans,0);
+     if(a<0)tocar(0,3);
+     if(!cpu&&b<0)tocar(1,3);
+     reloj(1050);
+   }
+   await p;
+   const ap=Math.min(a<0?5:[15,20,10,5][a],cpu?5:b<0?10:[20,15,5,10][b]);
+   assert.equal(h.trans,ap&&!ord.sc&&ord.length?1:0);
+   assert(!h.log.some(v=>v.includes(ingles?'Friendly duel':'Duelo amistoso')));
+   const esperado=h.trans?ap*(ord[0]? -1:1):0;
+   assert.equal(h.S.pl[0].f,30+esperado);assert.equal(h.S.pl[1].f,28-esperado);
+   assert.equal(h.TMO.length,0);assert.equal(h.document.querySelectorAll('.ap-ov').length,0);cuenta++;
+ }
+ for(const ingles of [true,false]){
+   h.KFJ={en:ingles}; h.trans=0; h.log=[];h.partida=[1,0];
+   h.S={pl:[{name:"A",humano:true,f:30},{name:"B",humano:false,f:4}]};
+   await h.duelo(0);
+   assert(h.log.some(v=>v.includes(ingles?'5 coins':'5 fichas')));
+   assert.equal(h.trans,0);
+   assert.equal(h.S.pl[0].f,30);assert.equal(h.S.pl[1].f,4);
+   assert(!h.document.querySelector('.ap-ov'));
+ }
+ console.log('Casilla VS, panel, respuesta, resolución y saldo final en ES/EN:',cuenta,'casos correctos.');
 }
 async function gestos(){
   const actores=Object.keys(vida.reparto);
@@ -140,5 +223,5 @@ function probarDetalle(){
   console.log('Movimiento secundario · orejas, cola, plumas y mangas con y sin gesto previo.');
 }
 let terminado=false;
-duelos().then(gestos).then(probarDetalle).then(()=>terminado=true).catch(e=>{console.error(e);process.exitCode=1});
+duelos().then(gestos).then(flujo).then(probarDetalle).then(()=>terminado=true).catch(e=>{console.error(e);process.exitCode=1});
 process.on('beforeExit',()=>{if(!terminado&&!process.exitCode)throw Error('Una elección quedó pendiente')});
