@@ -1,5 +1,9 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-02 · Apple TV · Cadencia del ensayo acelerado
+
+Cada pulso de --rapido 3 ya avanza tres veces 1/30 s. Pedir 30 Hz al simulador en este modo y mantener el control de calidad activo. En el dispositivo se conserva el objetivo de 60 Hz. Evitar suspensión del Mac durante el repaso y diagnosticar dos minutos sin avance. La prueba mantiene el mismo catálogo y la exigencia de presentación de Metal.
+
 ## 2027-01-02 · Apple TV · Revisión conjunta de #1127 y #1128
 
 Incorporada la rama de voces de Claude hasta b36638a4f. Cambios de exportación y controles sólo de Apple TV, sin cambiar la selección de voces de la web. En la copia combinada pasaron 241 guiones, 150 583 muestras de boca de 1556 tomas, 11 856 sorteos de toma, los dos ciclos de paisaje y las pruebas de lectura, dibujos y guardado. El presentador tiene material de reserva. Comprobar en dispositivo real la salida de audio y el rendimiento sostenido. No duplicar el envío a TestFlight.

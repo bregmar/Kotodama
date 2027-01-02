@@ -250,7 +250,15 @@ final class Pintor: NSObject {
   var sups: [Int: Sup] = [:], sombras: [MTLTexture] = []
   func capa(_ i: Int) -> CAMetalLayer { let s = Sup(self); sups[i] = s; return s.capa }
   func sombra(_ k: Int) -> MTLTexture { if k == 0 { return sViva }; while sombras.count < k { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 1024, height: 1024, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sombras.append(dev.makeTexture(descriptor: q)!) }; return sombras[k - 1] }
-  func corre() { reloj = CADisplayLink(target: self, selector: #selector(cuadro)); reloj!.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60); reloj!.add(to: .main, forMode: .common) }
+  func corre() {
+    // --rapido emplea pasos fijos de 1/30. Evitar pedir al simulador
+    // seis segundos de juego por segundo durante el repaso de catálogo.
+    let fps: Float = rapido > 1 ? 30 : 60
+    let l = CADisplayLink(target: self, selector: #selector(cuadro))
+    l.preferredFrameRateRange = CAFrameRateRange(minimum: fps, maximum: fps, preferred: fps)
+    reloj = l
+    l.add(to: .main, forMode: .common)
+  }
   /// Sin la interfaz queda solo la escena 3D, para saber cuánto le cuesta a la gráfica juntar las capas de la página.
   var sacadas: [(CALayer, CALayer, Int, CGPoint)] = []
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
@@ -305,7 +313,7 @@ final class Pintor: NSObject {
       costoGPU = max(costoGPU, periodo * 2)
       return
     }
-    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if m.med[5] == 0 { m.subeTexturas() }; if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
+    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if m.med[5] == 0 { m.subeTexturas() }; calidad.cuadro(dt, m.ultimo, ya, media: rapido > 1 || cadencia.media, carga: Ritmo.uno.pant == 7); if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
     let omitido = m.med[5] == 1
     if P.isEmpty && !omitido { costoGPU = 0; finRepeticion(ya); return }
     // avanza ya atendió los mandos, audio, reloj y controles 2D. Si la GPU
