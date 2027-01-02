@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2027-01-02 · Apple TV · Esperar las dos apuestas
+
+La 21.1 de #1125 asignaba cero al vencer el tiempo. En App/motor/apuesta.js el duelo VS conserva cada elección y espera las dos apuestas explícitas, también con un mando compartido o reconectado. Solo la prueba de signos conserva el reloj. Si alguien tiene menos de cinco fichas, Exportar/latidos.py anuncia el duelo amistoso antes de jugar.
+
+Pasaron revisa.sh (240 guiones) y PruebaGuardado/latidos.cjs con esperas superiores a un minuto, 16 combinaciones de mandos simulados, 240 casos de saldo y dos casos sin fondos suficientes. En las capturas de ES y EN a 720p se midieron 15 px de separación entre opciones. Véase docs/revision/latidosTV/duelo-espera.png y duelo-turno.png. Envío manual de tvOS a TestFlight a cargo de Codex. Evitar duplicar el envío. Queda comprobar mandos y fluidez en el Apple TV físico.
+
 ## 2027-01-01 · Apple TV · Esperas de Metal y revisión de los dos lotes
 
 En main quedó #1124, 7916991a9. [Apple confirmó la 20.1 en el grupo interno](https://github.com/bregmar/Kotodama/actions/runs/53217896318). Evitar las dos anteriores por el resorte de orejas y cola. En los [once tableros](https://github.com/bregmar/Kotodama/actions/runs/53213977393) hubo 33 lanzamientos y 261 pasos a velocidad normal en simulador. De 35 036 intervalos de lógica de esas fases, 49 superaron 50 ms y ninguno llegó a 250 ms. El compositor sí dejó un intervalo de 646 ms entre imágenes durante el avance en Kasuga. En carga hubo un pico de 2328 ms en Chūreitō. Las entradas a minijuegos también tuvieron esperas.

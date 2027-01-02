@@ -49,7 +49,7 @@ editar('fiesta',
     despues('const [b1, b2] = apuestasTV, stake = Math.min(b1, b2, p.f, q.f);',
             '''
   if(!stake)await banner('<b>'+(window.KFJ?.en?'Friendly duel':'Duelo amistoso')+'</b><small>'+
-    (window.KFJ?.en?'No coins at stake':'No se arriesgan monedas')+'</small>',2000,'fzb-duel');
+    (window.KFJ?.en?'Both players need 5 coins to bet. No coins at stake.':'Cada jugador necesita 5 fichas para apostar. Nadie pierde fichas.')+'</small>',2000,'fzb-duel');
   else'''))
 editar('caras',
     ('(dt, auto, mirada, consuelo,cierreTV) =>','(dt, auto, mirada, consuelo,cierreTV,vidaTV) =>'),
