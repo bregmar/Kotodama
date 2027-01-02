@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-02 · Apple TV · Separar la simulación y la entrega de imágenes
+
+Los cierres de las tandas en el simulador estuvieron precedidos por imágenes retenidas en otros títulos. Los pasos intermedios ya no solicitan listas de pantalla en el ensayo rápido. Al saturarse Metal también se respetan los límites de envío en las cámaras partidas, manteniendo las capturas independientes. El repaso comprueba que sigan apareciendo imágenes entre juegos. Pendiente el nuevo ensayo de las dos tandas.
+
 ## 2027-01-02 · Apple TV · Ciclos, trazos, gesto de dados y articulaciones
 
 Sólo tvOS, #1127. Estaciones en Ginkaku-ji y ciclo de luz y mercado en Namba Yasaka. Las compras de noche cierran en la ronda final como las demás tiendas. Al guardar se conserva mec.nocheTV. La nieve y el cristal viajan con las funciones Metal precompiladas desde sombras.sh, sin generar variantes de materiales por estación. Una superficie de 840 vértices sustituye las marcas del recorrido. Las poses de carga de dados mantienen los instantes de contacto. El sonido del cascabel sigue la marcha de Neko. Kappa celebra con el pepino unido. La prueba de reparto usa las conversiones JS en vez de sustitutos vacíos. Corregida la interfaz del doble de MTLDevice en ritmo.sh. Repetir compilación y recorridos. Comprobar el brillo del hielo y el tintineo en la tele.

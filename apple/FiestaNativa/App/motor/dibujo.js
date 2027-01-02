@@ -494,8 +494,11 @@ window.pausaLarga=en=>{ let v=[VIG.a,VIG.b],antes=false; if(!v[0]&&!v[1]){try{v=
 function cuadro(dt){ MED[5]=0;MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){CUA++;MED[3]=7;MEDN=0;VIG.t=0;VIG.d=nReloj();const r=CARGA;CARGA=null;if(r){QUIETO=0;r();return 0} if(++QUIETO<90){const g=RAF;RAF=[];pulso(dt);RAF=g.concat(RAF);return 0}} LIBERA.cuadro(); if(ENTIBIA&&CUA-ENTIBIA>2)ENTIBIA=0; const S0=G._fz&&G._fz();PANTALLA.st=S0&&S0.st||null;
   // Si no quedaba turno de Metal, la toma anterior no se presentó.
   // Reintentar la vista actual incluso si acaba de entrar otra ruleta.
-  const reintentaTV=MED[4]===1;MED[4]=0;
+  const reintentaTV=MED[4]===1;
+  // Mantener el aviso al adelantar lógica entre dos presentaciones.
+  if(!MED[7])MED[4]=0;
   NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(MED[0]>100&&window.nDi)nDi('entrada reglas ms='+Math.round(MED[0])+' pantalla='+MED[3]); if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; const anticipaTV=st?.retornoTV&&retornoRuletaTV(S,st,AHORA); /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&(anticipaTV||reintentaTV||!(st.cubierto&&st.cubierto(AHORA))))){
+    if(MED[7]&&!st.filmando&&!st.postal&&!window.TAPADO)return NT;
     // Incluso en el primer cuadro de saturación, consultar justo después de los mandos y el reloj.
     // Si sigue lleno, no rehacer las matrices y la lista de un tablero que
     // aún no puede presentarse. Conservar el reintento, incluso bajo la ruleta.

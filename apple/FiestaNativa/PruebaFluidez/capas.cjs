@@ -163,6 +163,17 @@ console.log('Reloj de TV. 90.000 cuadros simulados, 45.000 callbacks, sin tempor
   eventos.get('dispose')();assert.equal(eventos.size,0);assert.notEqual(envia(o),id);
   console.log('Mallas estables, solo color, solo movimiento, sustitución, tamaño y baja correctos.');
 }
+// Dos pasos de reloj intermedios y uno visible, sin consumir el reintento.
+{
+  const inicio=h.AHORA,antes=h.pedidos;
+  h.MED[7]=1;h.MED[4]=1;
+  frame();frame();
+  assert.equal(h.MED[4],1);
+  assert.equal(h.pedidos,antes);
+  h.MED[7]=0;frame();
+  assert.equal(h.pedidos,antes+1);
+  assert(Math.abs(h.AHORA-inicio-50)<1e-5);
+}
 // En un atasco simulado de 60 pulsos, la CPU sigue recibiendo el reloj.
 // No preparar otra lista hasta que Metal vuelva a aceptar la imagen.
 h.G._fz=()=>({st:S,board:S.s});

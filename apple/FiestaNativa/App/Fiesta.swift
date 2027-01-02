@@ -273,13 +273,19 @@ final class Pintor: NSObject {
       Bitacora.di(String(format: "fluidez %.1f cps, peor %.0f ms, gráfica %.1f ms, %.0f MB, %.0fx%.0f, calor %d", Double(n) / (ya - desde), peor * 1000, gpu * 1000, memoriaMB(), sups.values.map { $0.capa.drawableSize.width }.max() ?? 0, sups.values.map { $0.capa.drawableSize.height }.max() ?? 0, ProcessInfo.processInfo.thermalState.rawValue)); if let m = motor { Bitacora.di(m.cuentas()) }; if Ajustes.ya.capas == true, let l = motor?.pagina.lienzo { Inventario.di(l) }; if let r = Medidor.uno.resumen() { Bitacora.di(r) }; n = 0; peor = 0; desde = ya; gpu = 0 }
     
     #if targetEnvironment(simulator)
-    if rapido > 1 { for _ in 1..<rapido { m.adelanta(1 / 30.0) } }
+    // El ensayo acelerado intercalaba dos listas de Metal que nadie
+    // consumía. Sólo adelantar el reloj si la imagen anterior ya salió.
+    if rapido > 1 && turnos.haySitio() {
+      m.med[7] = 1
+      for _ in 1..<rapido { m.adelanta(1 / 30.0) }
+      m.med[7] = 0
+    }
     #endif
     if Ajustes.lee() { interfaz(m) }
     // Actualizar la señal cada pulso. Nunca depender de un resultado
     // anterior de JavaScript para volver a intentar el dibujo.
     m.med[6] = !turnos.haySitio() ? 1 : 0
-    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); m.subeTexturas(); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
+    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if m.med[5] == 0 { m.subeTexturas() }; if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }
     let omitido = m.med[5] == 1
     if P.isEmpty && !omitido { costoGPU = 0; finRepeticion(ya); return }
     // avanza ya atendió los mandos, audio, reloj y controles 2D. Si la GPU
