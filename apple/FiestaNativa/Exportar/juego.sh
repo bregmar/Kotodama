@@ -130,6 +130,7 @@ cp "$actor/tinta.webp" "$arte/coleccion-tv/kabukimaru-tinta.webp" &&
 cp "$actor/busto.webp" "$arte/pj-busto/kabukimaru.webp" &&
 cp "$actor/viaje.webp" "$arte/viajes-tv/kabukimaru.webp" &&
 cp "$actor/mapa.webp" "$arte/maps/kabuki.webp" || exit 1
+swift apple/FiestaNativa/Exportar/postales.swift "$arte/maps" || exit 1
 cp apple/FiestaNativa/Exportar/arte/{telon,destello,sala}.webp "$D/ui/img/tele/" || exit 1
 # tvOS no siempre abre WebP: pasan a HEIC con transparencia
 heic() { sips -s format heic -s formatOptions 85 "$1" --out "${1%.webp}.heic" > /dev/null 2>&1 && rm "$1"; }; export -f heic
@@ -139,6 +140,7 @@ mkdir -p "$D/fonts" && cp fonts/baloo2.woff2 fonts/potta-digits.woff2 "$D/fonts/
 # voces, música y efectos originales, con su misma carpeta (sin la música de la aventura)
 rsync -a --delete --filter='H /termino.mp3' --include='*/' --exclude='rpg-*' --exclude='j-rpg-*' --include='*.mp3' --exclude='*' --prune-empty-dirs snd/ "$D/snd/"; du -sh "$D/snd"
 cp apple/FiestaNativa/Exportar/voz-tv/*.mp3 "$D/snd/" || exit 1
+cp apple/FiestaNativa/Exportar/arte/jinrikisha.mp3 "$D/snd/" || exit 1
 cat apple/FiestaNativa/Exportar/tele.css apple/FiestaNativa/Exportar/tele-menu.css apple/FiestaNativa/Exportar/elige.css apple/FiestaNativa/Exportar/apuesta.css apple/FiestaNativa/Exportar/cometa.css apple/FiestaNativa/Exportar/sorteo.css >> "$D/pagina.css"
 # ícono por capas y franja superior de tvOS
 swift apple/FiestaNativa/Exportar/icono.swift . apple/FiestaNativa/Datos/Marca.xcassets

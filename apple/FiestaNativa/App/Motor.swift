@@ -306,7 +306,13 @@ final class Motor {
       let color = Motor.dato(c, a[3])
       if let (q, bytes) = color {
         let t = m.tintas[id] ?? { let t = Turnos(m.variables); m.tintas[id] = t; return t }()
-        cb = t.rgb(m.dev, q, bytes: bytes, cantidad: k, envio: m.envio)
+        if n > 6 && JSValueToNumber(c, a[6], nil) == 4 {
+          // El emisor conserva el alfa de cada tramo, también al reutilizar el lote.
+          let longitud = max(16, k * 16)
+          cb = bytes >= longitud ? t.pon(m.dev, q, longitud, envio: m.envio) : nil
+        } else {
+          cb = t.rgb(m.dev, q, bytes: bytes, cantidad: k, envio: m.envio)
+        }
         if cb == nil { m.copias[id] = nil; return JSValueMakeUndefined(c) }
       } else if (cb?.length ?? 0) < max(16, k * 16) || (n > 4 && JSValueToNumber(c, a[4], nil) != 0) {
         cb = m.rellenos.dame(m.dev, k * 16, blanco: true).map { Porcion($0, 0, $0.length) }

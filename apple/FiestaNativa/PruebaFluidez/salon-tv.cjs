@@ -43,8 +43,9 @@ for(const id of Object.keys(H.encargo)){
     H.trazar(S,0,o,0);assert.equal(S.st.upd.length,1);
     S.st.upd[0](k/60,1/60);
     assert.equal(board.children.length,1);
-    assert.equal(board.children[0].children.length,2);
+    assert.equal(board.children[0].children.length,3);
     for(const m of board.children[0].children){
+      assert(m.instanceColor.itemSize===4&&m.instanceColor.array.every(Number.isFinite),id);
       assert(m.count<=36&&m.instanceMatrix.array.every(Number.isFinite),id);
     }
   }
@@ -53,7 +54,7 @@ for(const id of Object.keys(H.encargo)){
     S.st.upd[0](k/60,1/60);
     if(id==='kappa'&&k===180)assert(capa.visible,id+' '+capa.count);
   }
-  assert(!capa.visible);
+  assert(board.children[0].children.every(m=>!m.visible));
 }
 console.log('Huellas de',Object.keys(H.encargo).length,'personajes · mallas fijas y secado');
 carga('fiesta-pasajes');carga('fiesta-rutas');

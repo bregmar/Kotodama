@@ -536,3 +536,52 @@
 .kt-acto b{display:flex;align-items:center;gap:11px;padding:0 18px 0 6px;min-width:166px}
 .kt-acto b img{width:50px;height:50px;object-fit:contain}
 .kt-acto b span{white-space:nowrap}
+
+/* La bolsa mantiene sus tres ranuras. El compañero se compra aparte. */
+.kfj-tv .ar-ov.tn-shop .fz-wallet .nidoPuesto{padding:0 23px;font-size:21px;height:43px;min-height:43px;border-radius:22px;background:#295568;color:#fff6cf}
+.kfj-tv .nidoCompra{position:relative;width:1100px;height:580px;text-align:center;background:#2c2147;border:4px solid #ffce6e;border-radius:38px;color:white}
+.kfj-tv .nidoCompra h2{font-size:37px;margin:20px 0 0}
+.kfj-tv .nidoCompra p{font-size:24px;color:#ffe399;margin:4px 0}
+.kfj-tv .nidoCompra .criaTV{display:block;position:absolute;top:122px;width:320px;height:307px;background:#fff5df;color:#2c2147;border:6px solid;border-radius:30px;padding:10px 13px;font-size:21px;line-height:1.22;white-space:normal}
+.kfj-tv .nidoCompra svg,.kfj-tv .confirmaHuevo svg{display:block;height:123px;width:152px;margin:0 auto}
+.kfj-tv .nidoCompra b{display:block;font-size:24px;margin:7px 0}
+.kfj-tv .nidoCompra span{display:block;height:93px}
+.kfj-tv .nidoCompra>div{margin-top:340px;font-size:22px}
+.kfj-tv .nidoCompra #out{font-size:23px;color:white;margin-top:11px}
+.kfj-tv .confirmaHuevo{width:630px}
+
+/* Álbum de postales. El extremo inferior izquierdo se reserva para el mando. */
+.kfj-tv .fz-el.vtViaje{display:block;color:#fff6de;background:linear-gradient(127deg,#362249,#171734 64%,#212445);text-align:left}
+.vtViaje *{box-sizing:border-box}
+.kfj-tv .vtViaje #bk{display:block;position:absolute;left:54px!important;top:40px;width:55px;height:55px;border-radius:28px;background:#564268;color:#fff8df;padding:10px}
+.vtViaje #bk svg{width:32px;height:32px}
+.vtViaje .vtMarca{position:absolute;left:1168px;top:39px;width:54px;height:54px}
+.vtMarca svg{width:54px;height:54px}
+.kfj-tv .vtViaje h2{position:absolute;left:130px;top:40px;margin:0;font-size:43px;line-height:55px;color:#fff0c8}
+.vtPasos{position:absolute;top:49px;right:140px;font-size:22px;line-height:36px;font-weight:700;color:#c3bbd4}
+.vtPasos b{color:#ffce69}
+.vtPostal{position:absolute;top:121px;left:55px;width:533px;height:476px;overflow:hidden;border:7px solid #ffebbd;border-radius:28px;background:#ffebbd}
+.vtFoto{position:absolute;inset:0;background-position:center;background-size:cover}
+.vtVentana{position:absolute;inset:0 0 133px;overflow:hidden;background:#3a274e;border-radius:20px}
+.vtVentana svg,.vtCarta>svg{width:100%;height:100%;position:absolute;left:0;top:0}
+.vtCodigo{position:absolute;left:18px;top:0;background:#c63c45;border-radius:0 0 21px 21px;color:white;font-size:24px;line-height:52px;width:53px;font-weight:900;text-align:center}
+.vtPie{position:absolute;left:0;bottom:0;width:100%;height:148px;padding:11px 16px;color:#251a39;background:#ffebbd;border-radius:17px 17px 0 0}
+.kfj-tv .vtPie small{display:block;font-weight:800;color:#953a43;font-size:19px;line-height:26px}
+.kfj-tv .vtPie h3{font-weight:900;font-size:36px;line-height:41px;margin:0 0 5px;color:#251a39}
+.kfj-tv .vtPie p{font-size:21px;line-height:26px;color:#382948;margin:0;font-weight:600}
+.vtAlbum{position:absolute;left:623px;top:121px;width:603px;height:476px}
+.kfj-tv .vtViaje .vtAlbum .vtCarta,.vtCuenta{display:block;position:absolute;width:192px;height:107px;border:3px solid #74607c;padding:0;transform:none;border-radius:18px;overflow:hidden}
+.kfj-tv .vtViaje .vtCarta::after{display:none}
+.kfj-tv .vtViaje .vtCarta.on{border-color:#ffcd59;box-shadow:0 0 0 3px #ffae37}
+.kfj-tv.ktv-on .vtViaje .vtCarta.gp-focus{outline:4px solid #fff!important;outline-offset:1px;box-shadow:none!important;transform:none!important;animation:none!important}
+.kfj-tv .vtViaje .vtAlbum .vtCarta b{position:absolute;bottom:0;left:0;width:100%;font-weight:800;font-size:20px;line-height:32px;text-align:center;background:#201632df;color:#fff6df}
+.kfj-tv .vtViaje .vtAlbum .vtCarta.on b{background:#ffce6e;color:#2b1836}
+.vtCarta strong{position:absolute;top:5px;left:6px;text-align:center;color:white;border-radius:12px;background:#c13945;width:37px;height:28px;line-height:28px;font-size:18px}
+.vtCarta.vtCerrada strong{background:#302240}
+.vtCarta strong svg{width:20px;height:20px;margin:4px}
+.vtCuenta{top:369px;left:410px;text-align:center;color:#e2cce9;border-color:#63446e;font-size:19px;background:#322342}
+.vtCuenta b{display:block;color:#ffdd8d;font-size:33px;line-height:44px;margin-top:14px}
+.kfj-tv .vtViaje #go{display:flex;justify-content:center;align-items:center;position:absolute;left:623px;top:618px;width:602px;height:65px;padding:0 18px;gap:12px;border-radius:33px;background:linear-gradient(#ffea98,#ffae45);color:#3b203c}
+.kfj-tv .vtViaje #go b{font-size:27px}
+.kfj-tv .vtViaje #go:disabled{opacity:1;background:#423351;color:#f8e9ce}
+.kfj-tv .vtViaje #go svg{width:30px;height:30px}

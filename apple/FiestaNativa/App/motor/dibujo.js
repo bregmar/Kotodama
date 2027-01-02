@@ -150,7 +150,7 @@ const copiasDe=o=>{
   const matrices=z.n!==n||z.m!==m||z.mv!==m.version;
   const colores=z.n!==n||z.c!==c||c&&z.cv!==c.version;
   if(matrices||colores){
-    nIns(z.id,n,matrices?m.array:null,colores&&c?c.array:null,!c&&!!z.c?1:0,typeof window!=='undefined'&&window.CARGANDO?1:0);
+    nIns(z.id,n,matrices?m.array:null,colores&&c?c.array:null,!c&&!!z.c?1:0,typeof window!=='undefined'&&window.CARGANDO?1:0,c?.itemSize===4?4:3);
     z.n=n;z.m=m;z.mv=m.version;z.c=c;z.cv=c?c.version:-1;
   }
   return z.id;
@@ -190,6 +190,10 @@ const porMaterialTV=new Map(), MATS=[];
 const separaTV=f=>{
   const grupo=f.grupoTV;
   if(!grupo)return;
+  // Una referencia huérfana no debe extraer la última fila de otra escena.
+  if(MATS[grupo.i]!==grupo||grupo.filas[f.indiceTV]!==f){
+    f.grupoTV=null;f.indiceTV=-1;return;
+  }
   const filas=grupo.filas,ultima=filas.pop();
   if(ultima!==f){filas[f.indiceTV]=ultima;ultima.indiceTV=f.indiceTV}
   f.grupoTV=null;f.indiceTV=-1;
@@ -199,7 +203,7 @@ const separaTV=f=>{
   if(cola!==grupo){MATS[grupo.i]=cola;cola.i=grupo.i}
 };
 const vinculaTV=(f,m)=>{
-  if(f.grupoTV&&f.grupoTV.mat===m)return;
+  if(f.grupoTV&&f.grupoTV.mat===m&&MATS[f.grupoTV.i]===f.grupoTV)return;
   separaTV(f);
   if(!m)return;
   let g=porMaterialTV.get(m);
@@ -209,7 +213,7 @@ const vinculaTV=(f,m)=>{
   }
   f.grupoTV=g;f.indiceTV=g.filas.length;g.filas.push(f);
 };
-const suelta=f=>{if(!f||f.k<0)return;separaTV(f);LISTA[f.k*PASO+37]=0;FILAS[f.k]=null;LIBRES.push(f.k);f.k=-1};
+const suelta=f=>{if(!f||f.k<0||FILAS[f.k]!==f)return;separaTV(f);LISTA[f.k*PASO+37]=0;FILAS[f.k]=null;LIBRES.push(f.k);f.k=-1};
 const quitaRama=o=>{o._pe=null;if(o._fi!==null){for(const f of o._fi)suelta(f);o._fi=null}const h=o.children;for(let i=0;i<h.length;i++)if(h[i]._pe!==null)quitaRama(h[i])};
 const sitio=()=>LIBRES.length?LIBRES.pop():NF<TF?NF++:-1;
 const ponRama=(o,ve)=>{ o._pe=ESC; ve=ve&&o._vi; o._ve=ve; if(o._fi===null&&(o.isMesh&&!o.userData.noDibujar||o.isSprite||o.isPoints||o.isLine))o._fi=[]; if(o._fi!==null)enlista(o); const h=o.children;for(let i=0;i<h.length;i++)ponRama(h[i],ve) };
@@ -230,7 +234,17 @@ const llena=(f,i)=>{ const o=f.o,g=o.geometry,l=f.k*PASO; let m=o.material,e=nul
 };
 // Lo que siempre se mira en cada cuadro: copias, huesos, trazos vivos, lienzos y uniformes que se mueven.
 const vivo=f=>f.o.isInstancedMesh||f.o.isSkinnedMesh||f.c||f.uv&&f.uv.length&&f.p||f.tv&&f.tv.length&&f.p||f.siempre||propio(f.o,'onBeforeRender');
-const repone=s=>{ if(repone.v)quitaRama(repone.v);repone.v=s; FILAS=[];LIBRES=[];NF=0;NUF=0;CAL=[];ALTAS=[];BAJAS=[];VISTAS=[];MOV=[];MATS.length=0;porMaterialTV.clear();VIV=[];PSU=-1;ESC=s; ponRama(s,true); for(const f of FILAS)if(f&&f.on){const e=f.o.matrixWorld.elements;LISTA.set(e,f.k*PASO+8)} };
+// Si se omite un cuadro por saturación, una rama retirada puede estar en
+// BAJAS y fuera del árbol cuando cambia la escena (p. ej. Carritos).
+// Recoger también esas filas antes de reutilizar sus índices y uniformes.
+const repone=s=>{
+  if(repone.v)quitaRama(repone.v);
+  for(const f of FILAS)if(f){
+    const o=f.o;
+    if(o._fi&&o._fi.includes(f)){o._fi=null;o._pe=null}
+    f.grupoTV=null;f.k=-1;
+  }
+  repone.v=s; FILAS=[];LIBRES=[];NF=0;NUF=0;CAL=[];ALTAS=[];BAJAS=[];VISTAS=[];MOV=[];MATS.length=0;porMaterialTV.clear();VIV=[];PSU=-1;ESC=s; ponRama(s,true); for(const f of FILAS)if(f&&f.on){const e=f.o.matrixWorld.elements;LISTA.set(e,f.k*PASO+8)} };
 let VIV=[],PSU=-1; const firma=m=>{const c=m.color,e=m.emissive,t=m.map;let v=m.opacity*1.13+(m.visible?0:91);if(c)v+=c.r*3.31+c.g*7.73+c.b*13.17;if(e)v+=(e.r*17.3+e.g*23.9+e.b*31.7)*(m.emissiveIntensity||0);if(t)v+=t.id*101+t.offset.x*41.3+t.offset.y*47.9+t.repeat.x*53.1;return v};
 const visto=o=>{while(o){if(!o._vi)return false;if(o===ESC)return true;o=o.parent}return false};
 const aplica=(f,b)=>{ const o=f.o; if(f.c)tex(f.c); if(o.isInstancedMesh){LISTA[b+7]=copiasDe(o);LISTA[b+37]=o.count} if(f.p){OBJ=o;const U=f.nu*4,V=f.uv,w=f.w;for(let i=0;i<V.length;i++){const x=w.uniforms[V[i].n];if(x&&x.value!=null){if(V[i].a)ponLista(U+V[i].sl*4,V[i],x.value);else pon1(U+V[i].sl*4,x.value)}}for(let i=0;i<f.tv.length;i++){const x=w.uniforms[f.p.tex[f.tv[i]]]?.value;if(x)TUS[f.nu+f.tv[i]]=tex(x)}if(o.isSkinnedMesh)LISTA[b+24]=huesos(o)} };
@@ -239,7 +253,7 @@ const permanente=s=>{ if(ESC!==s){if(repone.mal===s)return;if(ESC===null&&repone
   if(BAJAS.length){const B=BAJAS;BAJAS=[];for(const o of B)if(o._pe!==null&&!visible_(o))quitaRama(o)} if(ALTAS.length){const A=ALTAS;ALTAS=[];for(const o of A)if(o.parent&&visible_(o))ponRama(o,o.parent===null?true:visto(o.parent)),mueve(o)} if(VISTAS.length){const V=VISTAS;VISTAS=[];for(const o of V)if(o._pe===ESC&&visible_(o))ponRama(o,o.parent===null||visto(o.parent)),mueve(o)}
   if(MOV.length){const M=MOV;MOV=[];for(let i=0;i<M.length;i++){const o=M[i];if(o._fi!==null&&o._pe===ESC)for(const f of o._fi)LISTA.set(o.matrixWorld.elements,f.k*PASO+8)}}
   // renglones calientes: enteros
-  if(CAL.length){const C=CAL;CAL=[];for(const f of C){if(f.k<0||!f.on)continue;rehace(f);if(f.cal>CUA)CAL.push(f)}}
+  if(CAL.length){const C=CAL;CAL=[];for(const f of C){if(f.k<0||!f.on||FILAS[f.k]!==f)continue;rehace(f);if(f.cal>CUA)CAL.push(f)}}
   // materiales: una firma corta por cuadro avisa si uno empezó a cambiar
   for(let i=CUA&1;i<MATS.length;i+=2){
     const grupo=MATS[i],v=firma(grupo.mat);

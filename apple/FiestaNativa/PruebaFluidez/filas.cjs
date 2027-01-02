@@ -112,3 +112,35 @@ if(!process.argv[2]){
   `);
   console.log('Índice de materiales ·',caso(assert),'cambios sin duplicados ni referencias retenidas.');
 }
+
+// Una ficha ya descolgada sigue en BAJAS cuando Metal omite el pulso.
+// Al volver, también puede reaparecer oculta y con otro material.
+if(!process.argv[2]){
+ const caso=Function('assert',`
+  const LISTA=new Float64Array(40*2400),PASO=40;
+  let ALTAS=[],BAJAS=[],VISTAS=[],MOV=[],ESC=null,CUA=1;
+  ${fuente.slice(fuente.indexOf('var FILAS='),fuente.indexOf('const visto=o=>'))}
+  const raiz=()=>({_pe:null,_fi:null,_vi:true,children:[]});
+  const ficha=()=>({...raiz(),isSprite:true,userData:{},material:{opacity:1},matrixWorld:{elements:[1]}});
+  const o=ficha(),otra=ficha();
+  for(let j=0;j<1000;j++){
+    const a=raiz(),b=raiz();a.children=[o];
+    o._vi=true;repone(a);
+    const vieja=o._fi[0];vinculaTV(vieja,o.material);
+    a.children=[];BAJAS.push(o);
+    b.children=[otra,o];o._vi=false;
+    repone(b);
+    assert.equal(vieja.k,-1);
+    assert.equal(o._fi.length,0);
+    const nueva=otra._fi[0];vinculaTV(nueva,otra.material);
+    suelta(vieja);
+    assert.equal(FILAS[nueva.k],nueva);
+    assert.equal(nueva.k,0);assert.equal(MATS.length,1);
+    o._vi=true;ponRama(o,true);vinculaTV(o._fi[0],o.material);
+    assert.equal(o._fi[0].k,1);assert.equal(MATS.length,2);
+    CUA++;
+  }
+ `);
+ caso(assert);
+ console.log('Metal · 1000 cambios de escena con una baja aplazada y reingreso oculto');
+}

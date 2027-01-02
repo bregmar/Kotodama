@@ -7,6 +7,43 @@ a=s.index('MEC.defs.sensoji =')
 b=s.index('    st.upd.push',a)
 s=s[:a]+"""// La ladera sin aplanar y el suelo de paso no siempre coinciden.
 // Medir ambas ruedas y los dos pies sobre la superficie terminada.
+// Se lee una sola vez al mostrar la tarjeta, nunca en el bucle de dibujo.
+// Los parámetros sólo reciben cambios perceptibles de velocidad.
+let maderaTV;
+function rodajeTV(){
+  let audio,fuente,nivel,anterior=-1,fin=false;
+  try{
+    if(K.sfx?.on && K.ac && (audio=K.ac())){
+      if(!maderaTV)maderaTV=fetch('snd/jinrikisha.mp3')
+        .then(r=>r.arrayBuffer()).then(d=>audio.decodeAudioData(d))
+        .catch(()=>{maderaTV=null;return null;});
+      maderaTV.then(b=>{
+        if(!b||fin||!K.sfx.on)return;
+        fuente=audio.createBufferSource();nivel=audio.createGain();
+        fuente.buffer=b;fuente.loop=true;fuente.loopStart=.23;fuente.loopEnd=3.67;
+        nivel.gain.value=0;fuente.connect(nivel);nivel.connect(audio.destination);
+        if(anterior>0)iniciar();
+      }).catch(()=>{});
+    }
+  }catch(_){}
+  let iniciado=false;
+  function iniciar(){
+    if(!iniciado){fuente.start();iniciado=true;}
+    nivel.gain.setTargetAtTime(anterior>0?.21+.31*anterior:0,audio.currentTime,.056);
+    fuente.playbackRate.setTargetAtTime(.64+.43*anterior,audio.currentTime,.093);
+  }
+  return (valor,cerrar=false)=>{
+    if(fin)return;
+    if(!K.sfx?.on||cerrar)valor=0;
+    if(!cerrar&&Math.abs(valor-anterior)<.057&&!!valor===!!anterior)return;
+    anterior=valor;fin=cerrar;
+    if(!fuente)return;
+    try{
+      if(valor||iniciado)iniciar();
+      if(cerrar&&iniciado)fuente.stop(audio.currentTime+.24);
+    }catch(_){}
+  };
+}
 function paradaTV(S,at){
   const n=S.nodes[at],m=S.nodes[n.nx[0]],ang=Math.atan2(m.x-n.x,m.z-n.z);
   const piso=(x,z)=>S.scn?.ground?.(x,z)??gH(S,x,z);
@@ -79,6 +116,7 @@ s=s[:a]+"""    const path=[p.pos];
     const en=window.KFJ?.en,distanciaTV=path.length-1;
     const mensaje=en?p.name+' rides '+distanciaTV+(distanciaTV===1?' space.':' spaces.'):
       p.name+' avanza '+distanciaTV+(distanciaTV===1?' casilla.':' casillas.');
+    const madera=rodajeTV();
     await card(A,'人力車',en?'Rickshaw ride!':'¡Jinrikisha!',
       mensaje,'#d7261e',1600,'viento');
     if(st.dead||G._fz()!==S)return;
@@ -119,8 +157,11 @@ s=s[:a]+"""    const path=[p.pos];
       const x=Math.min(t.n,d*t.n/t.l),k=Math.min(t.n-1,Math.floor(x));
       return lerp(t.ys[k],t.ys[k+1],x-k);
     };
-    const correr=(distancia)=>{
-      ph+=distancia*2.65;U.pl.userData.run(ph,1);
+    const correr=(distancia,ritmo)=>{
+      const v=Math.min(1,Math.max(0,ritmo));
+      ph+=distancia*2.65;
+      U.pl.userData.run(ph,v);
+      madera(v);
       // Girar en el plano de las ruedas, no alrededor del bastidor.
       for(const w of U.W)w.rotation.z+=distancia/(.845*.95);
     };
@@ -130,7 +171,11 @@ s=s[:a]+"""    const path=[p.pos];
       g.position.y=alto(j,d)+.046;
       const previo=j?arco(ang,pasos[j-1].ang):0,despues=j<ultimo?arco(ang,pasos[j+1].ang):0;
       g.rotation.y=ang+.5*(previo*tope(1-d/1.35)+despues*tope(1-(l-d)/1.35));
+      // El apoyo delantero se anticipa a la subida sin cambiar de golpe en un vértice.
       const dh=alto(j,d+2.375)-g.position.y;
+      U.pl.userData.curva=Math.sin(g.rotation.y-ang);
+      g.rotation.z=.021*U.pl.userData.curva;
+      U.pl.rotation.z=-g.rotation.z;
       g.rotation.x=-Math.atan2(dh,2.375)*.36;
       U.pl.rotation.x=-g.rotation.x;
       U.pl.position.y=(dh+2.375*Math.sin(g.rotation.x))/.95;
@@ -154,11 +199,14 @@ s=s[:a]+"""    const path=[p.pos];
       await st.tween(960,(_,t)=>{
         const k=ease(Math.min(1,t/.84)),u=tope((t-.26)/.74);
         g.position.lerpVectors(desde,llegada,k);
-        g.position.y+=.11*Math.sin(k*Math.PI);
+        const sx=Math.sin(R.ry+lados*k)*.684,sz=Math.cos(R.ry+lados*k)*.684;
+        const iz=piso(g.position.x-sz,g.position.z+sx),de=piso(g.position.x+sz,g.position.z-sx);
+        const peso=tope(k*7)*tope((1-k)*7);
+        g.position.y+=peso*Math.max(0,Math.min(.42,Math.max(iz,de)+.043-g.position.y));
         g.rotation.set(inclina*k,R.ry+lados*k,R.inclinacion*(1-k),'YXZ');
         U.pl.rotation.z=-g.rotation.z;U.pl.rotation.x=-g.rotation.x;
         U.pl.position.y=lerp(R.pie,pie,k);
-        correr((k-anterior)*dist);anterior=k;
+        correr((k-anterior)*dist,.83*Math.sin(Math.PI*Math.min(1,t/.84)));anterior=k;
         U0.pasajeroTV=tope((u-.62)/.38);
         o.position.lerpVectors(original,sentar(),u);o.position.y+=Math.sin(u*Math.PI)*(cerca?.45:1.15);
         o.rotation.y=dir0+arco(dir0,g.rotation.y)*u;
@@ -167,17 +215,25 @@ s=s[:a]+"""    const path=[p.pos];
         if(st.dead||G._fz()!==S)return;
         const {a,b,l}=pasos[j];
         let anterior=0;
-        const tiempo=Math.min(1300,Math.max(735,178*Math.hypot(l,b.y-a.y)));
+        const tiempo=Math.min(1440,Math.max(792,191*Math.hypot(l,b.y-a.y)));
         await st.tween(tiempo,t=>{
-          const q=j===0&&t<.35?t*t/.35*(2-t/.35):
-            j===ultimo-1&&t>.65?1-(1-t)**2/.35*(2-(1-t)/.35):t;
-          ubicar(j,q);correr((q-anterior)*l);anterior=q;
+          // Integrar las rampas de aceleración y frenado. Si sólo queda
+          // una casilla actúan ambas, sin discontinuidades entre ellas.
+          const a=j===0?.26:0,baja=j===ultimo-1?.31:0,escala=1-(a+baja)/2;
+          const q=t<a?t*t/(2*a*escala):t>1-baja?1-(1-t)**2/(2*baja*escala):(t-a*.5)/escala;
+          const ritmo=Math.min(a?t/a:1,baja?(1-t)/baja:1)*l*186/(tiempo*escala);
+          ubicar(j,q);correr((q-anterior)*l,ritmo);anterior=q;
           o.position.copy(sentar());o.rotation.y=g.rotation.y;
-          if(!cerca)o.rotation.x=.032*Math.sin(ph*1.4);
+          if(!cerca){
+            const peso=Math.min(1,ritmo);
+            o.rotation.x=g.rotation.x*.62+.017*Math.sin(2*ph-.76)*peso+
+              (a&&t<a?-.044*Math.sin(Math.PI*t/a):baja&&t>1-baja?.059*Math.sin(Math.PI*(1-t)/baja):0);
+            o.position.y+=.012*peso*(1-Math.cos(2*ph-.43));
+          }
           foco.copy(g.position);foco.y+=.72;
           st.look(foco,8.75,5.66);
         },t=>t);
-        tone(800+j*55,0,.08,'triangle',.048);noise(0,.12,.042,900);
+        if(j<ultimo-1)tone(720+j*48,0,.068,'triangle',.019);
         if(st.dead||G._fz()!==S)return;
         p.hist.push(p.pos);p.pos=path[j+1];p.sx.steps++;
       }
@@ -189,7 +245,7 @@ s=s[:a]+"""    const path=[p.pos];
       let distancia=0;
       const sale=t=>{
         const d=pasos[ultimo].l*t;
-        ubicar(ultimo,t);correr(d-distancia);distancia=d;
+        ubicar(ultimo,t);correr(d-distancia,tope(t/.28));distancia=d;
       };
       await st.tween(640,t=>{
         U0.pasajeroTV=1-tope(t*3);
@@ -202,11 +258,13 @@ s=s[:a]+"""    const path=[p.pos];
       A.placeAll();A.focus(i);A.act(o,'cheer',1.36);
       // Un barrido breve al final del recorrido. Ninguna malla se encoge
       // ni cambia de material. Restaurar la parada bajo la cortina.
-      await st.tween(520,t=>sale(.38+.6175*t),t=>t);
+      await st.tween(520,t=>{sale(.38+.6175*t);if(t>.64)madera(tope((1-t)/.36));},t=>t);
+      madera(0,true);
       if(!st.dead&&G._fz()===S&&window.KCINE&&!window.KCINE.off()&&!cerca){
         await window.KCINE.wipe(()=>{g.visible=false;},'viento');
       }
     }finally{
+      madera(0,true);U.pl.userData.curva=0;
       U0.noFace=mira;U0.hold=retener;delete U0.pasajeroTV;
       o.rotation.x=0;g.position.copy(R.home);g.rotation.set(0,R.ry,R.inclinacion,'YXZ');
       U.pl.rotation.set(0,0,-R.inclinacion);U.pl.position.y=R.pie;

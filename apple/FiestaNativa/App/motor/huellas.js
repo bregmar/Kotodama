@@ -218,7 +218,7 @@ function iniciarRastro(s,T){
   const g=new T.Group(),mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.84,depthWrite:false});
   mat.forceSinglePass=true;g.name='Viaje · reflejos';s.board.add(g);
   const obj=new T.Object3D(),total=36;
-  let cabeza=0,ultimo=null,desde=0,px=0,pz=0,dormido=true;
+  let cabeza=0,ultimo=null,desde=0,px=0,py=0,pz=0,acum=0,dormido=true;
   const tipos=new Map(),lotes=[];
   const slots=Array.from({length:total},()=>({vida:0}));
   function lote(nombre,arte,alpha=.84){
@@ -237,6 +237,7 @@ function iniciarRastro(s,T){
     geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(idx);
     const m=mat.clone();m.forceSinglePass=true;m.opacity=alpha;
     const mesh=new T.InstancedMesh(geo,m,total);
+    mesh.instanceColor=new mesh.instanceMatrix.constructor(new Float32Array(total*4),4);
     mesh.count=0;mesh.name='Huella · '+nombre;mesh.frustumCulled=false;mesh.visible=false;
     mesh.renderOrder=lotes.length+6;
     g.add(mesh);lotes.push(mesh);return mesh;
@@ -309,16 +310,35 @@ function iniciarRastro(s,T){
         const x=(u-.5)*(k?.37:.29),z=(v-.5)*.087*(1-Math.abs(u-.5)*2);
         return [.42+(k?x:z),.1+(k?z:x),l,.028];});
     },.94);
-    tipos.set(id,{tipo,trazo,luz,id,
+    tipos.set(id,{tipo,trazo,luz,id,tono:m,claro:l,
       viento:tipo==='hoja'||tipo==='flor'||tipo==='papel'||tipo==='pluma',
       fuerza:G.FZ_LATIDOS?.andares?.[id]?.[4]||.6});
   }
   for(const p of s.pl){const id=p.c?.pj;if(firmas[id])crear(id);}
-  mat.dispose();
-  function poner(mesh,x,y,z,r,ang,h){
-    obj.position.set(x,y,z);obj.rotation.set(0,ang,0);obj.scale.set(r,r,r*h);obj.updateMatrix();
-    mesh.setMatrixAt(mesh.count++,obj.matrix);
+  // Una única cinta para todos los viajeros. Cuatro franjas con el borde
+  // desvanecido en el propio vértice y dos extremos que se solapan.
+  const puente=lote('hilo',()=>{},.76),cinta=puente.geometry;
+  const pos=[],col=[],ix=[];
+  for(let i=0;i<=6;i++)for(let j=0;j<=4;j++){
+    const x=j-2,t=i/6,k=pos.length/3;
+    pos.push(x*.5,.02*Math.cos(x),t-.5);
+    col.push(1,1,1,(x===0?1:Math.abs(x)===1?.31:0)*(i===0||i===6?0:1));
+    if(i&&j)ix.push(k-6,k-5,k-1,k-5,k,k-1);
   }
+  cinta.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  cinta.setAttribute('color',new T.Float32BufferAttribute(col,4));cinta.setIndex(ix);
+  mat.dispose();
+  function poner(mesh,x,y,z,r,ang,h,alpha,color,eleva=0,alabeo=0){
+    if(alpha<=.002||mesh.count>=total)return;
+    obj.position.set(x,y,z);obj.rotation.set(eleva,ang,alabeo,'YXZ');
+    obj.scale.set(r,r,h);obj.updateMatrix();
+    const i=mesh.count++,a=mesh.instanceColor.array,k=i*4;
+    a[k]=color?color.r:1;a[k+1]=color?color.g:1;a[k+2]=color?color.b:1;
+    a[k+3]=Math.min(1,alpha);
+    mesh.setMatrixAt(i,obj.matrix);
+  }
+  const suave=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+  let cabezaViva=null;
   s.st.upd.push((_,dt)=>{
     if(dormido)return;
     const oculto=s.st.ahorro||s.st.rescate||s.st.neo||s.st.s!==s.board;
@@ -329,39 +349,60 @@ function iniciarRastro(s,T){
       q.vida-=dt;
       if(q.vida<=0||oculto)continue;
       dormido=false;
-      const u=1-q.vida/q.dur,w=q.art.tipo==='agua',a=q.ang;
-      const tam=q.tam*Math.min(1,.34+u*10,q.vida*(w?1.21:3.1));
-      const y=q.y+.016*(q.n%3);
-      const art=q.art,rayo=art.id==='raijin',viento=art.viento,lado=q.n%2?1:-1;
-      // El agua permanece en el suelo. Hojas y plumas giran en una corriente
-      // lateral que se apaga antes de desaparecer. No se crean emisores.
-      const ala=viento?Math.sin(Math.PI*u):0;
-      const deriva=ala*lado*art.fuerza*.44;
+      const edad=q.dur-q.vida,u=edad/q.dur,art=q.art,w=art.tipo==='agua',a=q.ang;
+      const rayo=art.id==='raijin',viento=art.viento,lado=q.n%2?1:-1;
+      const nacer=suave(edad/(w?.17:.115)),disolver=(1-suave((u-.13)/.86))*(1-suave((cabeza-q.n-total+9)/8));
+      const tam=q.tam*(.15+.85*nacer)*(1-.23*u*u);
+      const y=q.y+.008*(q.n%3),aire=viento||art.tipo==='llama'||art.tipo==='escama';
+      const ala=aire?Math.sin(Math.PI*suave(u*1.44)):0;
+      const deriva=ala*lado*art.fuerza*.32,origen=1-suave(edad/.36);
       const x=q.x+deriva*q.cos,z=q.z-deriva*q.sen;
-      const pulso=w?.88+.17*(1-Math.exp(-8*u)):1;
-      poner(art.trazo,x,y+ala*.21,z,tam*pulso,a+lado*ala*.88,w?1.22-.16*u:1);
-      const t=rayo?Math.min(1,u*2.8):w?(u*3)%1:u;
-      if(t<.98){
-        const largo=rayo?.26*(1+Math.sin(41*t)):w?0:art.fuerza*t*.36;
-        const eco=w?.11+1.17*t:rayo?.44+.41*Math.cos(26*t):.29+.61*Math.sin(Math.PI*t);
-        poner(art.luz,x+q.cos*lado*largo,y+.023+(w?0:t*(viento?.74:.39)),z-q.sen*lado*largo,
-          tam*eco*Math.min(1,(1-t)*6),a+lado*t*(w?.38:2.1),w?.9:1);
-      }
+      const pulso=w?.91+.41*suave(u*3):1;
+      const superficie=y+ala*.25+q.altura*origen;
+      poner(art.trazo,x,superficie,z,tam*pulso,a+lado*ala*.93,tam*pulso*(w?1.14:1),nacer*disolver,null,ala*.54,ala*lado*.66);
+      const t=suave(edad/(rayo?.48:w?1.62:1.05));
+      const largo=rayo?.19*Math.sin(edad*38):w?0:art.fuerza*t*.35;
+      const eco=w?.19+1.05*t:rayo?.66+.24*Math.cos(edad*34):.33+.41*Math.sin(Math.PI*t);
+      poner(art.luz,x+q.cos*lado*largo,superficie+.023+(w?0:t*(viento?.55:.24)),z-q.sen*lado*largo,
+        tam*eco,a+lado*t*(w?.38:2.1),tam*eco,nacer*disolver*(1-t));
+      // La punta se pega al actor entre muestras. Cortar al teletransportar,
+      // cambiar de viajero o llegar a otra escena, nunca barrer todo el mapa.
+      const fade=1-suave(edad/(w?1.16:rayo?.51:.72));
+      if(!q.unido||fade<=0)continue;
+      const fin=q===cabezaViva,dx=(fin?px:q.bx)-q.ax,dz=(fin?pz:q.bz)-q.az;
+      const dy=(fin?py:q.by)-q.ay,d=Math.hypot(dx,dz);
+      if(d<.006)continue;
+      const ancho=(w?.41:rayo?.11:aire?.135:.092)*(.54+.46*fade);
+      poner(puente,q.ax+dx*.5,q.ay+dy*.5+.015+q.altura*origen,q.az+dz*.5,
+        ancho,Math.atan2(dx,dz),Math.hypot(d,dy)*1.34,fade*(w?.48:rayo?.9:aire?.55:.34),
+        rayo||aire?art.claro:art.tono,-Math.atan2(dy,d));
     }
-    for(const mesh of lotes){mesh.visible=mesh.count>0;if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;}
-    if(oculto||dormido){ultimo=null;for(const q of slots)q.vida=0;}
+    for(const mesh of lotes){
+      mesh.visible=mesh.count>0;
+      if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
+    }
+    if(oculto||dormido){ultimo=null;cabezaViva=null;for(const q of slots)q.vida=0;}
   });
-  return (id,x,y,z,ang)=>{
+  return (id,x,y,z,ang,altura)=>{
     const art=tipos.get(id);if(!art)return;
     const w=art.tipo==='agua',d=Math.hypot(x-px,z-pz);
-    if(ultimo===id&&desde<.21&&d<(w?.63:1.01))return;
-    dormido=false;ultimo=id;desde=0;px=x;pz=z;
+    const unir=ultimo===id&&d<1.85&&Math.abs(y-py)<.86&&desde<.26;
+    if(unir&&d<.002)return;
+    if(unir&&cabezaViva&&cabezaViva.vida>0&&acum+d<(w?.49:.60)&&desde<.13){
+      px=x;py=y;pz=z;acum+=d;
+      cabezaViva.bx=x;cabezaViva.by=y;cabezaViva.bz=z;
+      return;
+    }
     const q=slots[cabeza++%total],n=cabeza,lado=n%2?1:-1;
-    const dx=w?.14:.19;
-    q.art=art;q.n=n;q.tam=w?.73+.12*Math.sin(n*2.4):id==='zumian'?.81:.58;
-    q.x=x+lado*dx*Math.cos(ang);q.z=z-lado*dx*Math.sin(ang);q.y=y+.023;
-    q.sen=Math.sin(ang);q.cos=Math.cos(ang);q.ang=ang+(w?.73*Math.sin(n*2.45):lado*.21);
-    q.vida=q.dur=w?4.5:id==='raijin'?2.4:1.73;
+    q.ax=px;q.ay=py;q.az=pz;q.bx=x;q.by=y;q.bz=z;q.unido=unir;
+    dormido=false;ultimo=id;desde=0;px=x;py=y;pz=z;acum=0;cabezaViva=q;
+    const dx=w?.08:.135;
+    q.art=art;q.n=n;q.tam=w?.64+.08*Math.sin(n*2.4):id==='zumian'?.57:.415;
+    q.sen=Math.sin(ang);q.cos=Math.cos(ang);
+    q.x=x+lado*dx*q.cos;q.z=z-lado*dx*q.sen;q.y=y+.031;
+    q.altura=w?0:Math.min(.58,Math.max(.022,(altura||0)*.51+(art.viento?.23:0)));
+    q.ang=ang+(w?.43*Math.sin(n*2.45):lado*.18);
+    q.vida=q.dur=w?4.5:id==='raijin'?1.61:1.66;
   };
 }
 function prepararViaje(s){
@@ -377,7 +418,7 @@ function trazar(s,i,o,altura){
   const fn=rastros.get(s.board);
   if(!fn)return;
   const v=o.position;
-  fn(id,v.x,v.y-altura,v.z,o.rotation.y);
+  fn(id,v.x,v.y-altura,v.z,o.rotation.y,altura);
 }
 
 G.FZ_HUELLAS={prepararViaje,trazar,aplauso,texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};

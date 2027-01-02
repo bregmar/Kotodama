@@ -97,7 +97,7 @@ function guiar({guia:D,H},q,a,b){
   if(d<2.65){D.g.visible=false;return;}
   const ux=dx/d,uz=dz/d,rumbo=Math.atan2(dx,dz);
   const avance=Math.min(2,Math.max(0,(t-.32)*2.22));
-  const ciclo=avance%1,aire=Math.sin(Math.PI*ciclo)**2;
+  const ciclo=avance%1,aire=salto(ciclo);
   const paso=(Math.floor(avance)+suave(ciclo))*.5;
   // Las linternas de Kasuga están a 1,85 del eje. Dejar libre también
   // la primera casilla. Sólo importa la pendiente del tramo que pisa.
@@ -106,7 +106,7 @@ function guiar({guia:D,H},q,a,b){
   const x=a.x+ux*dist+uz*orilla,z=a.z+uz*dist-ux*orilla,y=H(x,z);
   if(!Number.isFinite(y)||Math.abs(y-a.y)>.57){D.g.visible=false;return;}
   D.g.visible=true;
-  const saludo=suave((t-1.52)/.46)-suave((t-2.14)/.58);
+  const saludo=suave((t-1.84)/.46)-suave((t-2.46)/.58);
   const respira=Math.sin(2.65*t);
   patas(D,ciclo);
   const pata=D.u.cvPaso.value;
@@ -114,10 +114,10 @@ function guiar({guia:D,H},q,a,b){
   pata[2]=.125*aire+.14*atiende+.056*Math.sin(3.8*t);
   pata[3]=-.096*aire-.12*atiende-.076*Math.sin(4.12*t-.62);
   D.g.position.set(x,y+.23*aire,z);
-  const vuelta=suave((t-.85)/.64);
-  D.g.rotation.set(-.115*Math.sin(tau*ciclo),rumbo-(q.lado||1)*2.52*vuelta,.075*Math.sin(Math.PI*vuelta),'YXZ');
+  const vuelta=suave((t-1.23)/.61);
+  D.g.rotation.set(cabeceo(ciclo),rumbo-(q.lado||1)*2.52*vuelta,.075*Math.sin(Math.PI*vuelta),'YXZ');
   const sc=D.s*suave(t/.28);
-  D.g.scale.set(sc,sc*(1+.011*respira-.033*saludo),sc);
+  D.g.scale.set(sc,sc*(1+.011*respira-.033*saludo-.059*apoyo(ciclo)),sc);
   D.u.uBow.value=.54*saludo-.12*aire+.047*respira;
   D.u.uYaw.value=-(q.lado||1)*.44*suave((t-.71)/.5)+.12*Math.sin(t*1.59);
   D.u.uTilt.value=.13*Math.sin(2*t)*suave((t-1.3)/.55);
@@ -125,11 +125,20 @@ function guiar({guia:D,H},q,a,b){
 }
 // Al despegar recoge las manos, extiende los corvejones y recoge las
 // patas de atrás al abrir las delanteras. Cero exacto al tocar suelo.
+function salto(k){
+  const u=Math.min(1,Math.max(0,(k-.14)/.67));
+  const arco=4*u*(1-u);
+  return arco*suave(arco*4);
+}
+function apoyo(k){return suave(k/.085)-suave((k-.085)/.115)+suave((k-.77)/.105)-suave((k-.875)/.125);}
+function cabeceo(k){return -.112*(suave((k-.046)/.25)-suave((k-.31)/.26))+
+  .103*(suave((k-.5)/.23)-suave((k-.79)/.21));}
 function patas(d,k){
   const p=d.u.cvPaso.value;
-  const aire=16*k*k*(1-k)*(1-k);
-  p[0]=aire*(.49-.93*suave((k-.35)/.39));
-  p[1]=aire*(.36-.84*suave((k-.23)/.42));
+  const manos=suave((k-.025)/.235)*(1-suave((k-.685)/.135));
+  const empuje=suave((k-.118)/.17)*(1-suave((k-.788)/.205));
+  p[0]=manos*(.43-.82*suave((k-.347)/.331));
+  p[1]=empuje*(.35-.76*suave((k-.245)/.35));
 }
-G.FZ_PASEO={activo,preparar,abrir,guiar,patas};
+G.FZ_PASEO={activo,preparar,abrir,guiar,patas,salto,cabeceo};
 })(K.games);

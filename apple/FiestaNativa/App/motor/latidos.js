@@ -32,7 +32,7 @@ const lim=(x,r)=>x< -r?-r:x>r?r:x;
 // Frecuencia por distancia, apoyo, contrapeso, suspensión y eco de la estela.
 // La posición de las patas sigue perteneciendo al clip del esqueleto.
 const andares={
- neko:[7.6,.033,.049,.38,.86], kitsune:[6.9,.039,.052,.4,.79],
+ neko:[7.15,.021,.035,.29,.67], kitsune:[6.9,.039,.052,.4,.79],
  zumian:[4.2,.08,.06,.17,.99], samurai:[5.3,.045,.021,.24,.57],
  inoshishi:[7.1,.065,.04,.26,.92], monje:[4.4,.019,.014,.69,.29],
  buda:[3.5,.016,.019,.84,.23], geisha:[6.3,.027,.031,.31,.65],
@@ -49,7 +49,7 @@ function crear(g){
      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return null;
   return {p,marcha:andares[u.pj],fase:0,avance:0,empuje:0,t:0,edad:0,animo:0,lado:p[3],ciclo:0,ultimo:null,orden:0,
     proxima:p[4]*.41,curio:0,ojos:0,pupila:0,cerrar:0,
-    alto:0,giro:0,ladea:0,codo:0,palma:0,pecho:0,oreja:0,cola:0,
+    alto:0,giro:0,ladea:0,codo:0,palma:0,pecho:0,oreja:0,cola:0,raiz:0,punta:0,
     impulso:0,vertical:0,apoyo:0,viraje:0,acento:0,brillo:0};
 }
 function obtener(g){
@@ -143,7 +143,14 @@ function cuadro(g,dt,libre,paso,velocidad,viraje,vy,impedido){
   a.palma+=((manoLibre?(bien?-.15:mal?.052:-.066)*gesto+.032*fase+.012*aire:0)-a.palma)*v;
   a.codo+=((manoLibre?(bien?.23:mal?.069:.103)*gesto+.024*brinco+.018*aire:0)-a.codo)*(1-Math.exp(-dt*9));
   a.oreja+=((reserva?0:eco*((mal?-.26:.19)*gesto+.19*miro-.128*brinco+rebote*(.147*carga-.09*a.empuje)))-a.oreja)*k;
-  a.cola+=((reserva?0:eco*(.41*brinco+.32*niega-.095*a.viraje+.17*miro+rebote*(.37*arrastre-.16*a.empuje+.072*aire))) -a.cola)*(1-Math.exp(-dt*7));
+  // La base acompaña el giro de la cadera. La punta sigue por inercia.
+  const tCola=a.t*cad+mano,curiosidad=libre&&!animo&&!paso?
+    .17*Math.sin(7*tCola)*Math.max(0,Math.sin(1.45*tCola))**6:0;
+  const objetivo=reserva?0:eco*(.37*brinco+.24*niega-.106*a.viraje+.14*miro+
+    rebote*(.36*arrastre-.135*a.empuje+.067*aire)+curiosidad);
+  a.raiz+=(objetivo-a.raiz)*(1-Math.exp(-dt*14));
+  a.punta+=(a.raiz-a.punta)*(1-Math.exp(-dt*(reserva?12:6)));
+  a.cola=.32*a.raiz+.68*a.punta;
   if(t>1.65)a.animo=0;
   return a;
 }

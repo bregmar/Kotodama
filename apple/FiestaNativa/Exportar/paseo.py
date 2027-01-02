@@ -304,7 +304,7 @@ float cvFront(vec3 p){return 1.-smoothstep(.005,.16,p.x-.52*p.z);}
 mat3 cvPatas(vec3 p){
   float w=1.-smoothstep(.13,.305,p.y);
   float ang=w*mix(cvPaso.y,cvPaso.x,cvFront(p));
-  return cvRZ(ang*.86)*cvRX(-ang*.51);
+  return cvRZ(ang*.86)*cvRX(ang*.51);
 }
 mat3 cvOrejas(vec3 p){
   float w=smoothstep(.696,.85,p.y);
@@ -319,8 +319,131 @@ mat3 cvOrejas(vec3 p){
     const pie=D.u.cvPaso.value;
     pie[2]=.052*Math.sin(t*3.22+D.ph)+.13*Math.max(0,Math.cos(t*1.73+D.ph))**9;
     pie[3]=-.043*Math.sin(t*3.11+D.ph)-.12*Math.max(0,Math.cos(t*1.73+D.ph-.46))**8;'''),
+    ('lerp(yA, to.y, k) + Math.sin(k * Math.PI) * h','lerp(yA, to.y, ease(k)) + G.FZ_PASEO.salto(k)*h'),
     ('D.g.rotation.x=-.175*Math.sin(2*Math.PI*k);',
-     '''D.g.rotation.x=-.175*Math.sin(2*Math.PI*k);
+     '''D.g.rotation.x=G.FZ_PASEO.cabeceo(k);
     G.FZ_PASEO?.patas(D,k);'''),
     ('}).then(() => { D.g.rotation.x = 0; }); };',
      '}).then(() => { D.g.rotation.x = 0; G.FZ_PASEO?.patas(D,0); }); };'))
+
+# La trama de pelo conserva el color base incluso a contraluz.
+editar('fiesta-look',
+    ("kind === 3 ? '.57' : '.72'", "kind === 3 ? '.37' : '.72'"),
+    ('felpa*(.14+.16*plumon)', 'felpa*(.082+.109*plumon)'),
+    ('felpa*(.06+.20*(1.-raiz))+.26*halo','felpa*(.045+.13*(1.-raiz))+.072*halo'),
+    ('uRim*.12*felpa','uRim*.071*felpa'),
+    ("kind === 3 ? '.66' : '.75'", "kind === 3 ? '.59' : '.75'"))
+editar('fiesta-zancada',
+    ('return .069*Math.sin(impulso*Math.PI)**2+.014*Math.sin(2*t*Math.PI)**2;',
+     'return .025*Math.sin(impulso*Math.PI)**2+.007*Math.sin(2*t*Math.PI)**2;'))
+
+# El ritmo se actualiza sobre el clip activo. Reiniciarlo cortaría la zancada.
+editar('fiesta',
+    antes('    blendStep(dt);', '''    if(g.userData.tiroTV!=null && cur===acts.run && cur)
+      cur.timeScale+=(g.userData.tiroTV-cur.timeScale)*(1-Math.exp(-dt*15));
+'''))
+editar('fiesta-gente',
+    ('const w = k > 0 ? \'run\' : \'idle\';', '''const w = k > .01 ? 'run' : 'idle';
+    m.userData.tiroTV=w==='run'?.54+.69*k:null;
+    m.userData.noFace=true;U.tiro=k;'''),
+    ("w === 'run' ? 1.25 : 1", "w === 'run' ? m.userData.tiroTV : 1"),
+    ('const moving = U.st === \'run\';', '''const moving = U.st === 'run';
+      const peso=(U.tiro||0);
+      m.rotation.x+=(.098*peso-m.rotation.x)*(1-Math.exp(-dt*10));
+      m.rotation.z+=(-.038*(U.curva||0)*peso-m.rotation.z)*(1-Math.exp(-dt*9));'''))
+
+# Cada compra tiene su propia fecha, incluso tras guardar y reabrir.
+# Sin compra no se inicia ni la escena ni el seguimiento de esa mascota.
+editar('fiesta-cuentos',
+    despues('function especie(p,e){','\n  if(e.abre)return e.comida;'),
+    ('const sale=s=>Math.min(6,s.rounds-1);','const sale=(s,e)=>e?.abre||Math.min(6,s.rounds-1);'),
+    ('const cupo=s=>s.rounds>=15?2:1;', '''const cupo=(s,e)=>e?.abre?2:s.rounds>=15?2:1;
+const descanso=e=>e.abre?2:6;'''),
+    ('const reglaTV=s=>cupo(s)===1?', """const reglaTV=(s,e)=>e?.abre?textoTV(
+    'Hasta dos ayudas. Descansa una ronda entre ellas.',
+    'Up to two boosts. Your buddy rests one round between boosts.'):cupo(s)===1?"""),
+    ("+reglaTV(s)+'</small>'","+reglaTV(s,grupo[0])+'</small>'"),
+    ('const regla=reglaTV(s);','const regla=reglaTV(s,jugadores[0]);'),
+    (('async function nido(A,c){','function cuna(A,jugadores,regla){'),'''function disponible(s,i){
+  return activo(s)&&vivo(s)&&!!s.pl[i]&&s.round<s.rounds&&
+    !camada(s.mec.cuentos).some(e=>e.i===i);
+}
+function comprar(s,i,k){
+  if(!Number.isInteger(k)||k<0||k>2||!disponible(s,i))return false;
+  const p=s.pl[i];
+  if(!(p.f>=1))return false;
+  const c=s.mec.cuentos||={dias:agenda(s.rounds,s.bi,s.mec.feria?.agenda)};
+  const e={i,comida:k,tipo:k,fase:0,solo:false,abre:s.round+1};
+  c.remota=s.pl.some(j=>j.dev!=null);
+  if(c.nido)(c.otros||=[]).push(e);
+  else{c.nido=e;c.otros=[];}
+  p.f--;p.sx.spent=(p.sx.spent||0)+1;
+  montar(s,i);
+  return true;
+}
+async function tienda(s,i){
+  const T=textoTV;
+  const variedades=[T('Coral','Coral'),T('Turquesa','Turquoise'),T('Ámbar','Amber')];
+  while(disponible(s,i)){
+    const hasta=s.round+3<=s.rounds?T('Hasta dos ayudas. Descansa una ronda entre ellas.',
+      'Up to two boosts. One round of rest between boosts.'):T('Queda tiempo para una ayuda.','Time for one boost.');
+    const elegir=await new Promise(res=>{
+      const o=G.FZK.ovl('<div class="nidoCompra"><h2>'+T('Elige un huevo','Choose an egg')+
+        '</h2><p>'+T('1 moneda · Nace en la ronda ','1 coin · Hatches in round ')+(s.round+1)+'</p>'+
+        nombres.map((n,k)=>'<button class="btn criaTV" style="left:'+(38+k*349)+'px;border-color:'+color[k]+'" data-cria="'+k+'">'+
+          retrato(k,true)+'<b>'+n+' · '+variedades[k]+'</b><span>'+donTV(k)+'</span></button>').join('')+
+        '<div>'+hasta+'</div><button id="out" class="btn ghost">'+T('Volver a la tienda','Back to shop')+'</button></div>','fz-encuentro');
+      const salir=k=>{o.remove();res(k);};
+      o.querySelector('#out').onclick=()=>salir(-1);
+      o.querySelectorAll('[data-cria]').forEach(b=>b.onclick=()=>salir(+b.dataset.cria));
+    });
+    if(elegir<0||!disponible(s,i))return false;
+    const si=await new Promise(res=>{
+      const o=G.FZK.ovl('<div class="modal center fz-ask confirmaHuevo">'+retrato(elegir,true)+
+        '<h3>'+nombres[elegir]+' · '+T('1 moneda','1 coin')+'</h3><p>'+donTV(elegir)+'</p>'+
+        '<button id="no" class="btn ghost">'+T('Volver','Back')+'</button> <button id="yes" class="btn">'+
+        T('Comprar','Buy')+'</button></div>','fz-encuentro');
+      const salir=k=>{o.remove();res(k);};
+      o.querySelector('#no').onclick=()=>salir(false);
+      o.querySelector('#yes').onclick=()=>salir(true);
+    });
+    if(si)return comprar(s,i,elegir);
+  }
+  return false;
+}
+// Revelación en el mismo contexto del tablero.
+'''),
+    ('pendientes=camada(c).filter(e=>!e.solo&&e.fase!==2);','pendientes=camada(c).filter(e=>!e.solo&&e.fase!==2&&s.round>=sale(s,e));'),
+    ('  if(s.round>=sale(s)){','  {'),
+    (('  }else if(s.round>=3&&pendientes.some(e=>!e.fase)){','const energia='),'  }\n}\n'),
+    ('s.round>=sale(s)&&(e.usos||0)<cupo(s)&&(!e.ultima||s.round-e.ultima>=6)',
+     's.round<=s.rounds&&s.round>=sale(s,e)&&(e.usos||0)<cupo(s,e)&&(!e.ultima||s.round-e.ultima>=descanso(e))'),
+    ('faltan=cupo(s)-(e.usos||0);','faltan=cupo(s,e)-(e.usos||0);'),
+    ('e.ultima+6>s.rounds','e.ultima+descanso(e)>s.rounds'),
+    ('(e.ultima+6);','(e.ultima+descanso(e));'),
+    ("s.round<sale(s)?textoTV('Desde la ronda ','From round ')+sale(s)","s.round<sale(s,e)?textoTV('Desde la ronda ','From round ')+sale(s,e)"),
+    ("'Your egg hatches in round ')+sale(s)","'Your egg hatches in round ')+sale(s,e)"),
+    ('    await nido(A,c);if(!vivo(s))return;',''),
+    ('G.FZ_CUENTOS={pasoExtra,','G.FZ_CUENTOS={disponible,comprar,tienda,pasoExtra,'))
+editar('fiesta',
+    antes('  if (p.items.length >= 3 && !HJ)', '''  const huevos=G.FZ_CUENTOS?.disponible?.(S,i);
+'''),
+    ('if (p.items.length >= 3 && !HJ)', 'if (p.items.length >= 3 && !HJ && !huevos)'),
+    despues('    const L = cpuLv(i), presupuesto = G.FZ_ECONOMIA.disponible(S,p);','''
+    if(huevos&&presupuesto>=1&&Math.random()<.21&&G.FZ_CUENTOS.comprar(S,i,ri(3))){
+      sfx.coin(1);hud();
+      await banner(esc(p.name)+(window.KFJ?.en?' bought an egg':' compró un huevo'),1400);
+      return;
+    }'''),
+    ('while (p.items.length < 3 || (HJ && HJ.canBuy(S, p)))','while (p.items.length < 3 || huevos || (HJ && HJ.canBuy(S, p)))'),
+    ('<div class="fz-wallet"><span><i class="fz-coin"></i> <b>','''<div class="fz-wallet">${huevos?'<button class="btn nidoPuesto" data-it="nido" '+(p.f<1?'disabled':'')+'>'+(window.KFJ?.en?'Eggs · 1 coin':'Huevos · 1 moneda')+'</button>':''}<span><i class="fz-coin"></i> <b>'''),
+    antes("const it = r === 'hoju' ? HJ.info(S) : IT[r];",'''if(r==='nido'){
+      o.remove();
+      const partida=S,ok=await G.FZ_CUENTOS.tienda(S,i);
+      if(S!==partida||S.st.dead)return;
+      if(!ok)continue;
+      sfx.coin(1);hud();if(TN)TN.thanks();
+      await banner('<b>'+(window.KFJ?.en?'Egg purchased!':'¡Huevo comprado!')+'</b>'+G.FZ_CUENTOS.pista(S,i),2100,'gold nb');
+      return;
+    }
+    '''))
