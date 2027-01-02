@@ -75,4 +75,9 @@ for(const idioma of ['es','en']){
 localStorage.kVozLang='es';
 const vistas=new Set();for(let n=0;n<30;n++){const r=V.choose('tengu','hup',new Set());vistas.add(r.id);r.bag.last=r.take;r.bag.left=r.bag.left.filter(i=>i!==r.take);}
 assert.deepEqual([...vistas].sort(),['es/tengu/tira1','es/tengu/tira2','es/tengu/tira3']);
+// Tanuki en el premio: cada toma nueva que pide existe en los dos idiomas.
+const premio=fs.readFileSync(path.join(dir,'fiesta-premio.js'),'utf8');
+const pedidas=[...new Set([...premio.matchAll(/tv\('([a-z]+\d)'\)/g)].map(m=>m[1]))];
+assert(pedidas.length>=6,'Tanuki sin tomas nuevas en el premio');
+for(const t of pedidas)for(const c of ['voces5','voces5-es'])assert(fs.existsSync(path.join(raiz,'snd',c,'tanuki',t+'.mp3')),c+'/tanuki/'+t);
 console.log(tomas,'tomas ES/EN con boca ·',poses,'muestras ·',silencios,'con pausas internas en que la boca se cierra ·',sorteos,'sorteos sin repetir');

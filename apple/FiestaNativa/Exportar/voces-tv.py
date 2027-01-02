@@ -59,4 +59,20 @@ v("      if (!PJS.includes(k)) return false;", "      if (!PJS.includes(k) && k!
 # 5. Sin cambios artificiales de velocidad en los diálogos grabados.
 v("const base=i?1.065:1.035;", "const base=1;")
 f.write_text(t)
+
+# 6. Tanuki en el premio: sus reacciones nuevas se alternan con las de snd/tanuki-v1,
+#    sin repetir la anterior. Misma voz (cute_boy); se precargan con las demás.
+p = Path(sys.argv[1]) / 'fiesta-premio.js'; t = p.read_text()
+v("fetch(`snd/tanuki-v1/${id}.mp3`)", "fetch(id.includes('/') ? `snd/${id}.mp3` : `snd/tanuki-v1/${id}.mp3`)")
+v("  const id = (k === 'premio' || k === 'mayor') && ultimas.get(base) === base ? base + '2' : base;",
+  """  const tv = t => (lang === 'es' ? 'voces5-es' : 'voces5') + '/tanuki/' + t;
+  const banco = { premio: [base, base + '2', tv('grito1'), tv('grito2')], veamos: [base, tv('tira2'), tv('tira3')],
+    bien: [base, tv('recupera1'), tv('risa1')], mayor: [base, base + '2', tv('risa2')] }[k] || [base];
+  const libres = banco.filter(x => x !== ultimas.get(base));
+  const giro = (ultimas.get('#' + base) || 0) + 1; ultimas.set('#' + base, giro);
+  const id = libres[giro % libres.length] || base;  // sin gastar el azar del tablero""")
+v("  for (const k of ['premio', 'premio2', 'veamos', 'mayor', 'mayor2', 'bien', 'casi']) getV(lang + '-' + k, a);",
+  "  for (const k of ['premio', 'premio2', 'veamos', 'mayor', 'mayor2', 'bien', 'casi']) getV(lang + '-' + k, a);\n"
+  "  for (const k of ['grito1', 'grito2', 'tira2', 'tira3', 'recupera1', 'risa1', 'risa2']) getV((lang === 'es' ? 'voces5-es' : 'voces5') + '/tanuki/' + k, a);")
+p.write_text(t)
 print('voces5:', len(tomas), 'tomas con boca')

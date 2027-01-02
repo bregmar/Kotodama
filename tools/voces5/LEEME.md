@@ -29,7 +29,9 @@ Al cambiar una toma: `python3 tools/voces5/generar.py [--es] pj` y luego `python
 
 El sorteo no repite la toma anterior del mismo personaje cuando hay otra disponible.
 
-**Sin momento todavía:** las 9 tomas de Tanuki y del presentador ya están grabadas y con boca, pero el juego aún no tiene un instante propio para ellas (Tanuki habla en la tienda, el premio y el viaje con sus frases de `snd/tanuki-v1`). Falta decidir dónde entran.
+**Tanuki en el premio:** sus tomas nuevas se alternan con las de `snd/tanuki-v1` sin repetir la anterior: al abrir el premio (grito1-2), al revelar el resultado (tira2-3) y al ganar (recupera1, risa1-2). En esa pantalla Tanuki es un dibujo con su animación de hablar de siempre; la boca precalculada queda lista para cuando hable en 3D.
+
+**Sin momento todavía:** las 9 tomas del presentador ya están grabadas y con boca. Falta decidir dónde entran.
 
 ## Cobertura
 
