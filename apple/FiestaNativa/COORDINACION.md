@@ -1,5 +1,9 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
+## 2027-01-02 · Apple TV · Revisión conjunta de #1127 y #1128
+
+Incorporada la rama de voces de Claude hasta b36638a4f. Cambios de exportación y controles sólo de Apple TV, sin cambiar la selección de voces de la web. En la copia combinada pasaron 241 guiones, 150 583 muestras de boca de 1556 tomas, 11 856 sorteos de toma, los dos ciclos de paisaje y las pruebas de lectura, dibujos y guardado. El presentador tiene material de reserva. Comprobar en dispositivo real la salida de audio y el rendimiento sostenido. No duplicar el envío a TestFlight.
+
 ## 2027-01-02 · Apple TV · Orientación del hocico de Hakuryū
 
 La prueba de salto detectó una separación de 1,83 unidades. Ahora se recoge la órbita y se sigue la boca, se evita mover colisiones y el mismo ensayo exige menos de 1,65. Pasaron los seis grupos locales con el ajuste del dragón. El vídeo de ensayo usa el reloj de las poses y el efecto del dado, sin reproducir una partida de la tele.
@@ -19,6 +23,10 @@ Sólo tvOS, #1127. Estaciones en Ginkaku-ji y ciclo de luz y mercado en Namba Ya
 ## 2027-01-02 · Apple TV · Impulso y aleteo
 
 En #1127 cada actor usa un reparto de peso propio. Tengu mueve las plumas dorsales mediante dos huesos, con ráfagas sobre hojas y hierba. Pruebas del conductor y las ruedas en 54 combinaciones. Seis lotes con modelos reales a tres cadencias. El simulador interrumpió una sesión acelerada al reservar un búfer Metal durante Ecos. Agrupados los atributos estáticos medianos en páginas independientes de 1 MiB. Repetir el lote antes de integrar. Mantener el trabajo de voces separado.
+
+## 2027-01-02 · Apple TV · Voces propias y boca de cada toma
+
+Rama `claude/project-thread-l3n4dn`, sobre #1127. Solo tvOS; la web sigue con snd/voces4. snd/voces5 y voces5-es: risa, grito propio, tirada y remontada de los 18, Kabukimaru con voz y 31 tomas propias (ya no usa la de Samurái), Tanuki y presentador, y 34 frases sosas sustituidas. El «Ka-ka-ka» de Tengu se conserva. Exportar/voces-tv.py (después de salon.py en juego.sh) cambia la carpeta, conecta los momentos nuevos y quita las velocidades fijas de los diálogos. Exportar/diccion5.py mide la boca de las 1 556 tomas sobre el mp3 final. Detalle y cobertura en tools/voces5/LEEME.md. Pasaron revisa.sh con PruebaGuardado/voces5.cjs y salon-tv.cjs sobre voces5. Falta oír en el Apple TV físico la latencia de boca, el volumen y el ritmo, y decidir dónde habla el presentador con sus tomas nuevas. Tanuki ya usa las suyas en el premio (fiesta-premio.js exportado). Zumian regrabado más grave y caricaturesco (2-ene). Mario (2-ene 03:45 Panamá): dejarlo listo para entrar en el próximo envío a TestFlight cuando se publique lo de Codex.
 
 ## 2027-01-02 · Apple TV · Jinrikisha, nido y postales
 

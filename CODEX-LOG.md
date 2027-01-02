@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-02 · Apple TV · Revisión conjunta de #1127 y #1128
+
+Incorporada la rama de voces de Claude hasta b36638a4f. Cambios de exportación y controles sólo de Apple TV, sin cambiar la selección de voces de la web. En la copia combinada pasaron 241 guiones, 150 583 muestras de boca de 1556 tomas, 11 856 sorteos de toma, los dos ciclos de paisaje y las pruebas de lectura, dibujos y guardado. El presentador tiene material de reserva. Comprobar en dispositivo real la salida de audio y el rendimiento sostenido. No duplicar el envío a TestFlight.
+
 ## 2027-01-02 · Apple TV · Orientación del hocico de Hakuryū
 
 La prueba de salto detectó una separación de 1,83 unidades. Ahora se recoge la órbita y se sigue la boca, se evita mover colisiones y el mismo ensayo exige menos de 1,65. Pasaron los seis grupos locales con el ajuste del dragón. El vídeo de ensayo usa el reloj de las poses y el efecto del dado, sin reproducir una partida de la tele.

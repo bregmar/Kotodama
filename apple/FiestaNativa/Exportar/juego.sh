@@ -98,6 +98,7 @@ python3 apple/FiestaNativa/Exportar/salon.py "$D" || exit 1
 python3 apple/FiestaNativa/Exportar/festival.py "$D" || exit 1
 python3 apple/FiestaNativa/Exportar/relatos.py "$D" || exit 1
 python3 apple/FiestaNativa/Exportar/latidos.py "$D" || exit 1
+python3 apple/FiestaNativa/Exportar/voces-tv.py "$D" || exit 1 # voces de la tele: snd/voces5 con boca precalculada
 python3 apple/FiestaNativa/Exportar/paseo.py "$D" || exit 1
 mkdir -p "$D/modelos"; [ -f "$D/modelos/ciervo.glb" ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/modelos.js -- "$PWD" "$PWD/$D/modelos" "$PWD/$D/nav.js"
 # texturas de personajes en ASTC, que la gráfica lee sin descomprimir
@@ -138,7 +139,7 @@ swift apple/FiestaNativa/Exportar/fotos.swift img/fiesta/clips "$D/ui/img/fiesta
 find "$D/ui" -name '*.webp' -print0 | xargs -0 -P 4 -I{} bash -c 'heic "$1"' _ {}; du -sh "$D/ui"; find "$D/ui" -name '*.webp' | wc -l
 mkdir -p "$D/fonts" && cp fonts/baloo2.woff2 fonts/potta-digits.woff2 "$D/fonts/"
 # voces, música y efectos originales, con su misma carpeta (sin la música de la aventura)
-rsync -a --delete --filter='H /termino.mp3' --include='*/' --exclude='rpg-*' --exclude='j-rpg-*' --include='*.mp3' --exclude='*' --prune-empty-dirs snd/ "$D/snd/"; du -sh "$D/snd"
+rsync -a --delete --filter='H /termino.mp3' --include='*/' --exclude='rpg-*' --exclude='j-rpg-*' --exclude='/voces4/' --exclude='/voces4-es/' --include='*.mp3' --exclude='*' --prune-empty-dirs snd/ "$D/snd/"; du -sh "$D/snd"
 cp apple/FiestaNativa/Exportar/voz-tv/*.mp3 "$D/snd/" || exit 1
 cp apple/FiestaNativa/Exportar/arte/jinrikisha.mp3 "$D/snd/" || exit 1
 cat apple/FiestaNativa/Exportar/tele.css apple/FiestaNativa/Exportar/tele-menu.css apple/FiestaNativa/Exportar/elige.css apple/FiestaNativa/Exportar/apuesta.css apple/FiestaNativa/Exportar/cometa.css apple/FiestaNativa/Exportar/sorteo.css >> "$D/pagina.css"
