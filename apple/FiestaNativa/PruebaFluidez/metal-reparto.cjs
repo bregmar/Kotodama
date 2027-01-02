@@ -55,9 +55,68 @@ async function prepara(){
     return null;
   };
 }
+// Comprueba los personajes cargados por Fiesta, incluidas las variantes
+// articuladas a mano. Quitar el reloj del simulador no modifica los activos.
+function examinar(g,id){
+  const G=ctx.K.games,u=g.userData;
+  if(!G.FZ_LATIDOS.reparto[id])return;
+  const tick=u.medirPaso||u.tick;
+  assert(tick,id+' sin reloj');
+  u.viaje=G.FZ_ANIM.viaje(id);
+  u.hold=false;u.post=null;u.gaze=0;
+  const flota=!G.FZ_DESPLAZA.pie(id)&&id!=='hakuryu';
+  u.ride=flota?new ctx.THREE.Group():null;
+  const huesos=[],original=g.position.clone();
+  let alas=0,inercia=0,alza=0,cadera=0;
+  g.traverse(b=>{
+    if(b.name?.startsWith('PlumasTV'))alas++;
+    if(b.isBone)huesos.push([b,b.scale.clone()]);
+    if(id==='tengu'&&b.skeleton){
+      const {skinWeight:w,skinIndex:j}=b.geometry.attributes;
+      let izquierda=0,derecha=0;
+      for(let k=0;k<w.count;k++){
+        if(j.getW(k)<24)continue;
+        if(j.getW(k)===24)izquierda++;else derecha++;
+        assert(Math.abs(w.getX(k)+w.getY(k)+w.getZ(k)+w.getW(k)-1)<.004);
+      }
+      assert(izquierda>50&&derecha>50);
+    }
+  });
+  if(id==='tengu')assert.equal(alas,2);
+  for(const hz of [20,30,60]){
+    for(let i=0;i<hz*3;i++){
+      const t=i/hz,v=Math.max(0,Math.min(1,t*4,4*(2-t)));
+      if(t<2)u.viaje?.paso(v,t<.25?4*v*(1-v):0,t>1.75?4*v*(1-v):0,.18*Math.sin(4*t));
+      if(i===2*hz)u.viaje?.plantar();
+      const a=.85+.31*Math.sin(4*t);
+      g.rotation.y=a;g.position.x+=v*3*Math.sin(a)/hz;g.position.z+=v*3*Math.cos(a)/hz;
+      const x=g.position.x,z=g.position.z;
+      tick(1/hz);
+      assert.equal(x,g.position.x);assert.equal(z,g.position.z);
+      const l=u.latidoTV;
+      assert(l,id+' sin pulso');
+      inercia=Math.max(inercia,Math.abs(l.pecho));
+      alza=Math.max(alza,Math.abs(l.flex));
+      cadera=Math.max(cadera,Math.abs(l.cadera));
+      assert(Math.abs(l.banco)<.08&&Math.abs(l.pecho)<.26&&Math.abs(l.flex)<.10,id);
+      for(const [b,escala] of huesos){
+        assert(b.scale.distanceToSquared(escala)<1e-6,id+' escala '+b.name);
+        assert(Math.abs(b.quaternion.lengthSq()-1)<.001,id+' giro '+b.name);
+      }
+    }
+  }
+  assert(inercia>.004,id+' sin impulso');
+  if(id==='tengu'||id==='grulla'||id==='fenix')assert(alza>.04,id+' sin sustentación');
+  if(id==='zumian'||id==='inoshishi')assert(cadera>.006,id+' sin transferencia de peso');
+  console.log(id,huesos.length,'huesos · pecho, vuelo, cadera',...[inercia,alza,cadera].map(x=>x.toFixed(3)));
+  g.position.copy(original);
+}
 async function main(){
   await prepara();
-  vm.runInContext(js,ctx);
+  // Exponer el reloj ya usado por el motor sólo en este ensayo en memoria.
+  const medible=js.replace("go('idle', 0, Math.random() * 3);","g.userData.medirPaso=A.tick;go('idle', 0, .125);")
+      .replace('    let seen = 0, last = 0, run = false;', '    g.userData.medirPaso=tick;let seen = 0, last = 0, run = false;');
+  vm.runInContext(medible,ctx);
   const recorrido=fs.readFileSync(path.join(__dirname,'recorrido.js'),'utf8')
     .replace("['samurai','raijin','ryu','kitsune']",JSON.stringify(equipo))
     .replace('bi = TABLERO','bi = '+bi);
@@ -83,6 +142,7 @@ async function main(){
     });
   }
   assert.deepEqual(vistos,new Set(equipo));
+  for(const p of ctx.K.games._fz().pl)examinar(p.obj,p.c.pj);
   for(const h of programas.values())assert(biblioteca.includes('namespace s'+h+' {'),'Falta '+h);
   console.log(bi,[...vistos].join(', '),programas.size,'programas comprobados');
 }

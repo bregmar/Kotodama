@@ -90,9 +90,19 @@ cambia("if (R.busy) return; const pl = R.g.userData.pl;", """if(R.busy)return;
       const t=(x*dx+y*dy+z*dz)/(dx*dx+dy*dy+dz*dz||1);
       R.g.visible=!(t>0&&t<.94&&(x-dx*t)**2+(y-dy*t)**2+(z-dz*t)**2<1.86);
       const pl = R.g.userData.pl;""")
-# El extremo delantero bajaba en el diseño pero subía en la malla.
-cambia("sh.rotation.x = Math.PI / 2 - .2; sh.position.set(x * .45, .82, 1.6);",
-       "sh.rotation.x = Math.PI / 2 + .2; sh.position.set(x * .45, .82, 1.6);")
+# Cada vara pivota bajo el asiento, junto a su rueda. Los extremos
+# siguen las manos, incluso con el eje y el conductor a distinta altura.
+cambia('sh.rotation.x = Math.PI / 2 - .2; sh.position.set(x * .45, .82, 1.6);',
+       'sh.rotation.x = Math.PI / 2 + .2; sh.position.set(x * .365, .82, 1.6);')
+cambia('cap.position.set(x * .45, .56, 2.86); g.add(cap);',
+       """cap.position.set(x * .365, .56, 2.86); g.add(cap);
+    (g.userData.varasTV||=[]).push({sh,cap,x});""")
+cambia('bar.position.set(0, .58, 2.78); g.add(bar);',
+       'bar.position.set(0, .99, .42); g.add(bar);')
+cambia('pl.position.set(0, 0, 2.5); g.add(pl); g.userData = { W, pl, seat:',
+       """pl.position.set(0, 0, 2.5); g.add(pl);
+  pl.userData.varasTV=g.userData.varasTV;
+  g.userData = { W, pl, seat:""")
 cambia('const {p,ry,pie,inclinacion}=sitios.get(at),r=rickshaw();',"""const {p,ry,pie,inclinacion}=sitios.get(at),r=rickshaw();
       const TH=T(), sombra=new TH.MeshBasicMaterial({color:0x352040,opacity:.27,transparent:true,depthWrite:false,map:st.glow});
       const apoyo=(padre,x,y,w,h)=>{
@@ -119,7 +129,7 @@ s=s[:a]+"""    const path=[p.pos];
     const madera=rodajeTV();
     await card(A,'人力車',en?'Rickshaw ride!':'¡Jinrikisha!',
       mensaje,'#d7261e',1600,'viento');
-    if(st.dead||G._fz()!==S)return;
+    if(st.dead||G._fz()!==S){madera(0,true);return;}
     const ultimo=path.length-1;
     path.push(nextTo(S,path[ultimo]));
     const nodos=path.map(j=>tilePos(S,j)),tmp=V3(),asiento=V3(),foco=V3();
@@ -182,7 +192,7 @@ s=s[:a]+"""    const path=[p.pos];
     };
     const sentar=()=>{
       asiento.copy(U.seat);asiento.y=1.44-(U0.flyer?0:.126*(U0.h||1.35));
-      asiento.z=.145;
+      asiento.z=.235;
       g.localToWorld(asiento);return asiento;
     };
     const original=o.position.clone(),mira=U0.noFace,retener=U0.hold;
@@ -197,7 +207,9 @@ s=s[:a]+"""    const path=[p.pos];
       let anterior=0;
       // El pasajero salta antes de que el eje llegue al centro del disco.
       await st.tween(960,(_,t)=>{
-        const k=ease(Math.min(1,t/.84)),u=tope((t-.26)/.74);
+        // Primero despejar las varas. La cámara lenta conserva la misma
+        // altura sobre el bastidor aunque se reduzca el resto del balanceo.
+        const k=ease(Math.min(1,t/.86)),u=tope((t-.08)/.92);
         g.position.lerpVectors(desde,llegada,k);
         const sx=Math.sin(R.ry+lados*k)*.684,sz=Math.cos(R.ry+lados*k)*.684;
         const iz=piso(g.position.x-sz,g.position.z+sx),de=piso(g.position.x+sz,g.position.z-sx);
@@ -208,7 +220,9 @@ s=s[:a]+"""    const path=[p.pos];
         U.pl.position.y=lerp(R.pie,pie,k);
         correr((k-anterior)*dist,.83*Math.sin(Math.PI*Math.min(1,t/.84)));anterior=k;
         U0.pasajeroTV=tope((u-.62)/.38);
-        o.position.lerpVectors(original,sentar(),u);o.position.y+=Math.sin(u*Math.PI)*(cerca?.45:1.15);
+        o.position.lerpVectors(original,sentar(),tope((u-.33)/.67));
+        const vuelo=tope((t-.08)/.34)*(1-tope((t-.51)/.47));
+        o.position.y=lerp(original.y,asiento.y,u)+vuelo*(cerca?1.35:1.60);
         o.rotation.y=dir0+arco(dir0,g.rotation.y)*u;
       },t=>t);
       for(let j=0;j<ultimo;j++){
@@ -241,24 +255,29 @@ s=s[:a]+"""    const path=[p.pos];
       const fin=nodos[ultimo].clone();fin.y+=.3;
       const salto=o.position.clone(),ry=g.rotation.y,apoyo=o.rotation.x;
       await A.sleep(190);
+      if(st.dead||G._fz()!==S)return;
       // El carro sale de debajo del salto y se aleja en la misma dirección.
       let distancia=0;
       const sale=t=>{
         const d=pasos[ultimo].l*t;
-        ubicar(ultimo,t);correr(d-distancia,tope(t/.28));distancia=d;
+        ubicar(ultimo,t);correr(d-distancia,tope(t/.22)*(1-tope((t-.82)/.18)));distancia=d;
       };
       await st.tween(640,t=>{
         U0.pasajeroTV=1-tope(t*3);
-        o.position.lerpVectors(salto,fin,ease(t));o.position.y+=Math.sin(t*Math.PI)*(cerca?.33:.95);
+        o.position.lerpVectors(salto,fin,tope((t-.48)/.52));
+        o.position.y+=Math.sin(Math.PI*tope(t))*(cerca?.47:.81);
+        // Salir por el lado libre y volver al centro al pasar la rueda.
+        const costado=tope(t/.42)*(1-tope((t-.56)/.44))*.91;
+        o.position.x+=Math.cos(ry)*costado;o.position.z-=Math.sin(ry)*costado;
         o.rotation.y=ry+arco(ry,0)*ease(t);o.rotation.x=apoyo*(1-t);
-        sale(.38*t*t);
+        sale(.47*t*t);
       },t=>t);
       if(st.dead||G._fz()!==S)return;
       delete U0.pasajeroTV;
       A.placeAll();A.focus(i);A.act(o,'cheer',1.36);
       // Un barrido breve al final del recorrido. Ninguna malla se encoge
       // ni cambia de material. Restaurar la parada bajo la cortina.
-      await st.tween(520,t=>{sale(.38+.6175*t);if(t>.64)madera(tope((1-t)/.36));},t=>t);
+      await st.tween(520,t=>{sale(.47+.5275*t*(1.448-.448*t));},t=>t);
       madera(0,true);
       if(!st.dead&&G._fz()===S&&window.KCINE&&!window.KCINE.off()&&!cerca){
         await window.KCINE.wipe(()=>{g.visible=false;},'viento');

@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2027-01-02 · Apple TV · Impulso y aleteo
+
+En #1127 cada actor usa un reparto de peso propio. Tengu mueve las plumas dorsales mediante dos huesos, con ráfagas sobre hojas y hierba. Pruebas del conductor y las ruedas en 54 combinaciones. Seis lotes con modelos reales a tres cadencias. El simulador interrumpió una sesión acelerada al reservar un búfer Metal durante Ecos. Agrupados los atributos estáticos medianos en páginas independientes de 1 MiB. Repetir el lote antes de integrar. Mantener el trabajo de voces separado.
+
 ## 2027-01-02 · Apple TV · Jinrikisha, nido y postales
 
 Solo tvOS en #1127. El conductor adapta su clip sin reiniciarlo y la rodadura sigue la marcha. El efecto original sintético de madera de Exportar/arte/jinrikisha.mp3 se creó con Sound para este cambio, se filtró y se exportó a mono. No cambia el banco de voces. Los huevos ya no se entregan al empezar. Tanuki vende uno por viajero, por una moneda, con apertura en la ronda siguiente y dos ayudas separadas por una ronda de descanso. Se conserva la fecha y energía de partidas anteriores. Postales prepara los grises en el Mac. La campaña decide el orden y desbloqueo.

@@ -43,11 +43,36 @@ const andares={
  raijin:[4.9,.066,.061,.62,.94], kodama:[6.6,.053,.047,.65,.63],
  kabukimaru:[5.7,.064,.06,.36,.87]
 };
+// Salida, marcha, inclinación lateral, frecuencia angular del vuelo,
+// recorrido de un semialeteo, altura relativa y fuerza del aire al pasar.
+// La cadera se apoya en el pie que carga el peso, no en un segundo reloj.
+const estilo={
+ neko:       [.119,-.024,.031, 0,0,0,.39],
+ kitsune:    [.163,.012,.038, 5.45,0,.028,.57],
+ zumian:     [.185,-.063,.079,0,0,0,.97],
+ samurai:    [.158,-.019,.024,0,0,0,.47],
+ inoshishi:  [.181,-.038,.061,0,0,0,.81],
+ monje:      [.069,-.015,.022,3.57,0,.017,.29],
+ buda:       [.085,-.026,.049,0,0,0,.34],
+ geisha:     [.082,-.017,.032,0,0,0,.52],
+ tengu:      [.157,.041,.061,10.85,.37,.085,1],
+ kappa:      [.135,-.042,.063,5.23,0,.021,.83],
+ komaa:      [.163,-.024,.041,0,0,0,.71],
+ komaun:     [.127,-.031,.046,0,0,0,.54],
+ ryu:        [.138,.021,.05,4.42,0,.027,.95],
+ hakuryu:    [.093,.017,.044,3.83,0,.045,.77],
+ fenix:      [.142,.039,.047,8.22,.33,.065,.93],
+ grulla:     [.117,.016,.051,6.84,.39,.073,.82],
+ raijin:     [.179,-.014,.052,6.01,0,.024,.98],
+ kodama:     [.124,-.051,.058,7.14,0,.042,.49],
+ kabukimaru: [.188,-.054,.056,0,0,0,.64]
+};
 function crear(g){
   const u=g.userData,p=reparto[u.pj];
   if(!p||localStorage.kFzLatidos==='0'||localStorage.kFzVida==='0'||
      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return null;
-  return {p,marcha:andares[u.pj],fase:0,avance:0,empuje:0,t:0,edad:0,animo:0,lado:p[3],ciclo:0,ultimo:null,orden:0,
+  return {p,estilo:estilo[u.pj],banco:0,cadera:0,colaAire:0,paleteo:0,aleteo:0,vuelo:0,brisa:0,flex:0,
+    marcha:andares[u.pj],fase:0,avance:0,empuje:0,t:0,edad:0,animo:0,lado:p[3],ciclo:0,ultimo:null,orden:0,
     proxima:p[4]*.41,curio:0,ojos:0,pupila:0,cerrar:0,
     alto:0,giro:0,ladea:0,codo:0,palma:0,pecho:0,oreja:0,cola:0,raiz:0,punta:0,
     impulso:0,vertical:0,apoyo:0,viraje:0,acento:0,brillo:0};
@@ -104,6 +129,29 @@ function cuadro(g,dt,libre,paso,velocidad,viraje,vy,impedido){
   a.fase=(a.fase+dt*frecuencia*a.avance)%(2*Math.PI);
   const marcha=Math.min(1,a.avance);
   const lateral=marcha*Math.sin(a.fase);
+  const e=a.estilo,viaje=u.viajeActivo;
+  const flotar=!reserva && (u.ride||u.flyer) && !u.viajeCalmo && e[3]>0;
+  const aireActivo=flotar?marcha:0;
+  if(aireActivo||a.vuelo>.001){
+    a.paleteo=(a.paleteo+dt*e[3]*(.85+.15*marcha))%(2*Math.PI);
+  }else a.paleteo=0;
+  // Primero recoge, luego empuja hacia abajo. El cuerpo sube con retraso,
+  // mientras el golpe de aire alcanza las hojas un instante después.
+  a.vuelo+=(aireActivo-a.vuelo)*(1-Math.exp(-dt*(aireActivo>a.vuelo?15:12)));
+  const faseAla=a.paleteo,ancho=a.vuelo*e[4];
+  const baja=ancho?Math.sin(faseAla):0;
+  a.aleteo=ancho*(Math.cos(faseAla)-.12*Math.sin(2*faseAla));
+  a.flex=a.vuelo*e[5]*(.87*Math.sin(faseAla-1.13)-.13*Math.sin(2*faseAla-.45));
+  a.colaAire+=((ancho?Math.max(0,baja)*a.vuelo:0)-a.colaAire)*k;
+  a.brisa=e[6]*(ancho?.24*marcha+.76*a.colaAire:marcha*(.52+.48*Math.abs(lateral)));
+  const bascula=viaje?.arranqueTV||0;
+  const emp=lim(.86*a.empuje+.45*bascula,1);
+  // Mantener el centro dentro de la base de apoyo. Una pose especial
+  // conserva su propio contacto, también al entrar en una carreta.
+  const cargaPie=lim(u.apoyoTV||0,1);
+  a.cadera+=((reserva||flotar?0:e[2]*marcha*cargaPie)-a.cadera)*k;
+  a.banco+=((reserva?0:flotar?e[2]*.56*a.vuelo*Math.sin(faseAla-.64):-.66*a.cadera)-a.banco)*v;
+  const inclinacion=reserva?0:e[0]*emp+e[1]*marcha+.28*a.flex;
   const carga=marcha*((1-flota)*Math.sin(2*a.fase)+flota*Math.sin(a.fase-.58));
   const arrastre=marcha*Math.sin(a.fase-1.16);
   const aire=libre&&!animo?Math.sin(a.t*2.43*cad+mano):0;
@@ -135,10 +183,10 @@ function cuadro(g,dt,libre,paso,velocidad,viraje,vy,impedido){
   a.pupila+=((reserva?0:.043*fase+(mal?-.061:.044)*gesto)-a.pupila)*k;
   a.cerrar=activo&&mal?pulso(t,.22,.34,venia?.77:.55,venia?.95:.7):0;
   a.brillo=activo&&bien?pulso(t,.1,.23,.61,.96):0;
-  a.alto+=((reserva?0:alto-.082*a.apoyo+peso*(.57*carga-a.empuje)+.012*aire)-a.alto)*k;
+  a.alto+=((reserva?0:alto+.35*inclinacion-.082*a.apoyo+peso*(.57*carga-a.empuje)+.012*aire)-a.alto)*k;
   a.giro+=((reserva?0:giro+.019*a.viraje-balance*lateral*.53)-a.giro)*k;
-  a.ladea+=((reserva?0:inclina-.012*a.viraje+balance*(.53*arrastre-.25*lateral))-a.ladea)*v;
-  a.pecho+=((reserva?0:.10*a.apoyo+peso*(a.empuje+.41*carga)-.009*aire+gesto*(mal?.063:venia?.083:-.039)-brinco*.02)-a.pecho)*v;
+  a.ladea+=((reserva?0:inclina-.46*a.banco-.012*a.viraje+balance*(.53*arrastre-.25*lateral))-a.ladea)*v;
+  a.pecho+=((reserva?0:.10*a.apoyo+inclinacion+peso*(.39*a.empuje+.34*carga)-.009*aire+gesto*(mal?.063:venia?.083:-.039)-brinco*.02)-a.pecho)*v;
   const manoLibre=libre&&!reserva&&animo!==3;
   a.palma+=((manoLibre?(bien?-.15:mal?.052:-.066)*gesto+.032*fase+.012*aire:0)-a.palma)*v;
   a.codo+=((manoLibre?(bien?.23:mal?.069:.103)*gesto+.024*brinco+.018*aire:0)-a.codo)*(1-Math.exp(-dt*9));
@@ -171,5 +219,61 @@ function cargar(pl){
   }
   if(rutas.length)window.nAdelanta(rutas);
 }
-G.FZ_LATIDOS={reparto,andares,decir,cuadro,vecino,frase,cargar};
+// Las plumas de Tengu están en el dorso, separadas de los dos abanicos.
+// Dos huesos hijos de la columna. Los pesos se miden una vez en reposo.
+// Las posiciones duplicadas de una costura reciben la misma influencia.
+let plumas;
+function alas(m){
+  const T=window.THREE,o=m.getObjectByProperty('isSkinnedMesh',true);
+  if(!o||!m.userData.rigFixed&&!m.userData.noCut)return;
+  const s=o.skeleton,raiz=s.bones.findIndex(b=>b.name==='Spine');
+  const {position:p,skinIndex:si,skinWeight:sw}=o.geometry.attributes;
+  if(raiz<0||p.count!==19841||!sw||!si||s.bones.length!==24)return;
+  const articulaciones=[],n=s.bones.length;
+  for(let j=0;j<2;j++){
+    const signo=j?1:-1,b=new s.bones[raiz].constructor();
+    b.name='PlumasTV'+j;
+    const reposo=new T.Matrix4().makeTranslation(.145*signo,-.271,-.341);
+    const local=s.boneInverses[raiz].clone().multiply(reposo);
+    local.decompose(b.position,b.quaternion,b.scale);
+    s.bones[raiz].add(b);
+    s.bones.push(b);s.boneInverses.push(reposo.clone().invert());
+    articulaciones.push({b,signo,q:b.quaternion.clone()});
+  }
+  // Rehacer el búfer antes de la primera actualización de piel.
+  s.boneMatrices=new Float32Array(s.bones.length*16);
+  if(!plumas){
+    const filas=[];
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),d=Math.abs(x),y=p.getY(i),z=p.getZ(i);
+      if(d<.102||z>-.224||y<-.51||y>-.059)continue;
+      const w=curva((d-.102)/.197)*curva((-z-.224)/.122)*
+        curva((y+.51)/.124)*curva((-.059-y)/.083);
+      if(w>.003)filas.push(i,x>0?1:0,w);
+    }
+    plumas=Float32Array.from(filas);
+  }
+  for(let j=0;j<plumas.length;j+=3){
+    const i=plumas[j],ala=n+plumas[j+1],w=plumas[j+2];
+    const a=sw.getX(i),b=sw.getY(i),c=sw.getZ(i);
+    const k=(1-w)/(a+b+c||1);
+    si.setW(i,ala);sw.setXYZW(i,k*a,k*b,k*c,w);
+    if(sw.normalized&&sw.array instanceof Uint8Array&&!sw.isInterleavedBufferAttribute){
+      const v=sw.array,h=4*i,resta=255-v[h]-v[h+1]-v[h+2]-v[h+3];
+      const max=v[h]>v[h+1]?h:h+1,z=v[max]>v[h+2]?max:h+2;
+      v[v[z]>v[h+3]?z:h+3]+=resta;
+    }
+  }
+  si.needsUpdate=sw.needsUpdate=true;
+  const giro=new T.Quaternion(),eje=new T.Vector3(0,0,1),barrido=new T.Vector3(0,1,0);
+  return a=>{
+    for(const u of articulaciones){
+      u.b.quaternion.copy(u.q);
+      if(!a||a.vuelo<.001)continue;
+      u.b.quaternion.multiply(giro.setFromAxisAngle(eje,u.signo*a.aleteo))
+        .multiply(giro.setFromAxisAngle(barrido,u.signo*.16*a.vuelo*Math.sin(a.paleteo))).normalize();
+    }
+  };
+}
+G.FZ_LATIDOS={reparto,andares,estilo,alas,decir,cuadro,vecino,frase,cargar};
 })(K.games);

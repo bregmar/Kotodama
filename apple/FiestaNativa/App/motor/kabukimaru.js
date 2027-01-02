@@ -166,6 +166,7 @@ function actor(h=2){
       interior.position.y=-.01-.006*apertura;
     }
     fase+=dt*(7+vel*4);aplicar(tiempo,fase,vel,gana,pierde);
+    d.apoyoTV=sen(fase)*vel;
     const vida=G.FZ_LATIDOS?.cuadro(g,dt,vel<.15&&gana<.1&&pierde<.1,vel>.2,vel,0,0,d.compasDado||d.hold);
     if(vida){
       cabeza.rotation.y+=vida.giro;
@@ -174,7 +175,9 @@ function actor(h=2){
       if(vida.cerrar>.63)cara.material.map=caras.cierre;
       brazo[0].rotation.x-=vida.codo;
       brazo[1].rotation.z-=vida.palma;
-      tronco.rotation.x+=vida.pecho;
+      tronco.rotation.x+=vida.pecho-.09*vel;
+      tronco.rotation.z+=vida.banco;
+      tronco.rotation.y=.43*vida.cadera;
       mel.rotation.z+=vida.cola*.14;
     }
     const eco=G.FZ_CRONICA_TV?.accion(g,dt,true);

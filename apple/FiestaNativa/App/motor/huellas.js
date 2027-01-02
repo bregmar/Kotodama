@@ -306,6 +306,14 @@ function iniciarRastro(s,T){
           return [cos(t)*d,sen(t)*d,l.clone().lerp(m,u*.63),.018];
         });
       }
+      // Hojas cercanas que se apartan en el mismo lote del brillo.
+      if(tipo!=='agua'&&tipo!=='surco'){
+        const verde=new T.Color(tipo==='flor'||tipo==='loto'?0xff9fbd:tipo==='pluma'?0xa7d96d:0xd9cf73);
+        for(const lado of [-1,1])r(6,(u,v)=>{
+          const x=(v-.5)*.29*sen(pi*u);
+          return [.25*lado+x+lado*.22*u,.47*(u-.5)+.28*lado,verde.clone().lerp(l,.52*u),.078*sen(pi*u)];
+        });
+      }
       for(let k=0;k<2;k++)r(4,(u,v)=>{
         const x=(u-.5)*(k?.37:.29),z=(v-.5)*.087*(1-Math.abs(u-.5)*2);
         return [.42+(k?x:z),.1+(k?z:x),l,.028];});
@@ -337,6 +345,9 @@ function iniciarRastro(s,T){
     a[k+3]=Math.min(1,alpha);
     mesh.setMatrixAt(i,obj.matrix);
   }
+  // El aire de la montura se transmite también al follaje preexistente.
+  // La brisa se disipa al parar. Se anula al entrar en un minijuego.
+  const aireLocal=s.st.soploTV={tabla:s.board,x:0,y:0,z:0,t:0,f:0,vuela:false};
   const suave=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
   let cabezaViva=null;
   s.st.upd.push((_,dt)=>{
@@ -344,6 +355,7 @@ function iniciarRastro(s,T){
     const oculto=s.st.ahorro||s.st.rescate||s.st.neo||s.st.s!==s.board;
     for(const m of lotes)m.count=0;
     dormido=true;desde+=dt;
+    aireLocal.t=oculto?0:Math.max(0,aireLocal.t-dt*3.45);
     for(const q of slots){
       if(q.vida<=0)continue;
       q.vida-=dt;
@@ -355,16 +367,17 @@ function iniciarRastro(s,T){
       const tam=q.tam*(.15+.85*nacer)*(1-.23*u*u);
       const y=q.y+.008*(q.n%3),aire=viento||art.tipo==='llama'||art.tipo==='escama';
       const ala=aire?Math.sin(Math.PI*suave(u*1.44)):0;
-      const deriva=ala*lado*art.fuerza*.32,origen=1-suave(edad/.36);
+      const onda=suave((edad-.036)/.41),empuje=q.soplo*onda;
+      const deriva=lado*(ala*art.fuerza*.32+empuje*(aire?.48:w?.12:.052)),origen=1-suave(edad/.36);
       const x=q.x+deriva*q.cos,z=q.z-deriva*q.sen;
       const pulso=w?.91+.41*suave(u*3):1;
-      const superficie=y+ala*.25+q.altura*origen;
+      const superficie=y+ala*(.215+.22*empuje)+q.altura*origen*(1-.47*q.ala*onda);
       poner(art.trazo,x,superficie,z,tam*pulso,a+lado*ala*.93,tam*pulso*(w?1.14:1),nacer*disolver,null,ala*.54,ala*lado*.66);
       const t=suave(edad/(rayo?.48:w?1.62:1.05));
-      const largo=rayo?.19*Math.sin(edad*38):w?0:art.fuerza*t*.35;
+      const largo=rayo?.19*Math.sin(edad*38):w?0:art.fuerza*t*.35+empuje*(.52+.22*q.ala);
       const eco=w?.19+1.05*t:rayo?.66+.24*Math.cos(edad*34):.33+.41*Math.sin(Math.PI*t);
       poner(art.luz,x+q.cos*lado*largo,superficie+.023+(w?0:t*(viento?.55:.24)),z-q.sen*lado*largo,
-        tam*eco,a+lado*t*(w?.38:2.1),tam*eco,nacer*disolver*(1-t));
+        tam*eco,a+lado*t*(w?.38:2.1),tam*eco,nacer*disolver*(1-t),.75*empuje,lado*empuje);
       // La punta se pega al actor entre muestras. Cortar al teletransportar,
       // cambiar de viajero o llegar a otra escena, nunca barrer todo el mapa.
       const fade=1-suave(edad/(w?1.16:rayo?.51:.72));
@@ -381,13 +394,16 @@ function iniciarRastro(s,T){
       mesh.visible=mesh.count>0;
       if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
     }
-    if(oculto||dormido){ultimo=null;cabezaViva=null;for(const q of slots)q.vida=0;}
+    if(oculto||dormido){aireLocal.t=0;ultimo=null;cabezaViva=null;for(const q of slots)q.vida=0;}
   });
-  return (id,x,y,z,ang,altura)=>{
+  return (id,x,y,z,ang,altura,vida)=>{
     const art=tipos.get(id);if(!art)return;
     const w=art.tipo==='agua',d=Math.hypot(x-px,z-pz);
     const unir=ultimo===id&&d<1.85&&Math.abs(y-py)<.86&&desde<.26;
     if(unir&&d<.002)return;
+    aireLocal.x=x;aireLocal.y=y;aireLocal.z=z;
+    aireLocal.f=vida?.brisa||0;aireLocal.t=1;
+    aireLocal.vuela=!!altura||id==='hakuryu';
     if(unir&&cabezaViva&&cabezaViva.vida>0&&acum+d<(w?.49:.60)&&desde<.13){
       px=x;py=y;pz=z;acum+=d;
       cabezaViva.bx=x;cabezaViva.by=y;cabezaViva.bz=z;
@@ -397,6 +413,7 @@ function iniciarRastro(s,T){
     q.ax=px;q.ay=py;q.az=pz;q.bx=x;q.by=y;q.bz=z;q.unido=unir;
     dormido=false;ultimo=id;desde=0;px=x;py=y;pz=z;acum=0;cabezaViva=q;
     const dx=w?.08:.135;
+    q.soplo=aireLocal.f;q.ala=vida?.colaAire||0;
     q.art=art;q.n=n;q.tam=w?.64+.08*Math.sin(n*2.4):id==='zumian'?.57:.415;
     q.sen=Math.sin(ang);q.cos=Math.cos(ang);
     q.x=x+lado*dx*q.cos;q.z=z-lado*dx*q.sen;q.y=y+.031;
@@ -418,7 +435,7 @@ function trazar(s,i,o,altura){
   const fn=rastros.get(s.board);
   if(!fn)return;
   const v=o.position;
-  fn(id,v.x,v.y-altura,v.z,o.rotation.y,altura);
+  fn(id,v.x,v.y-altura,v.z,o.rotation.y,altura,o.userData.latidoTV);
 }
 
 G.FZ_HUELLAS={prepararViaje,trazar,aplauso,texto,regla,ficha,encargo,puente,abrir,dado,paso,evento,cerrar};

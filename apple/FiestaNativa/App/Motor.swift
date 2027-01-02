@@ -46,7 +46,7 @@ final class Motor {
   // retener un modelo excepcionalmente grande al cambiar de tablero.
   private let rellenos = Rellenos()
   // Separar el tablero (larga vida) de los anillos de escritura del cuadro.
-  private let fijas = Bloques()
+  private let fijas = Bloques(agrupaModelos: true)
   private let variables = Bloques()
   private var series: [String: Turnos] = [:]
   private let franjas = Lienzo.Franjas()
@@ -83,11 +83,20 @@ final class Motor {
     private var actual: MTLBuffer?
     private var libre = 0
     private let pagina: Int
-    init(_ pagina: Int = 256 * 1024) { self.pagina = pagina }
+    // Al cargar cuatro modelos seguidos se solían pedir docenas de
+    // asignaciones independientes a Metal. Agrupar SOLO atributos estáticos
+    // medianos. Las páginas nunca se reescriben, ni se mezclan con los
+    // anillos de animación o las mallas pequeñas que persisten entre juegos.
+    private let modelos: Bloques?
+    init(_ pagina: Int = 256 * 1024, agrupaModelos: Bool = false) {
+      self.pagina = pagina
+      self.modelos = agrupaModelos ? Bloques(1024 * 1024) : nil
+    }
     func reserva(_ d: MTLDevice, _ bytes: Int) -> Porcion? {
-      guard bytes > 0 else { return nil }
+      guard bytes > 0, bytes <= d.maxBufferLength else { return nil }
       let n = bytes
       if n > pagina / 4 {
+        if let modelos, n <= modelos.pagina / 4 { return modelos.reserva(d, n) }
         guard let b = d.makeBuffer(length: n, options: .storageModeShared) else { return nil }
         return Porcion(b, 0, n)
       }

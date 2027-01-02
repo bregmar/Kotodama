@@ -25,6 +25,7 @@ done
 for f in "$T"/juego/*.js; do node --check "$f"; done
 node apple/FiestaNativa/PruebaFluidez/capas.cjs "$T/juego"
 node apple/FiestaNativa/PruebaGuardado/paseo.cjs "$T/juego"
+node apple/FiestaNativa/PruebaGuardado/jinrikisha.cjs "$T/juego"
 if command -v c++ >/dev/null; then
   c++ -std=c++17 -O2 apple/FiestaNativa/App/Geo.cpp apple/FiestaNativa/PruebaFluidez/camara.cpp -o "$T/camara" && "$T/camara" || exit 1
 fi

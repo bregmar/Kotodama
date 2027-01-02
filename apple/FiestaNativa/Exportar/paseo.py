@@ -447,3 +447,130 @@ editar('fiesta',
       return;
     }
     '''))
+
+# La mano de Shafu mide poco más de seis centímetros. La empuñadura
+# sigue el punto de agarre exacto sin alargar huesos ni rehacer geometría.
+editar('fiesta-gente',
+    antes('    let wait = 0, running = false;', '''    const manos=(U.varasTV||[]).map(v=>{
+      const lado=v.x>0?'Left':'Right';
+      return {v,apoyo:new TH.Quaternion(),codo:new TH.Quaternion(),brazo:m.getObjectByName(lado+'Arm'),ante:m.getObjectByName(lado+'ForeArm'),
+        palma:m.getObjectByName(lado+'Hand')};
+    }).filter(o=>o.brazo&&o.ante&&o.palma);
+    const a=new TH.Vector3(),b=new TH.Vector3(),c=new TH.Vector3(),eje=new TH.Vector3();
+    const dir=new TH.Vector3(),q=new TH.Quaternion(),giro=new TH.Quaternion();
+    function apuntar(hueso,desde,hasta,meta){
+      // Cadena de dos eslabones en el espacio de su padre.
+      hueso.parent.getWorldQuaternion(q).invert();
+      dir.subVectors(hasta,desde).normalize().applyQuaternion(q);
+      eje.subVectors(meta,desde).normalize().applyQuaternion(q);
+      giro.setFromUnitVectors(dir,eje);
+      hueso.quaternion.premultiply(giro);
+    }
+    function tirar({v,brazo,ante,palma,apoyo,codo}){
+      // Codo abierto hacia atrás. No se fuerza la muñeca fuera de su alcance.
+      const carro=g.parent;
+      brazo.getWorldPosition(a);ante.getWorldPosition(b);
+      c.set(.282*v.x,.581,.018);g.localToWorld(c);
+      apuntar(brazo,a,b,c);
+      ante.getWorldPosition(a);palma.getWorldPosition(b);
+      c.set(.363*v.x,.555,.149);g.localToWorld(c);
+      apuntar(ante,a,b,c);
+      apoyo.copy(brazo.quaternion);codo.copy(ante.quaternion);
+      palma.getWorldPosition(c);carro.worldToLocal(c);
+      const dx=c.x-v.x*.365,dy=c.y-1.077,dz=c.z-.32;
+      const largo=Math.hypot(dx,dy,dz);
+      if(!(largo>.2))return;
+      const h=.118/largo;
+      v.cap.position.set(c.x+h*dx,c.y+h*dy,c.z+h*dz);
+      v.sh.position.set((v.cap.position.x+v.x*.365)*.5,(v.cap.position.y+1.077)*.5,(v.cap.position.z+.32)*.5);
+      v.sh.scale.y=(largo+.118)/2.6;
+      dir.set(0,1,0);eje.set(dx,dy,dz).normalize();
+      v.sh.quaternion.setFromUnitVectors(dir,eje);
+    }
+    let esperaTV=1;
+'''),
+    antes('      wait = moving !== running ? 0 : wait + dt;', '''      esperaTV+=dt;
+      if(g.visible&&g.parent?.visible){
+        if(moving||running||esperaTV>=.083){
+          for(const mano of manos)tirar(mano);
+          esperaTV=0;
+        }else for(const mano of manos){
+          mano.brazo.quaternion.copy(mano.apoyo);mano.ante.quaternion.copy(mano.codo);
+        }
+      }
+'''))
+
+# Pasos y vuelos. El reloj del viaje gobierna el suelo y el actor. Ninguna
+# de las compensaciones cambia la altura de la casilla ni la cámara.
+editar('fiesta',
+    despues("PJW = false; PJK = null; if (CA) CA.morph();",
+        "\n  const batirTV=k==='tengu'&&G.FZ_LATIDOS?.alas(m);"),
+    despues('    apoyo?.(dt, active);', """
+    if(batirTV)batirTV(vidaTV);
+    if(ficha.ride && vidaTV && !ficha.viajeCalmo)pv.position.y=h*vidaTV.flex;"""),
+    ('cl.position.y += .038 * ch * v.aire;',"""const aireTV=o.userData.latidoTV;
+      cl.position.y += ch*(aireTV?.vuelo ? aireTV.flex : .038*v.aire);"""))
+editar('fiesta-anim',
+    ('    const cuerpo = peso * (.135 * v + .10 * empuje - .185 * parar + .205 * recoge -',
+     """    const sello=G.FZ_LATIDOS?.estilo?.[id];
+    pose.arranqueTV=empuje-.64*parar;
+    const cuerpo = peso * ((sello?.[3] ? .046 : .014) * v + .087 * empuje - .112 * parar + .205 * recoge -"""),
+    ('    const inclina=vaiven*DEG*peso*(apoyo+.17*Math.sin(fase-.42));',
+     """    const bancoTV=vidaTV?.banco||0;
+    const inclina=vaiven*DEG*peso*(apoyo+.17*Math.sin(fase-.42))+bancoTV;"""),
+    ('|| Math.abs(pecheraTV)>.0001)) {','|| Math.abs(pecheraTV)>.0001 || Math.abs(bancoTV)>.0001)) {'),
+    ('pecho.altura,-.78*inclina)',
+     'pecho.altura,-.78*inclina+.31*(vidaTV?.cadera||0))'),
+    antes('      pieza.giro += (meta - pieza.giro)',"""      if (vidaTV?.vuelo && (id==='grulla'||id==='fenix')) {
+        // A estas dos aves las plumas les nacen del brazo. El antebrazo
+        // continúa el gesto del hombro un instante después de la batida.
+        meta-=(flexion?.25:.98)*vidaTV.aleteo;
+      }
+"""))
+editar('fiesta-zancada',
+    antes('    if (!dt || g.userData.ride || g.userData.post) {',"""    g.userData.apoyoTV=0;
+"""),
+    ('    despues=pv.position.x=antes+h*(.013-.006*correr)*apoyo;',"""    // Desplazamiento pequeño y solidario con las piernas y los pies.
+    // El contacto ya medido por plantar corrige el exceso de deslizamiento.
+    const estiloTV=g.userData.latidoTV?.estilo;
+    const apoyoTV=.67*apoyo+.33*cargaIzq*peso;
+    if(!sentado&&!saludo)g.userData.apoyoTV=apoyoTV;
+    const cintura=estiloTV&&!sentado&&!saludo?estiloTV[2]*.19*(1-.38*correr)*apoyoTV:0;
+    despues=pv.position.x=antes+h*((.013-.006*correr)*apoyo+cintura);"""))
+editar('fiesta-hakuryu',
+    despues('const viaje = g.userData.viaje?.tick(dt);','\n      g.userData.viajeActivo=viaje;'),
+    ('-.54 * delta + (viaje?.banco || 0)','-.54 * delta + (viaje?.banco || 0)+(vidaTV?.banco||0)'),
+    ('tgt.y+=h*(reaccionTV?.alto||0)*.74;', 'tgt.y+=h*((reaccionTV?.alto||0)*.74+(vidaTV?.flex||0));'))
+
+# Se reutilizan el uniforme que ya dobla el césped y la malla de hojas de
+# cada jardín. Proyectar el aire sobre el suelo, no sobre el techo de la nube.
+editar('fiesta-cesped',
+    ('o.userData.flyer || o.userData.ride || !(dt > 0) || dt > .2',
+     'st.ahorro || st.rescate || st.neo || o.userData.pasajeroTV!=null || !(dt > 0) || dt > .2'),
+    antes('    x = p.x; z = p.z;',"""    const u=o.userData, aire=u.latidoTV, vuela=u.ride||u.flyer;
+    if(vuela&&!aire?.vuelo){previo=null;paso[3]=0;return;}
+    const rasante=p.y-(u.ride?1.15:0);
+"""),
+    ('Math.abs(p.y - paso[1])','Math.abs(rasante - paso[1])'),
+    ('paso[0] = x; paso[1] = p.y;', 'paso[0] = x; paso[1] = rasante;'),
+    ('k; paso[1] = p.y;', 'k; paso[1] = rasante;'),
+    ('const fuerza = Math.min(1, d / (dt * 3));',
+    """const fuerza = Math.min(1, d / (dt * 3))*(vuela ?
+        .18+.98*aire.brisa : .65+.51*(aire?.brisa||0));"""))
+editar('fiesta-fx',
+    ('st.upd.push((t, dt) => { P.forEach((p, k) => { p.y -= p.v * dt;',
+    """st.upd.push((t, dt) => {
+    const aire=st.soploTV, fuerza=aire && aire.t>0 && !st.ahorro && !st.neo && !st.rescate &&
+      st.s===aire.tabla && !G.FZ_CURM ? aire.f*aire.t : 0;
+    P.forEach((p, k) => { p.y -= p.v * dt;"""),
+    ('o.position.set(p.x, p.y, p.z); o.rotation.set(t * p.s + p.w, t * p.s * .7, t * p.s * .5);',
+    """let dx=0,dz=0,sube=0;
+      if(fuerza && p.y<aire.y+2.4 && p.y>aire.y-.38){
+        const x=p.x-aire.x,z=p.z-aire.z,r=x*x+z*z;
+        if(r<7.84){
+          const v=fuerza*(1-r/7.84)**2*(1-Math.abs(p.y-aire.y)/2.4);
+          dx=v*(.69*x+.31*z);dz=v*(.69*z-.31*x);
+          sube=v*(aire.vuela?.19*r-.46:.38);
+        }
+      }
+      o.position.set(p.x+dx, p.y+sube, p.z+dz); o.rotation.set(t * p.s + p.w + dx, t * p.s * .7, t * p.s * .5+dz);"""))

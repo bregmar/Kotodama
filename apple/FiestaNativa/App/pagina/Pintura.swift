@@ -64,7 +64,41 @@ final class Pincelada { static var K: CGFloat = 2; static var imagen: (String) -
     for s in S.reversed() where s.d && s.c.a > 0 { c.saveGState(); c.addPath(forma(dentro, rd)); c.clip(); let q = dentro.insetBy(dx: s.e, dy: s.e); let g = CGMutablePath(); g.addRect(dentro.insetBy(dx: -300, dy: -300)); if q.width > 0 && q.height > 0 { g.addPath(forma(q, rd.map { CGSize(width: max(0, $0.width - s.e), height: max(0, $0.height - s.e)) })) }; if s.b <= 0 { c.translateBy(x: s.x, y: s.y); c.addPath(g); c.setFillColor(s.c.cg); c.fillPath(using: .evenOdd) } else { let D: CGFloat = 5000; var t = s; t.x += D; sombraCG(c, t, k); c.translateBy(x: -D, y: 0); c.addPath(g); c.setFillColor(CGColor(colorSpace: Tinta.esp, components: [0, 0, 0, 1])!); c.fillPath(using: .evenOdd) }; c.restoreGState() }
     if b.max()! > 0 { let C = Est.lados.map { Tinta.de(e["border-\($0)-color"].isEmpty ? "currentcolor" : e["border-\($0)-color"], act) }, st = e["border-top-style"]; let igual = (1..<4).allSatisfy { C[$0].cg == C[0].cg } && Set(b).count == 1; if igual, st == "dashed" || st == "dotted" { c.addPath(forma(r.insetBy(dx: b[0] / 2, dy: b[0] / 2), menos(ra, b[0] / 2, b[0] / 2, b[0] / 2, b[0] / 2))); c.setStrokeColor(C[0].cg); c.setLineWidth(b[0]); if st == "dotted" { c.setLineCap(.round); c.setLineDash(phase: 0, lengths: [0, b[0] * 2]) } else { c.setLineDash(phase: 0, lengths: [b[0] * 2.5, b[0] * 2]) }; c.strokePath(); c.setLineDash(phase: 0, lengths: []) } else { let an = CGMutablePath(); an.addPath(f); an.addPath(forma(dentro, rd)); func an1(_ t: Tinta) { if t.a <= 0 { return }; c.addPath(an); c.setFillColor(t.cg); c.fillPath(using: .evenOdd) }; if igual || (1..<4).allSatisfy({ C[$0].cg == C[0].cg }) { an1(C[0]) } else { let p = [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)], q = [CGPoint(x: dentro.minX, y: dentro.minY), CGPoint(x: dentro.maxX, y: dentro.minY), CGPoint(x: dentro.maxX, y: dentro.maxY), CGPoint(x: dentro.minX, y: dentro.maxY)]; for i in 0..<4 where b[i] > 0 { c.saveGState(); c.addLines(between: [p[i], p[(i + 1) % 4], q[(i + 1) % 4], q[i]]); c.closePath(); c.clip(); an1(C[i]); c.restoreGState() } } } } }
 
-  static func texto(_ c: CGContext, _ n: Nodo, _ k: CGFloat) { func deco(_ m: Nodo) { for h in m.cajas where h.tag != "#text" && h.e.display == "inline" && !h.frag.isEmpty { if Pincelada.visible(h) && h.e["background-clip"] != "text" { for f in h.frag { decora(c, h.e, f, h.bor, k) } }; deco(h) } }; deco(n)
+  // Una etiqueta puede crecer al cambiar de idioma. Ajustar el bloque
+  // de texto completo dentro del borde, antes de recortar glifos. Se
+  // evalúa únicamente al rasterizar texto nuevo, nunca al mover la capa.
+  static func encajarTexto(_ c: CGContext, _ n: Nodo) {
+    guard let primera = n.lineas.first, let ultima = n.lineas.last,
+          n.w >= 32, n.h >= 14, n.w * n.h <= 200_000,
+          n.e["text-overflow"] != "ellipsis", n.lineas.count <= 5 else { return }
+    let base = n.bor[0] + n.rel[0], izq = n.bor[3] + n.rel[3]
+    let w = n.w - izq - n.bor[1] - n.rel[1], h = n.h - base - n.bor[2] - n.rel[2]
+    guard w >= 24, h >= 12 else { return }
+    var x0 = CGFloat.greatestFiniteMagnitude, x1: CGFloat = 0
+    for l in n.lineas {
+      guard let ini = l.t.first, let fin = l.t.last else { return }
+      x0 = min(x0, ini.x)
+      x1 = max(x1, fin.x + fin.w)
+    }
+    let alto = ultima.y + ultima.h - primera.y, ancho = x1 - x0
+    guard ancho > 0, alto > 0, ancho > w + 0.75 || alto > h + 0.75,
+          n.cajas.allSatisfy({ $0.tag == "#text" }) else { return }
+    // Mantener tamaño de lectura en el televisor. No modificar iconos,
+    // cuadros mixtos, superficies desplazables ni diálogos extensos.
+    let factor = min(w / ancho, h / alto)
+    guard factor >= 0.78, n.e.fs * factor >= 14,
+          n.e["overflow-y"] != "auto", n.e["overflow-y"] != "scroll" else { return }
+    let espacio = max(0, w - ancho * factor), al = n.e["text-align"]
+    let inicio = izq + (al == "center" ? espacio / 2 : (al == "right" || al == "end" ? espacio : 0))
+    let y = base + (h - alto * factor) / 2
+    c.translateBy(x: inicio - factor * x0, y: y - factor * primera.y)
+    c.scaleBy(x: factor, y: factor)
+  }
+  static func texto(_ c: CGContext, _ n: Nodo, _ k: CGFloat) {
+    c.saveGState()
+    defer { c.restoreGState() }
+    encajarTexto(c, n)
+    func deco(_ m: Nodo) { for h in m.cajas where h.tag != "#text" && h.e.display == "inline" && !h.frag.isEmpty { if Pincelada.visible(h) && h.e["background-clip"] != "text" { for f in h.frag { decora(c, h.e, f, h.bor, k) } }; deco(h) } }; deco(n)
     for l in n.lineas { for t in l.t where t.de.e["visibility"] != "hidden" && !t.texto.isEmpty { let e = t.de.e, act = Tinta.de(e["color"]), L = Letra.de(e), rell = e["-webkit-text-fill-color"].isEmpty ? act : Tinta.de(e["-webkit-text-fill-color"], act), base = l.base + (t.de === n ? 0 : Acomodo().desp(t.de, n)); let at: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): L.f, NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true, NSAttributedString.Key(kCTKernAttributeName as String): e.f("letter-spacing")]; let ln = CTLineCreateWithAttributedString(NSAttributedString(string: t.texto, attributes: at))
         let sk = corta(e["-webkit-text-stroke"], 32)
         func traza(_ m: CGTextDrawingMode, _ dx: CGFloat = 0, _ dy: CGFloat = 0) { if CTFontGetMatrix(L.f).c != 0, sk.count > 0, t.texto.unicodeScalars.allSatisfy({ $0.value < 0x2190 }) { c.addPath(unida(ln, t.x + dx, base + dy)); c.fillPath(); return }; c.setTextDrawingMode(m); c.textMatrix = CGAffineTransform(scaleX: 1, y: -1); c.textPosition = CGPoint(x: t.x + dx, y: base + dy); CTLineDraw(ln, c) }

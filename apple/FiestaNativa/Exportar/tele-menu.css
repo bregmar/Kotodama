@@ -547,7 +547,7 @@
 .kfj-tv .nidoCompra b{display:block;font-size:24px;margin:7px 0}
 .kfj-tv .nidoCompra span{display:block;height:93px}
 .kfj-tv .nidoCompra>div{margin-top:340px;font-size:22px}
-.kfj-tv .nidoCompra #out{font-size:23px;color:white;margin-top:11px}
+.kfj-tv .nidoCompra #out{font-size:23px;color:#312343;background:#fff7df;margin-top:11px}
 .kfj-tv .confirmaHuevo{width:630px}
 
 /* Álbum de postales. El extremo inferior izquierdo se reserva para el mando. */
@@ -567,7 +567,7 @@
 .vtCodigo{position:absolute;left:18px;top:0;background:#c63c45;border-radius:0 0 21px 21px;color:white;font-size:24px;line-height:52px;width:53px;font-weight:900;text-align:center}
 .vtPie{position:absolute;left:0;bottom:0;width:100%;height:148px;padding:11px 16px;color:#251a39;background:#ffebbd;border-radius:17px 17px 0 0}
 .kfj-tv .vtPie small{display:block;font-weight:800;color:#953a43;font-size:19px;line-height:26px}
-.kfj-tv .vtPie h3{font-weight:900;font-size:36px;line-height:41px;margin:0 0 5px;color:#251a39}
+.kfj-tv .vtPie h3{font-weight:900;font-size:34px;line-height:45px;margin:0 0 1px;color:#251a39}
 .kfj-tv .vtPie p{font-size:21px;line-height:26px;color:#382948;margin:0;font-weight:600}
 .vtAlbum{position:absolute;left:623px;top:121px;width:603px;height:476px}
 .kfj-tv .vtViaje .vtAlbum .vtCarta,.vtCuenta{display:block;position:absolute;width:192px;height:107px;border:3px solid #74607c;padding:0;transform:none;border-radius:18px;overflow:hidden}
@@ -578,7 +578,7 @@
 .kfj-tv .vtViaje .vtAlbum .vtCarta.on b{background:#ffce6e;color:#2b1836}
 .vtCarta strong{position:absolute;top:5px;left:6px;text-align:center;color:white;border-radius:12px;background:#c13945;width:37px;height:28px;line-height:28px;font-size:18px}
 .vtCarta.vtCerrada strong{background:#302240}
-.vtCarta strong svg{width:20px;height:20px;margin:4px}
+.vtCarta strong svg{fill:currentColor;width:20px;height:20px;margin:4px}
 .vtCuenta{top:369px;left:410px;text-align:center;color:#e2cce9;border-color:#63446e;font-size:19px;background:#322342}
 .vtCuenta b{display:block;color:#ffdd8d;font-size:33px;line-height:44px;margin-top:14px}
 .kfj-tv .vtViaje #go{display:flex;justify-content:center;align-items:center;position:absolute;left:623px;top:618px;width:602px;height:65px;padding:0 18px;gap:12px;border-radius:33px;background:linear-gradient(#ffea98,#ffae45);color:#3b203c}
